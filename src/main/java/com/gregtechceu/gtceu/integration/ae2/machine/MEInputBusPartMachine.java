@@ -1,56 +1,49 @@
 package com.gregtechceu.gtceu.integration.ae2.machine;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.IDataStickInteractable;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableItemStackHandler;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
-import com.gregtechceu.gtceu.integration.ae2.gui.AEConfigWidget;
+import com.gregtechceu.gtceu.api.machine.feature.IHasCircuitSlot;
+import com.gregtechceu.gtceu.api.machine.feature.IMachineLife;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableItemStackHandler;
+import com.gregtechceu.gtceu.common.item.IntCircuitBehaviour;
+import com.gregtechceu.gtceu.integration.ae2.gui.widget.AEItemConfigWidget;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEItemList;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEItemSlot;
-import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAESlot;
 import com.gregtechceu.gtceu.utils.GTMath;
 
+import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
+import com.lowdragmc.lowdraglib.gui.widget.Widget;
+import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+import com.lowdragmc.lowdraglib.utils.Position;
+
 import net.minecraft.MethodsReturnNonnullByDefault;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 
 import appeng.api.config.Actionable;
-import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.storage.MEStorage;
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.BooleanSyncValue;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.widget.ParentWidget;
-import brachy.modularui.widgets.layout.Flow;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public class MEInputBusPartMachine extends MEBusPartMachine
-                                   implements IDataStickInteractable {
+                                   implements IDataStickInteractable, IMachineLife, IHasCircuitSlot {
 
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(MEInputBusPartMachine.class,
+            MEBusPartMachine.MANAGED_FIELD_HOLDER);
     protected final static int CONFIG_SIZE = 16;
 
     protected ExportOnlyAEItemList aeItemHandler;
 
-    public MEInputBusPartMachine(BlockEntityCreationInfo info) {
-        super(info, IO.IN, new ExportOnlyAEItemList(CONFIG_SIZE));
-        aeItemHandler = (ExportOnlyAEItemList) getInventory();
-    }
-
-    public MEInputBusPartMachine(BlockEntityCreationInfo info, NotifiableItemStackHandler inventory) {
-        super(info, IO.IN, inventory);
+    public MEInputBusPartMachine(IMachineBlockEntity holder, Object... args) {
+        super(holder, IO.IN, args);
     }
 
     /////////////////////////////////
@@ -58,8 +51,19 @@ public class MEInputBusPartMachine extends MEBusPartMachine
     /////////////////////////////////
 
     @Override
-    public void onMachineDestroyed() {
+    public void onMachineRemoved() {
         flushInventory();
+    }
+
+    @Override
+    protected NotifiableItemStackHandler createInventory(Object... args) {
+        this.aeItemHandler = new ExportOnlyAEItemList(this, CONFIG_SIZE);
+        return this.aeItemHandler;
+    }
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     /////////////////////////////////
@@ -123,82 +127,17 @@ public class MEInputBusPartMachine extends MEBusPartMachine
     ///////////////////////////////
 
     @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        BooleanSyncValue isOnlineValue = new BooleanSyncValue(this::isOnline, this::setOnline);
-        syncManager.syncValue("is_online", isOnlineValue);
+    public Widget createUIWidget() {
+        WidgetGroup group = new WidgetGroup(new Position(0, 0));
+        // ME Network status
+        group.addWidget(new LabelWidget(3, 0, () -> this.isOnline ?
+                "gtceu.gui.me_network.online" :
+                "gtceu.gui.me_network.offline"));
 
-        registerConfigActions(syncManager);
+        // Config slots
+        group.addWidget(new AEItemConfigWidget(3, 10, this.aeItemHandler));
 
-        var flow = Flow.col().coverChildren();
-
-        flow.child(Text.dynamic(() -> isOnlineValue.getBoolValue() ?
-                Component.translatable("gtceu.gui.me_network.online") :
-                Component.translatable("gtceu.gui.me_network.offline"))
-                .asWidget().marginTop(2).marginBottom(4));
-        flow.child(new AEConfigWidget(aeItemHandler, CONFIG_SIZE, false)
-                .syncManager(syncManager)
-                .size(8 * 18, 2 * (18 * 2 + 2)));
-
-        mainWidget.child(flow.center());
-    }
-
-    protected void registerConfigActions(PanelSyncManager syncManager) {
-        syncManager.registerServerSyncedAction("ae_config_set", packet -> {
-            int index = packet.readVarInt();
-            if (index < 0 || index >= CONFIG_SIZE) return;
-            var slot = aeItemHandler.getInventory()[index];
-            // Use the carried item from the player opening the UI
-            var player = syncManager.getPlayer();
-            ItemStack held = player.containerMenu.getCarried();
-            if (!held.isEmpty()) {
-                slot.setConfig(GenericStack.fromItemStack(held));
-            }
-        });
-
-        syncManager.registerServerSyncedAction("ae_config_clear", packet -> {
-            int index = packet.readVarInt();
-            if (index < 0 || index >= CONFIG_SIZE) return;
-            aeItemHandler.getInventory()[index].setConfig(null);
-        });
-
-        syncManager.registerServerSyncedAction("ae_config_amount", packet -> {
-            int index = packet.readVarInt();
-            long amount = packet.readVarLong();
-            if (index < 0 || index >= CONFIG_SIZE) return;
-            var slot = aeItemHandler.getInventory()[index];
-            if (slot.getConfig() != null && amount > 0) {
-                slot.setConfig(new GenericStack(slot.getConfig().what(), amount));
-            }
-        });
-
-        syncManager.registerServerSyncedAction("ae_stock_pickup", packet -> {
-            int index = packet.readVarInt();
-            if (index < 0 || index >= CONFIG_SIZE) return;
-            var slot = aeItemHandler.getInventory()[index];
-            if (slot.getStock() != null && slot.getStock().what() instanceof AEItemKey key) {
-                var player = syncManager.getPlayer();
-                if (!player.containerMenu.getCarried().isEmpty()) return;
-                ItemStack stack = key.toStack();
-                stack.setCount(Math.min((int) slot.getStock().amount(), stack.getMaxStackSize()));
-                player.containerMenu.setCarried(stack);
-                GenericStack remaining = ExportOnlyAESlot.copy(slot.getStock(),
-                        Math.max(0, slot.getStock().amount() - stack.getCount()));
-                slot.setStock(remaining.amount() == 0 ? null : remaining);
-            }
-        });
-
-        syncManager.registerServerSyncedAction("ae_config_set_ghost", packet -> {
-            int index = packet.readVarInt();
-            if (index < 0 || index >= CONFIG_SIZE) return;
-            boolean isFluid = packet.readBoolean();
-            if (!isFluid) {
-                ItemStack item = ItemStack.STREAM_CODEC.decode(packet);
-                if (!item.isEmpty()) {
-                    aeItemHandler.getInventory()[index].setConfig(GenericStack.fromItemStack(item));
-                }
-            }
-        });
+        return group;
     }
 
     ////////////////////////////////
@@ -209,10 +148,9 @@ public class MEInputBusPartMachine extends MEBusPartMachine
     public final InteractionResult onDataStickShiftUse(Player player, ItemStack dataStick) {
         if (!isRemote()) {
             CompoundTag tag = new CompoundTag();
-            tag.put("MEInputBus", writeConfigToTag(player.registryAccess()));
-            dataStick.set(GTDataComponents.DATA_COPY_TAG, CustomData.of(tag));
-            dataStick.set(DataComponents.CUSTOM_NAME,
-                    Component.translatable("gtceu.machine.me.item_import.data_stick.name"));
+            tag.put("MEInputBus", writeConfigToTag());
+            dataStick.setTag(tag);
+            dataStick.setHoverName(Component.translatable("gtceu.machine.me.item_import.data_stick.name"));
             player.sendSystemMessage(Component.translatable("gtceu.machine.me.import_copy_settings"));
         }
         return InteractionResult.SUCCESS;
@@ -220,13 +158,13 @@ public class MEInputBusPartMachine extends MEBusPartMachine
 
     @Override
     public final InteractionResult onDataStickUse(Player player, ItemStack dataStick) {
-        CustomData tag = dataStick.get(GTDataComponents.DATA_COPY_TAG);
+        CompoundTag tag = dataStick.getTag();
         if (tag == null || !tag.contains("MEInputBus")) {
             return InteractionResult.PASS;
         }
 
         if (!isRemote()) {
-            readConfigFromTag(player.registryAccess(), tag.copyTag().getCompound("MEInputBus"));
+            readConfigFromTag(tag.getCompound("MEInputBus"));
             this.updateInventorySubscription();
             player.sendSystemMessage(Component.translatable("gtceu.machine.me.import_paste_settings"));
         }
@@ -237,7 +175,7 @@ public class MEInputBusPartMachine extends MEBusPartMachine
     // ****** Configuration ******//
     ////////////////////////////////
 
-    protected CompoundTag writeConfigToTag(HolderLookup.Provider provider) {
+    protected CompoundTag writeConfigToTag() {
         CompoundTag tag = new CompoundTag();
         CompoundTag configStacks = new CompoundTag();
         tag.put("ConfigStacks", configStacks);
@@ -247,30 +185,30 @@ public class MEInputBusPartMachine extends MEBusPartMachine
             if (config == null) {
                 continue;
             }
-            CompoundTag stackTag = GenericStack.writeTag(provider, config);
+            CompoundTag stackTag = GenericStack.writeTag(config);
             configStacks.put(Integer.toString(i), stackTag);
         }
         tag.putByte("GhostCircuit",
-                (byte) circuitSlot.getCurrentCircuit());
+                (byte) IntCircuitBehaviour.getCircuitConfiguration(circuitInventory.getStackInSlot(0)));
         tag.putBoolean("DistinctBuses", isDistinct());
         return tag;
     }
 
-    protected void readConfigFromTag(HolderLookup.Provider provider, CompoundTag tag) {
+    protected void readConfigFromTag(CompoundTag tag) {
         if (tag.contains("ConfigStacks")) {
             CompoundTag configStacks = tag.getCompound("ConfigStacks");
             for (int i = 0; i < CONFIG_SIZE; i++) {
                 String key = Integer.toString(i);
                 if (configStacks.contains(key)) {
                     CompoundTag configTag = configStacks.getCompound(key);
-                    this.aeItemHandler.getInventory()[i].setConfig(GenericStack.readTag(provider, configTag));
+                    this.aeItemHandler.getInventory()[i].setConfig(GenericStack.readTag(configTag));
                 } else {
                     this.aeItemHandler.getInventory()[i].setConfig(null);
                 }
             }
         }
         if (tag.contains("GhostCircuit")) {
-            circuitSlot.setCurrentCircuit(tag.getByte("GhostCircuit"));
+            circuitInventory.setStackInSlot(0, IntCircuitBehaviour.stack(tag.getByte("GhostCircuit")));
         }
         if (tag.contains("DistinctBuses")) {
             setDistinct(tag.getBoolean("DistinctBuses"));

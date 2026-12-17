@@ -3,17 +3,15 @@ package com.gregtechceu.gtceu.common.machine.trait.miner;
 import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.capability.IMiner;
 import com.gregtechceu.gtceu.api.capability.recipe.*;
-import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
-import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.item.tool.GTToolType;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerList;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
+import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeHandlerList;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.misc.IgnoreEnergyRecipeHandler;
 import com.gregtechceu.gtceu.api.misc.ItemRecipeHandler;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
 import com.gregtechceu.gtceu.api.transfer.item.NotifiableAccountedInvWrapper;
 import com.gregtechceu.gtceu.common.data.GTBlocks;
 import com.gregtechceu.gtceu.common.data.GTMaterialItems;
@@ -21,6 +19,9 @@ import com.gregtechceu.gtceu.common.data.GTMaterials;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.utils.GTTransferUtils;
 import com.gregtechceu.gtceu.utils.GTUtil;
+
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
@@ -30,29 +31,32 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.minecraftforge.common.Tags;
+import net.minecraftforge.items.IItemHandlerModifiable;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import lombok.Getter;
 import lombok.Setter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
 public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
 
+    public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(MinerLogic.class,
+            RecipeLogic.MANAGED_FIELD_HOLDER);
     private static final short MAX_SPEED = Short.MAX_VALUE;
     private static final byte POWER = 5;
     private static final byte TICK_TOLERANCE = 20;
     private static final double DIVIDEND = MAX_SPEED * Math.pow(TICK_TOLERANCE, POWER);
+    protected final IMiner miner;
     @Nullable
     private NotifiableAccountedInvWrapper cachedItemHandler = null;
     @Getter
@@ -63,69 +67,59 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
     private final int maximumRadius;
     @Getter
     public ItemStack pickaxeTool;
-    @SaveField
     private final LinkedList<BlockPos> blocksToMine = new LinkedList<>();
-    @SaveField
-    private int blocksToMineOriginalCount = 0;
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
     protected int x = Integer.MAX_VALUE;
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
     protected int y = Integer.MAX_VALUE;
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
     protected int z = Integer.MAX_VALUE;
     @Getter
-    @SaveField
+    @Persisted
     protected int startX = Integer.MAX_VALUE;
     @Getter
-    @SaveField
+    @Persisted
     protected int startZ = Integer.MAX_VALUE;
     @Getter
-    @SaveField
+    @Persisted
     protected int startY = Integer.MAX_VALUE;
     @Getter
-    @SaveField
+    @Persisted
     protected int pipeY = Integer.MAX_VALUE;
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
     protected int mineX = Integer.MAX_VALUE;
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
     protected int mineZ = Integer.MAX_VALUE;
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
     protected int mineY = Integer.MAX_VALUE;
     @Getter
     private int minBuildHeight = Integer.MAX_VALUE;
     @Getter
     private int maxBuildHeight = Integer.MAX_VALUE;
     @Getter
-    @SaveField
+    @Persisted
     private int pipeLength = 0;
     @Getter
-    @SaveField
-    @SyncToClient
+    @Setter
+    @Persisted
     private int currentRadius;
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
     private boolean isDone;
     @Getter
-    @SyncToClient
     private boolean isInventoryFull;
     @Getter
     private final Map<IO, List<RecipeHandlerList>> capabilitiesProxy;
     @Getter
     protected final Map<IO, Map<RecipeCapability<?>, List<IRecipeHandler<?>>>> capabilitiesFlat;
-    private @Nullable ItemRecipeHandler inputItemHandler, outputItemHandler;
+    private final ItemRecipeHandler inputItemHandler, outputItemHandler;
+    private final IgnoreEnergyRecipeHandler inputEnergyHandler;
     @Setter
     @Getter
     private Direction dir = Direction.DOWN;
@@ -133,46 +127,29 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
     /**
      * Creates the general logic for all in-world ore block miners
      *
+     * @param machine       the {@link MetaMachine} this logic belongs to
      * @param fortune       the fortune amount to apply when mining ores
      * @param speed         the speed in ticks per block mined
      * @param maximumRadius the maximum radius (square shaped) the miner can mine in
      */
-    public MinerLogic(int fortune, int speed, int maximumRadius) {
-        super();
+    public MinerLogic(@NotNull IRecipeLogicMachine machine, int fortune, int speed, int maximumRadius) {
+        super(machine);
+        this.miner = (IMiner) machine;
         this.fortune = fortune;
         this.speed = speed;
         this.currentRadius = maximumRadius;
         this.maximumRadius = maximumRadius;
         this.isDone = false;
-        this.pickaxeTool = GTMaterialItems.TOOL_ITEMS.get(GTMaterials.Neutronium.value(), GTToolType.PICKAXE).get()
-                .get();
+        this.pickaxeTool = GTMaterialItems.TOOL_ITEMS.get(GTMaterials.Neutronium, GTToolType.PICKAXE).get().get();
         this.capabilitiesProxy = new EnumMap<>(IO.class);
         this.capabilitiesFlat = new EnumMap<>(IO.class);
-    }
-
-    @Override
-    public IMiner getRLMachine() {
-        return (IMiner) super.getRLMachine();
-    }
-
-    @Override
-    protected List<Class<?>> validMachineClasses() {
-        return List.of(IMiner.class);
-    }
-
-    @Override
-    public void onMachineLoad() {
-        if (getMachine().getLevel() != null) {
-            var registry = getMachine().getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
-            this.pickaxeTool.enchant(registry.getHolderOrThrow(Enchantments.FORTUNE), fortune);
-        }
-
         this.inputItemHandler = new ItemRecipeHandler(IO.IN,
-                getRLMachine().getRecipeType().getMaxInputs(ItemRecipeCapability.CAP), getMachine());
+                machine.getRecipeType().getMaxInputs(ItemRecipeCapability.CAP));
         this.outputItemHandler = new ItemRecipeHandler(IO.OUT,
-                getRLMachine().getRecipeType().getMaxOutputs(ItemRecipeCapability.CAP), getMachine());
+                machine.getRecipeType().getMaxOutputs(ItemRecipeCapability.CAP));
+        this.inputEnergyHandler = new IgnoreEnergyRecipeHandler();
 
-        RecipeHandlerList inHandlers = RecipeHandlerList.of(IO.IN, inputItemHandler, new IgnoreEnergyRecipeHandler());
+        RecipeHandlerList inHandlers = RecipeHandlerList.of(IO.IN, inputItemHandler, inputEnergyHandler);
         RecipeHandlerList outHandlers = RecipeHandlerList.of(IO.OUT, outputItemHandler);
 
         addHandlerList(inHandlers);
@@ -188,20 +165,18 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
     }
 
     @Override
-    public void onMachineUnload() {
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    @Override
+    public void inValid() {
+        super.inValid();
         this.cachedItemHandler = null;
         this.pipeLength = 0;
     }
 
-    private static BlockState findMiningReplacementBlock(Level level, BlockPos pos) {
-        if (ConfigHolder.INSTANCE.machines.replaceWithCobbleVersion) {
-            BlockState oreState = level.getBlockState(pos);
-            TagPrefix prefix = ChemicalHelper.getPrefix(oreState.getBlock());
-            if (prefix == null || !GTBlocks.COBBLE_BLOCKS.containsKey(prefix))
-                return Blocks.COBBLESTONE.defaultBlockState();
-            return GTBlocks.COBBLE_BLOCKS.get(prefix).get();
-        }
-
+    private static BlockState findMiningReplacementBlock(Level level) {
         try {
             return BlockStateParser.parseForBlock(level.holderLookup(Registries.BLOCK),
                     ConfigHolder.INSTANCE.machines.replaceMinedBlocksWith, false).blockState();
@@ -222,7 +197,7 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
             // the storages have already been checked earlier
             if (!isInventoryFull()) {
                 // always drain storages when working, even if blocksToMine ends up being empty
-                getRLMachine().drainInput(false);
+                miner.drainInput(false);
                 // since energy is being consumed the miner is now active
                 setStatus(Status.WORKING);
             } else {
@@ -294,9 +269,6 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
                 x = mineX;
                 y = mineY;
                 z = mineZ;
-                syncDataHolder.markClientSyncFieldDirty("x");
-                syncDataHolder.markClientSyncFieldDirty("y");
-                syncDataHolder.markClientSyncFieldDirty("z");
 
                 // attempt to get more blocks to mine, if there are none, the miner is done mining
                 blocksToMine.addAll(getBlocksToMine());
@@ -315,11 +287,6 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
         }
     }
 
-    public void setCurrentRadius(int currentRadius) {
-        this.currentRadius = currentRadius;
-        syncDataHolder.markClientSyncFieldDirty("currentRadius");
-    }
-
     /**
      * @return true if the miner is able to mine, else false
      */
@@ -329,7 +296,7 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
         if (!isDone && checkCoordinatesInvalid()) {
             initPos(getMiningPos(), currentRadius);
         }
-        return !isDone && getRLMachine().drainInput(true);
+        return !isDone && miner.drainInput(true);
     }
 
     /**
@@ -387,39 +354,31 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
         if (oreDrop.isEmpty()) return false;
 
         // create dummy recipe handler
-        Objects.requireNonNull(inputItemHandler).storage.setStackInSlot(0, oreDrop);
-        Objects.requireNonNull(outputItemHandler).storage.clear();
+        inputItemHandler.storage.setStackInSlot(0, oreDrop);
+        outputItemHandler.storage.clear();
 
-        var matches = getRLMachine().getRecipeType().searchRecipe(this,
-                r -> RecipeHelper.matchContents(this, r).isSuccess());
+        var matches = machine.getRecipeType().searchRecipe(this, r -> RecipeHelper.matchContents(this, r).isSuccess());
 
-        GTRecipe recipe = null; // attempt ore block that has a static gt recipe
         while (matches.hasNext()) {
             GTRecipe match = matches.next();
             if (match == null) continue;
-            recipe = match;
-            break;
-        }
 
-        if (recipe == null) {
-            return false;
+            long eut = match.getInputEUt().getTotalEU();
+            if (GTUtil.getTierByVoltage(eut) <= getVoltageTier()) {
+                if (RecipeHelper.handleRecipeIO(this, match, IO.OUT, this.chanceCaches).isSuccess()) {
+                    blockDrops.clear();
+                    var result = new ArrayList<ItemStack>();
+                    for (int i = 0; i < outputItemHandler.storage.getSlots(); ++i) {
+                        var stack = outputItemHandler.storage.getStackInSlot(i);
+                        if (stack.isEmpty()) continue;
+                        result.add(stack);
+                    }
+                    dropPostProcessing(blockDrops, result, blockState, builder);
+                    return true;
+                }
+            }
         }
-        long eut = recipe.getInputEUt().getTotalEU();
-        if (GTUtil.getTierByVoltage(eut) > getVoltageTier()) {
-            return false;
-        }
-        if (!RecipeHelper.handleRecipeIO(this, recipe, IO.OUT, this.chanceCaches).isSuccess()) {
-            return false;
-        }
-        blockDrops.clear();
-        var result = new ArrayList<ItemStack>();
-        for (int i = 0; i < outputItemHandler.storage.getSlots(); ++i) {
-            var stack = outputItemHandler.storage.getStackInSlot(i);
-            if (stack.isEmpty()) continue;
-            result.add(stack);
-        }
-        dropPostProcessing(blockDrops, result, blockState, builder);
-        return true;
+        return false;
     }
 
     protected void dropPostProcessing(NonNullList<ItemStack> blockDrops, List<ItemStack> outputs, BlockState blockState,
@@ -440,9 +399,8 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
 
     protected NotifiableAccountedInvWrapper getCachedItemHandler() {
         if (cachedItemHandler == null) {
-            cachedItemHandler = new NotifiableAccountedInvWrapper(getRLMachine()
+            cachedItemHandler = new NotifiableAccountedInvWrapper(machine
                     .getCapabilitiesFlat(IO.OUT, ItemRecipeCapability.CAP).stream()
-                    .filter(cap -> cap instanceof IItemHandlerModifiable)
                     .map(IItemHandlerModifiable.class::cast)
                     .toArray(IItemHandlerModifiable[]::new));
         }
@@ -461,24 +419,22 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
         // replace the ore block with cobblestone instead of breaking it to prevent mob spawning
         // remove the ore block's position from the mining queue
         var handler = getCachedItemHandler();
-        if (GTTransferUtils.addItemsToItemHandler(handler, true, blockDrops)) {
-            GTTransferUtils.addItemsToItemHandler(handler, false, blockDrops);
-            var pos = blocksToMine.getFirst();
-            world.setBlock(pos, findMiningReplacementBlock(world, pos), 3);
-            mineX = pos.getX();
-            mineZ = pos.getZ();
-            mineY = pos.getY();
-            syncDataHolder.markClientSyncFieldDirty("mineX");
-            syncDataHolder.markClientSyncFieldDirty("mineY");
-            syncDataHolder.markClientSyncFieldDirty("mineZ");
-            blocksToMine.removeFirst();
-            onMineOperation();
+        if (handler != null) {
+            if (GTTransferUtils.addItemsToItemHandler(handler, true, blockDrops)) {
+                GTTransferUtils.addItemsToItemHandler(handler, false, blockDrops);
+                world.setBlock(blocksToMine.getFirst(), findMiningReplacementBlock(world), 3);
+                mineX = blocksToMine.getFirst().getX();
+                mineZ = blocksToMine.getFirst().getZ();
+                mineY = blocksToMine.getFirst().getY();
+                blocksToMine.removeFirst();
+                onMineOperation();
 
-            // if the inventory was previously considered full, mark it as not since an item was able to fit
-            isInventoryFull = false;
-        } else {
-            // the ore block was not able to fit, so the inventory is considered full
-            isInventoryFull = true;
+                // if the inventory was previously considered full, mark it as not since an item was able to fit
+                isInventoryFull = false;
+            } else {
+                // the ore block was not able to fit, so the inventory is considered full
+                isInventoryFull = true;
+            }
         }
     }
 
@@ -488,18 +444,14 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
      * @param pos           the {@link BlockPos} of the miner itself
      * @param currentRadius the currently set mining radius
      */
-    public void initPos(BlockPos pos, int currentRadius) {
+    public void initPos(@NotNull BlockPos pos, int currentRadius) {
         x = pos.getX() - currentRadius;
         z = pos.getZ() - currentRadius;
-        syncDataHolder.markClientSyncFieldDirty("x");
-        syncDataHolder.markClientSyncFieldDirty("z");
-
         if (dir == Direction.UP) {
             y = pos.getY() + 1;
         } else {
             y = pos.getY() - 1;
         }
-        syncDataHolder.markClientSyncFieldDirty("y");
         startX = pos.getX() - currentRadius;
         startZ = pos.getZ() - currentRadius;
         startY = pos.getY();
@@ -510,15 +462,12 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
         }
         mineX = pos.getX() - currentRadius;
         mineZ = pos.getZ() - currentRadius;
-        syncDataHolder.markClientSyncFieldDirty("mineX");
-        syncDataHolder.markClientSyncFieldDirty("mineZ");
         if (dir == Direction.UP) {
             mineY = pos.getY() + 1;
         } else {
             mineY = pos.getY() - 1;
         }
-        syncDataHolder.markClientSyncFieldDirty("mineY");
-        removePipes();
+        onRemove();
     }
 
     /**
@@ -534,10 +483,8 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
      * Checks whether there are any more blocks to mine, if there are currently none queued
      */
     public void checkBlocksToMine() {
-        if (blocksToMine.isEmpty()) {
+        if (blocksToMine.isEmpty())
             blocksToMine.addAll(getBlocksToMine());
-            blocksToMineOriginalCount = blocksToMine.size();
-        }
     }
 
     /**
@@ -585,6 +532,7 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
                         BlockPos blockPos = new BlockPos(x, y, z);
                         BlockState state = level.getBlockState(blockPos);
                         if (state.getDestroySpeed(level, blockPos) >= 0 &&
+                                level.getBlockEntity(blockPos) == null &&
                                 state.is(Tags.Blocks.ORES)) {
                             blocks.addLast(blockPos);
                         }
@@ -604,9 +552,6 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
                         --y;
                     }
                 }
-                syncDataHolder.markClientSyncFieldDirty("x");
-                syncDataHolder.markClientSyncFieldDirty("y");
-                syncDataHolder.markClientSyncFieldDirty("z");
             } else
                 return blocks;
 
@@ -621,7 +566,7 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
      * @param values to find the mean of
      * @return the mean value
      */
-    private static long mean(long[] values) {
+    private static long mean(@NotNull long[] values) {
         if (values.length == 0L)
             return 0L;
 
@@ -635,8 +580,8 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
      * @param world the {@link Level} to get the average tick time of
      * @return the mean tick time
      */
-    private static double getMeanTickTime(Level world) {
-        return mean(Objects.requireNonNull(world.getServer()).getTickTimesNanos()) * 1.0E-6D;
+    private static double getMeanTickTime(@NotNull Level world) {
+        return mean(Objects.requireNonNull(world.getServer()).tickTimes) * 1.0E-6D;
     }
 
     /**
@@ -664,15 +609,10 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
      * @return the position to start mining from
      */
     public BlockPos getMiningPos() {
-        return getMachine().getBlockPos();
+        return getMachine().getPos();
     }
 
-    @Override
-    public void onMachineDestroyed() {
-        removePipes();
-    }
-
-    public void removePipes() {
+    public void onRemove() {
         pipeLength = 0;
         if (getMachine().getLevel() instanceof ServerLevel serverLevel) {
             var pos = getMiningPos().relative(dir);
@@ -681,17 +621,5 @@ public class MinerLogic extends RecipeLogic implements IRecipeCapabilityHolder {
                 pos = pos.relative(dir);
             }
         }
-    }
-
-    @Override
-    public boolean hasCustomProgressLine() {
-        return true;
-    }
-
-    @Nullable
-    @Override
-    public Component getCustomProgressLine() {
-        return Component.translatable("gtceu.machine.miner.progress", blocksToMineOriginalCount - blocksToMine.size(),
-                blocksToMineOriginalCount);
     }
 }

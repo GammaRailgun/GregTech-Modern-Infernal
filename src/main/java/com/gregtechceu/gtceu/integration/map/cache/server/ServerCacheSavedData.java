@@ -2,7 +2,6 @@ package com.gregtechceu.gtceu.integration.map.cache.server;
 
 import com.gregtechceu.gtceu.integration.map.cache.DimensionCache;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -15,22 +14,19 @@ public class ServerCacheSavedData extends SavedData {
 
     private DimensionCache backingCache;
     private CompoundTag toRead;
-    private HolderLookup.Provider toReadProvider;
 
     public static ServerCacheSavedData init(ServerLevel world, final DimensionCache backingCache) {
         ServerCacheSavedData instance = world.getDataStorage()
-                .computeIfAbsent(new Factory<>(() -> new ServerCacheSavedData(backingCache),
-                        (tag, registries) -> new ServerCacheSavedData(backingCache, tag, registries)),
-                        DATA_NAME);
+                .computeIfAbsent(tag -> new ServerCacheSavedData(backingCache, tag),
+                        () -> new ServerCacheSavedData(backingCache), DATA_NAME);
 
         instance.backingCache = backingCache;
         if (backingCache.dirty) {
             instance.setDirty();
         }
         if (instance.toRead != null) {
-            backingCache.fromNBT(instance.toRead, instance.toReadProvider);
+            backingCache.fromNBT(instance.toRead, false);
             instance.toRead = null;
-            instance.toReadProvider = null;
         }
 
         return instance;
@@ -40,19 +36,17 @@ public class ServerCacheSavedData extends SavedData {
         this.backingCache = backingCache;
     }
 
-    public ServerCacheSavedData(DimensionCache backingCache,
-                                CompoundTag compoundTag, HolderLookup.Provider registries) {
+    public ServerCacheSavedData(DimensionCache backingCache, CompoundTag compoundTag) {
         this.backingCache = backingCache;
         if (backingCache != null) {
-            backingCache.fromNBT(compoundTag, registries);
+            backingCache.fromNBT(compoundTag, false);
         } else {
             toRead = compoundTag;
-            toReadProvider = registries;
         }
     }
 
     @Override
-    public @NotNull CompoundTag save(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
-        return backingCache.toNBT(tag, registries);
+    public @NotNull CompoundTag save(CompoundTag tag) {
+        return backingCache.toNBT(tag, false);
     }
 }

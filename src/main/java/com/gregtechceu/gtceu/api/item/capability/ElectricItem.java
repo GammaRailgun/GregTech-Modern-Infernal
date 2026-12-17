@@ -2,21 +2,13 @@ package com.gregtechceu.gtceu.api.item.capability;
 
 import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.capability.IElectricItem;
-import com.gregtechceu.gtceu.api.item.datacomponents.SimpleEnergyContent;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
 
-import net.minecraft.core.component.DataComponentType;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 
-import lombok.AllArgsConstructor;
-
-import java.util.function.Supplier;
-
-@AllArgsConstructor
 public class ElectricItem implements IElectricItem {
 
-    protected final Supplier<DataComponentType<SimpleEnergyContent>> componentType;
-    protected ItemStack container;
+    protected final ItemStack itemStack;
 
     protected final long maxCharge;
     protected final int tier;
@@ -24,30 +16,21 @@ public class ElectricItem implements IElectricItem {
     protected final boolean chargeable;
     protected final boolean canProvideEnergyExternally;
 
-    public ElectricItem(ItemStack container, long maxCharge, int tier, boolean chargeable,
+    public ElectricItem(ItemStack itemStack, long maxCharge, int tier, boolean chargeable,
                         boolean canProvideEnergyExternally) {
-        componentType = GTDataComponents.ENERGY_CONTENT;
-        this.container = container;
-        if (container.has(componentType)) {
-            this.maxCharge = getMaxCharge();
-        } else {
-            this.maxCharge = maxCharge;
-            // do this here to force the max charge to be set on the stats
-            setMaxChargeOverride(maxCharge);
-        }
+        this.itemStack = itemStack;
+        this.maxCharge = maxCharge;
         this.tier = tier;
         this.chargeable = chargeable;
         this.canProvideEnergyExternally = canProvideEnergyExternally;
     }
 
     public void setCharge(long change) {
-        container.update(componentType, new SimpleEnergyContent(maxCharge, 0),
-                content -> content.withCharge(change));
+        itemStack.getOrCreateTag().putLong("Charge", change);
     }
 
     public void setMaxChargeOverride(long maxCharge) {
-        container.update(componentType, new SimpleEnergyContent(maxCharge, 0),
-                content -> content.withMaxCharge(maxCharge));
+        itemStack.getOrCreateTag().putLong("MaxCharge", maxCharge);
     }
 
     @Override
@@ -57,22 +40,25 @@ public class ElectricItem implements IElectricItem {
 
     @Override
     public long getMaxCharge() {
-        if (!container.has(componentType)) {
+        var tagCompound = itemStack.getTag();
+        if (tagCompound == null)
             return maxCharge;
-        }
-        return container.get(componentType).maxCharge();
+        if (tagCompound.contains("MaxCharge", Tag.TAG_LONG))
+            return tagCompound.getLong("MaxCharge");
+        return maxCharge;
     }
 
     public long getCharge() {
-        if (!container.has(componentType)) {
+        var tagCompound = itemStack.getTag();
+        if (tagCompound == null)
             return 0;
-        }
-        return container.get(componentType).charge();
+        if (tagCompound.getBoolean("Infinite"))
+            return getMaxCharge();
+        return Math.min(tagCompound.getLong("Charge"), getMaxCharge());
     }
 
     public void setInfiniteCharge(boolean infiniteCharge) {
-        container.update(componentType, new SimpleEnergyContent(maxCharge, 0),
-                content -> content.withInfinite(infiniteCharge));
+        itemStack.getOrCreateTag().putBoolean("Infinite", infiniteCharge);
     }
 
     @Override
@@ -86,22 +72,8 @@ public class ElectricItem implements IElectricItem {
     }
 
     @Override
-    public boolean isDischargeMode() {
-        if (!container.has(componentType)) {
-            return false;
-        }
-        return container.get(componentType).dischargeMode();
-    }
-
-    @Override
-    public void setDischargeMode(boolean dischargeMode) {
-        container.update(componentType, new SimpleEnergyContent(maxCharge, 0),
-                content -> content.withDischargeMode(dischargeMode));
-    }
-
-    @Override
     public long charge(long amount, int chargerTier, boolean ignoreTransferLimit, boolean simulate) {
-        if (container.getCount() != 1) {
+        if (itemStack.getCount() != 1) {
             return 0L;
         }
         if ((chargeable || amount == Long.MAX_VALUE) && (chargerTier >= tier) && amount > 0L) {
@@ -121,7 +93,7 @@ public class ElectricItem implements IElectricItem {
     @Override
     public long discharge(long amount, int chargerTier, boolean ignoreTransferLimit, boolean externally,
                           boolean simulate) {
-        if (container.getCount() != 1) {
+        if (itemStack.getCount() != 1) {
             return 0L;
         }
         if ((canProvideEnergyExternally || !externally || amount == Long.MAX_VALUE) && (chargerTier >= tier) &&

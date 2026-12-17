@@ -1,28 +1,41 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.part;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
 import com.gregtechceu.gtceu.api.transfer.fluid.CustomFluidTank;
 
-import net.minecraft.core.HolderLookup;
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 
 import java.util.Collections;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class ReservoirHatchPartMachine extends FluidHatchPartMachine {
 
     protected InfiniteWaterTank waterTank;
 
     public static final int FLUID_AMOUNT = 2_000_000_000;
 
-    public ReservoirHatchPartMachine(BlockEntityCreationInfo info) {
-        super(info, GTValues.EV, IO.IN, new NotifiableFluidTank(
-                Collections.singletonList(new InfiniteWaterTank(FLUID_AMOUNT)), IO.IN, IO.BOTH));
-        waterTank = (InfiniteWaterTank) tank.getStorages()[0];
+    public ReservoirHatchPartMachine(IMachineBlockEntity holder, Object... args) {
+        super(holder, GTValues.EV, IO.IN, FLUID_AMOUNT, 1, args);
+    }
+
+    //////////////////////////////////
+    // ****** Initialization ****** //
+    //////////////////////////////////
+
+    @Override
+    protected NotifiableFluidTank createTank(int initialCapacity, int slots, Object... args) {
+        this.waterTank = new InfiniteWaterTank(initialCapacity);
+        // allow both importing and exporting from the tank
+        return new NotifiableFluidTank(this, Collections.singletonList(waterTank), io, IO.BOTH);
     }
 
     //////////////////////////////////
@@ -88,12 +101,12 @@ public class ReservoirHatchPartMachine extends FluidHatchPartMachine {
         }
 
         @Override
-        public CompoundTag serializeNBT(HolderLookup.Provider provider) {
+        public CompoundTag serializeNBT() {
             // serialization is unnecessary here, we can always recreate it completely full since it would refill anyway
             return EMPTY;
         }
 
         @Override
-        public void deserializeNBT(HolderLookup.Provider provider, CompoundTag nbt) {}
+        public void deserializeNBT(CompoundTag nbt) {}
     }
 }

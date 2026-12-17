@@ -5,10 +5,12 @@ import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 
 import it.unimi.dsi.fastutil.objects.Reference2LongMap;
 import it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 
 public class ItemMaterialInfo {
 
@@ -17,7 +19,11 @@ public class ItemMaterialInfo {
     private String toStringValue;
 
     public ItemMaterialInfo(MaterialStack... materialStacks) {
-        this(Arrays.asList(materialStacks));
+        var materials = new Reference2LongOpenHashMap<Material>();
+        for (var mat : materialStacks) {
+            materials.addTo(mat.material(), mat.amount());
+        }
+        setSortedMaterials(materials);
     }
 
     public ItemMaterialInfo(List<MaterialStack> materialStacks) {
@@ -35,8 +41,8 @@ public class ItemMaterialInfo {
     /**
      * Returns the first MaterialStack in the "materials" list
      */
-    public @Nullable MaterialStack getMaterial() {
-        return sortedMaterials.isEmpty() ? null : sortedMaterials.getFirst();
+    public MaterialStack getMaterial() {
+        return sortedMaterials.isEmpty() ? MaterialStack.EMPTY : sortedMaterials.get(0);
     }
 
     /**

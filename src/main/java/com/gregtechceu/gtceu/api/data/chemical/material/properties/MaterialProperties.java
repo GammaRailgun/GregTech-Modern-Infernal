@@ -5,8 +5,6 @@ import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 
 import lombok.Getter;
 import lombok.Setter;
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
@@ -34,27 +32,20 @@ public class MaterialProperties {
         return propertyMap.isEmpty();
     }
 
-    @Contract(pure = true)
-    public <T extends IMaterialProperty> @Nullable T getProperty(PropertyKey<T> key) {
+    public <T extends IMaterialProperty> T getProperty(PropertyKey<T> key) {
         return key.cast(propertyMap.get(key));
     }
 
-    @Contract(pure = true)
-    public <T extends IMaterialProperty> T getPropertyOrThrow(PropertyKey<T> key) {
-        return Objects.requireNonNull(getProperty(key), "Material missing %s property".formatted(key));
-    }
-
-    @Contract(pure = true)
     public <T extends IMaterialProperty> boolean hasProperty(PropertyKey<T> key) {
         return propertyMap.containsKey(key);
     }
 
-    public <T extends IMaterialProperty> void setProperty(PropertyKey<T> key, T value) {
+    public <T extends IMaterialProperty> void setProperty(PropertyKey<T> key, IMaterialProperty value) {
         if (value == null) throw new IllegalArgumentException("Material Property must not be null!");
         if (!key.getType().isInstance(value))
             throw new IllegalArgumentException("Material Property must be of the same type as the property key!");
         if (hasProperty(key))
-            throw new IllegalArgumentException("Material Property " + key + " already registered!");
+            throw new IllegalArgumentException("Material Property " + key.toString() + " already registered!");
         propertyMap.put(key, value);
         propertyMap.remove(PropertyKey.EMPTY);
     }
@@ -67,22 +58,16 @@ public class MaterialProperties {
             propertyMap.put(PropertyKey.EMPTY, PropertyKey.EMPTY.constructDefault());
     }
 
-    public <T extends IMaterialProperty> T ensureSet(PropertyKey<T> key, boolean verify) {
+    public <T extends IMaterialProperty> void ensureSet(PropertyKey<T> key, boolean verify) {
         if (!hasProperty(key)) {
             propertyMap.put(key, key.constructDefault());
             propertyMap.remove(PropertyKey.EMPTY);
+            if (verify) verify();
         }
-        return Objects.requireNonNull(getProperty(key), "Property %s is null after ensureSet".formatted(key));
     }
 
-    /**
-     * Ensures that the given property exists, creating it if absent.
-     *
-     * @param key The property key.
-     * @return The existing property, or the newly created property.
-     */
-    public <T extends IMaterialProperty> T ensureSet(PropertyKey<T> key) {
-        return ensureSet(key, false);
+    public <T extends IMaterialProperty> void ensureSet(PropertyKey<T> key) {
+        ensureSet(key, false);
     }
 
     public void verify() {

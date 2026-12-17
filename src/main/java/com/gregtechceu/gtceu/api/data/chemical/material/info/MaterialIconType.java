@@ -2,9 +2,9 @@ package com.gregtechceu.gtceu.api.data.chemical.material.info;
 
 import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.common.data.models.GTModels;
-import com.gregtechceu.gtceu.integration.kjs.GTCEuStartupEvents;
-import com.gregtechceu.gtceu.integration.kjs.events.MaterialIconInfoEventJS;
-import com.gregtechceu.gtceu.utils.GTUtil;
+import com.gregtechceu.gtceu.integration.kjs.GTRegistryInfo;
+
+import com.lowdragmc.lowdraglib.utils.ResourceHelper;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -13,15 +13,12 @@ import com.google.common.base.CaseFormat;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.HashBasedTable;
 import com.google.common.collect.Table;
-import org.apache.logging.log4j.util.Strings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 
-@SuppressWarnings("unused")
 public record MaterialIconType(String name) {
 
     public static final Map<String, MaterialIconType> ICON_TYPES = new HashMap<>();
@@ -100,7 +97,6 @@ public record MaterialIconType(String name) {
     public static final MaterialIconType molten = new MaterialIconType("molten");
     public static final MaterialIconType block = new MaterialIconType("block");
     public static final MaterialIconType ore = new MaterialIconType("ore");
-    public static final MaterialIconType oreEmissive = new MaterialIconType("oreEmissive");
     public static final MaterialIconType oreSmall = new MaterialIconType("oreSmall");
     public static final MaterialIconType frameGt = new MaterialIconType("frameGt");
     public static final MaterialIconType wire = new MaterialIconType("wire");
@@ -132,7 +128,7 @@ public record MaterialIconType(String name) {
 
     public static void init() {
         if (GTCEu.Mods.isKubeJSLoaded()) {
-            KJSCallWrapper.postEvent();
+            GTRegistryInfo.registerFor(GTRegistryInfo.MATERIAL_ICON_TYPE.registryKey);
         }
     }
 
@@ -156,7 +152,7 @@ public record MaterialIconType(String name) {
             }
         }
 
-        suffix = Strings.isBlank(suffix) ? "" : "_" + suffix;
+        suffix = suffix == null || suffix.isBlank() ? "" : "_" + suffix;
 
         MaterialIconSet iconSet = materialIconSet;
         // noinspection ConstantConditions
@@ -164,26 +160,22 @@ public record MaterialIconType(String name) {
                 Minecraft.getInstance().getResourceManager() == null)
             return GTModels.BLANK_TEXTURE; // check minecraft for null for CI environments
         if (!iconSet.isRootIconset) {
-            while (iconSet != null && !iconSet.isRootIconset) {
-                ResourceLocation location = iconSet.id.withPath(String
-                        .format("textures/block/material_sets/%s/%s%s.png", iconSet.getName(), this.name, suffix));
-                if (GTUtil.resourceExists(location))
+            while (!iconSet.isRootIconset) {
+                ResourceLocation location = GTCEu
+                        .id(String.format("textures/block/material_sets/%s/%s%s.png", iconSet.name, this.name, suffix));
+                if (ResourceHelper.isResourceExist(location) || ResourceHelper.isResourceExistRaw(location))
                     break;
-                iconSet = iconSet.parentIconset == null ? null : iconSet.parentIconset.value();
+                iconSet = iconSet.parentIconset;
             }
         }
 
-        Objects.requireNonNull(iconSet);
-
-        ResourceLocation location = iconSet.id.withPath(
-                String.format("textures/block/material_sets/%s/%s%s.png", iconSet.getName(), this.name, suffix));
-
-        if (!suffix.isEmpty() && !GTUtil.resourceExists(location)) {
+        ResourceLocation location = GTCEu
+                .id(String.format("textures/block/material_sets/%s/%s%s.png", iconSet.name, this.name, suffix));
+        if (!suffix.isEmpty() && !ResourceHelper.isResourceExist(location) &&
+                !ResourceHelper.isResourceExistRaw(location)) {
             return GTModels.BLANK_TEXTURE;
         }
-        location = iconSet.id
-                .withPath(String.format("block/material_sets/%s/%s%s", iconSet.getName(), this.name, suffix));
-
+        location = GTCEu.id(String.format("block/material_sets/%s/%s%s", iconSet.name, this.name, suffix));
         if (suffix.isEmpty()) {
             BLOCK_TEXTURE_CACHE.put(this, materialIconSet, location);
         } else {
@@ -205,19 +197,16 @@ public record MaterialIconType(String name) {
         // noinspection ConstantConditions
         if (!iconSet.isRootIconset && GTCEu.isClientSide() && Minecraft.getInstance() != null &&
                 Minecraft.getInstance().getResourceManager() != null) { // check minecraft for null for CI environments
-            while (iconSet != null && !iconSet.isRootIconset) {
-                ResourceLocation location = iconSet.id
-                        .withPath(String.format("models/block/material_sets/%s/%s.json", iconSet.getName(), this.name));
-                if (GTUtil.resourceExists(location))
+            while (!iconSet.isRootIconset) {
+                ResourceLocation location = GTCEu
+                        .id(String.format("models/block/material_sets/%s/%s.json", iconSet.name, this.name));
+                if (ResourceHelper.isResourceExist(location) || ResourceHelper.isResourceExistRaw(location))
                     break;
-                iconSet = iconSet.parentIconset == null ? null : iconSet.parentIconset.value();
+                iconSet = iconSet.parentIconset;
             }
         }
 
-        Objects.requireNonNull(iconSet);
-
-        ResourceLocation location = iconSet.id
-                .withPath(String.format("block/material_sets/%s/%s", iconSet.getName(), this.name));
+        ResourceLocation location = GTCEu.id(String.format("block/material_sets/%s/%s", iconSet.name, this.name));
         ITEM_MODEL_CACHE.put(this, materialIconSet, location);
 
         return location;
@@ -235,21 +224,16 @@ public record MaterialIconType(String name) {
         // noinspection ConstantConditions
         if (!iconSet.isRootIconset && GTCEu.isClientSide() && Minecraft.getInstance() != null &&
                 Minecraft.getInstance().getResourceManager() != null) { // check minecraft for null for CI environments
-            while (iconSet != null && !iconSet.isRootIconset) {
-                ResourceLocation location = iconSet.id
-                        .withPath(String.format("models/item/material_sets/%s/%s.json", iconSet.getName(), this.name));
-
-                if (GTUtil.resourceExists(location))
+            while (!iconSet.isRootIconset) {
+                ResourceLocation location = GTCEu
+                        .id(String.format("models/item/material_sets/%s/%s.json", iconSet.name, this.name));
+                if (ResourceHelper.isResourceExist(location) || ResourceHelper.isResourceExistRaw(location))
                     break;
-                iconSet = iconSet.parentIconset == null ? null : iconSet.parentIconset.value();
+                iconSet = iconSet.parentIconset;
             }
         }
 
-        Objects.requireNonNull(iconSet);
-
-        ResourceLocation location = iconSet.id
-                .withPath(String.format("item/material_sets/%s/%s", iconSet.getName(), this.name));
-
+        ResourceLocation location = GTCEu.id(String.format("item/material_sets/%s/%s", iconSet.name, this.name));
         ITEM_MODEL_CACHE.put(this, materialIconSet, location);
 
         return location;
@@ -279,26 +263,22 @@ public record MaterialIconType(String name) {
         // noinspection ConstantConditions
         if (!iconSet.isRootIconset && GTCEu.isClientSide() && Minecraft.getInstance() != null &&
                 Minecraft.getInstance().getResourceManager() != null) { // check minecraft for null for CI environments
-            while (iconSet != null && !iconSet.isRootIconset) {
-                ResourceLocation location = iconSet.id.withPath(
-                        String.format("textures/item/material_sets/%s/%s%s.png", iconSet.getName(), this.name, suffix));
-
-                if (GTUtil.resourceExists(location))
+            while (!iconSet.isRootIconset) {
+                ResourceLocation location = GTCEu
+                        .id(String.format("textures/item/material_sets/%s/%s%s.png", iconSet.name, this.name, suffix));
+                if (ResourceHelper.isResourceExist(location) || ResourceHelper.isResourceExistRaw(location))
                     break;
-                iconSet = iconSet.parentIconset == null ? null : iconSet.parentIconset.value();
+                iconSet = iconSet.parentIconset;
             }
         }
 
-        Objects.requireNonNull(iconSet);
-
-        ResourceLocation location = iconSet.id.withPath(
-                String.format("textures/item/material_sets/%s/%s%s.png", iconSet.getName(), this.name, suffix));
-
-        if (!suffix.isEmpty() && !GTUtil.resourceExists(location)) {
+        ResourceLocation location = GTCEu
+                .id(String.format("textures/item/material_sets/%s/%s%s.png", iconSet.name, this.name, suffix));
+        if (!suffix.isEmpty() && !ResourceHelper.isResourceExist(location) &&
+                !ResourceHelper.isResourceExistRaw(location)) {
             return null;
         }
-        location = iconSet.id
-                .withPath(String.format("item/material_sets/%s/%s%s", iconSet.getName(), this.name, suffix));
+        location = GTCEu.id(String.format("item/material_sets/%s/%s%s", iconSet.name, this.name, suffix));
         if (suffix.isEmpty()) {
             ITEM_TEXTURE_CACHE.put(this, materialIconSet, location);
         } else {
@@ -309,14 +289,7 @@ public record MaterialIconType(String name) {
     }
 
     @Override
-    public @NotNull String toString() {
+    public String toString() {
         return this.name;
-    }
-
-    private static class KJSCallWrapper {
-
-        private static void postEvent() {
-            GTCEuStartupEvents.MATERIAL_ICON_INFO.post(new MaterialIconInfoEventJS());
-        }
     }
 }

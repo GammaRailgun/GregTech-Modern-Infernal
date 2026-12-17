@@ -1,57 +1,62 @@
 package com.gregtechceu.gtceu.api.recipe.content;
 
-import com.gregtechceu.gtceu.api.recipe.ingredient.SizedIngredientExtensions;
+import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.crafting.FluidIngredient;
-import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.fluids.FluidStack;
 
+import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
-import lombok.experimental.ExtensionMethod;
 
-@ExtensionMethod(SizedIngredientExtensions.class)
-public class SerializerFluidIngredient implements IContentSerializer<SizedFluidIngredient> {
-
-    public static final SizedFluidIngredient EMPTY = new SizedFluidIngredient(FluidIngredient.empty(), 1);
+public class SerializerFluidIngredient implements IContentSerializer<FluidIngredient> {
 
     public static SerializerFluidIngredient INSTANCE = new SerializerFluidIngredient();
 
     private SerializerFluidIngredient() {}
 
     @Override
-    public void toNetwork(RegistryFriendlyByteBuf buf, SizedFluidIngredient content) {
-        SizedFluidIngredient.STREAM_CODEC.encode(buf, content);
+    public void toNetwork(FriendlyByteBuf buf, FluidIngredient content) {
+        content.toNetwork(buf);
     }
 
     @Override
-    public SizedFluidIngredient fromNetwork(RegistryFriendlyByteBuf buf) {
-        return SizedFluidIngredient.STREAM_CODEC.decode(buf);
+    public FluidIngredient fromNetwork(FriendlyByteBuf buf) {
+        return FluidIngredient.fromNetwork(buf);
     }
 
     @Override
-    public SizedFluidIngredient of(Object o) {
-        if (o instanceof SizedFluidIngredient ingredient) {
+    public FluidIngredient fromJson(JsonElement json) {
+        return FluidIngredient.fromJson(json);
+    }
+
+    @Override
+    public JsonElement toJson(FluidIngredient content) {
+        return content.toJson();
+    }
+
+    @Override
+    public FluidIngredient of(Object o) {
+        if (o instanceof FluidIngredient ingredient) {
             return ingredient.copy();
         }
         if (o instanceof FluidStack stack) {
-            return SizedFluidIngredient.of(stack.copy());
+            return FluidIngredient.of(stack.copy());
         }
-        return EMPTY;
+        return FluidIngredient.EMPTY;
     }
 
     @Override
-    public SizedFluidIngredient defaultValue() {
-        return EMPTY;
+    public FluidIngredient defaultValue() {
+        return FluidIngredient.EMPTY;
     }
 
     @Override
-    public Class<SizedFluidIngredient> contentClass() {
-        return SizedFluidIngredient.class;
+    public Class<FluidIngredient> contentClass() {
+        return FluidIngredient.class;
     }
 
     @Override
-    public Codec<SizedFluidIngredient> codec() {
-        return SizedFluidIngredient.NESTED_CODEC;
+    public Codec<FluidIngredient> codec() {
+        return FluidIngredient.CODEC;
     }
 }

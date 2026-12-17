@@ -1,59 +1,56 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.primitive;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
-import com.gregtechceu.gtceu.api.machine.feature.IMuiMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
+import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
-import com.gregtechceu.gtceu.utils.FormattingUtil;
 import com.gregtechceu.gtceu.utils.GTUtil;
+
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.world.level.biome.Biome.Precipitation;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import net.minecraftforge.fluids.FluidType;
 
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.api.widget.IWidget;
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.BooleanSyncValue;
-import brachy.modularui.value.sync.IntSyncValue;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.widget.ParentWidget;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
 import java.util.List;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public class PrimitivePumpMachine extends MultiblockControllerMachine implements IMuiMachine {
+public class PrimitivePumpMachine extends MultiblockControllerMachine {
+
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(PrimitivePumpMachine.class,
+            MultiblockControllerMachine.MANAGED_FIELD_HOLDER);
 
     private int biomeModifier = 0;
     private int hatchModifier = 0;
-    private @Nullable NotifiableFluidTank fluidTank;
-    private @Nullable TickableSubscription produceWaterSubscription;
+    private NotifiableFluidTank fluidTank;
+    private TickableSubscription produceWaterSubscription;
 
-    public PrimitivePumpMachine(BlockEntityCreationInfo info) {
-        super(info);
+    public PrimitivePumpMachine(IMachineBlockEntity holder) {
+        super(holder);
     }
 
     @Override
-    public void formStructure(String name) {
-        super.formStructure(name);
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    @Override
+    public void onStructureFormed() {
+        super.onStructureFormed();
         initializeTank();
         produceWaterSubscription = subscribeServerTick(this::produceWater);
     }
 
     private void initializeTank() {
-        for (MultiblockPartMachine part : getParts()) {
+        for (IMultiPart part : getParts()) {
             var handlerLists = part.getRecipeHandlers();
 
             for (var handlerList : handlerLists) {
@@ -75,8 +72,8 @@ public class PrimitivePumpMachine extends MultiblockControllerMachine implements
     }
 
     @Override
-    public void invalidateStructure(String name) {
-        super.invalidateStructure(name);
+    public void onStructureInvalid() {
+        super.onStructureInvalid();
         resetState();
     }
 
@@ -99,14 +96,14 @@ public class PrimitivePumpMachine extends MultiblockControllerMachine implements
     }
 
     private void produceWater() {
-        if (getOffsetTimer() % 20 == 0 && isFormed()) {
+        if (getOffsetTimer() % 20 == 0 && isFormed() && !getMultiblockState().hasError()) {
             if (biomeModifier == 0) {
-                biomeModifier = GTUtil.getPumpBiomeModifier(getLevel().getBiome(getBlockPos()));
+                biomeModifier = GTUtil.getPumpBiomeModifier(getLevel().getBiome(getPos()));
             } else if (biomeModifier > 0) {
                 if (fluidTank == null) initializeTank();
                 if (fluidTank != null) {
                     fluidTank.handleRecipe(IO.OUT, null,
-                            List.of(SizedFluidIngredient.of(GTMaterials.Water.getFluid(getFluidProduction()))), false);
+                            List.of(FluidIngredient.of(GTMaterials.Water.getFluid(getFluidProduction()))), false);
                 }
             }
         }
@@ -118,7 +115,7 @@ public class PrimitivePumpMachine extends MultiblockControllerMachine implements
     }
 
     private Precipitation getBiomePrecipitation() {
-        return getLevel().getBiome(getBlockPos()).value().getPrecipitationAt(getBlockPos());
+        return getLevel().getBiome(getPos()).value().getPrecipitationAt(getPos());
     }
 
     public int getFluidProduction() {
@@ -127,30 +124,5 @@ public class PrimitivePumpMachine extends MultiblockControllerMachine implements
             value = value * 3 / 2;
         }
         return value;
-    }
-
-    @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        mainWidget.child(getMainTextPanel(syncManager, 177, 77).margin(4, 2));
-    }
-
-    @Override
-    public List<IWidget> getWidgetsForDisplay(PanelSyncManager syncManager) {
-        List<IWidget> widgets = new ArrayList<>();
-
-        BooleanSyncValue isFormed = syncManager.getOrCreateSyncHandler("isFormed", BooleanSyncValue.class,
-                () -> new BooleanSyncValue(this::isFormed));
-
-        IntSyncValue fluidProduction = syncManager.getOrCreateSyncHandler("fluidProduction", IntSyncValue.class,
-                () -> new IntSyncValue(this::getFluidProduction));
-
-        widgets.add(Text.dynamic(() -> Text
-                .lang("gtceu.top.primitive_pump_production",
-                        FormattingUtil.formatNumbers(fluidProduction.getIntValue())))
-                .asWidget()
-                .setEnabledIf((widget) -> isFormed.getBoolValue()));
-
-        return widgets;
     }
 }

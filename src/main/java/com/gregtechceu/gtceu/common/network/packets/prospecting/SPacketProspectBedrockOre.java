@@ -1,43 +1,33 @@
 package com.gregtechceu.gtceu.common.network.packets.prospecting;
 
-import com.gregtechceu.gtceu.GTCEu;
-import com.gregtechceu.gtceu.api.item.component.prospector.ProspectorMode;
+import com.gregtechceu.gtceu.api.gui.misc.ProspectorMode;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkEvent;
 
-import org.jetbrains.annotations.NotNull;
+public class SPacketProspectBedrockOre extends SPacketProspect<ProspectorMode.OreInfo> {
 
-public class SPacketProspectBedrockOre extends SPacketProspect<ProspectorMode.BedrockOreInfo> {
+    @SuppressWarnings("unused")
+    public SPacketProspectBedrockOre() {
+        super();
+    }
 
-    public static final ResourceLocation ID = GTCEu.id("prospect_bedrock_ore");
-    public static final Type<SPacketProspectBedrockOre> TYPE = new Type<>(ID);
-    public static final StreamCodec<RegistryFriendlyByteBuf, SPacketProspectBedrockOre> CODEC = StreamCodec
-            .ofMember(SPacketProspectBedrockOre::encode, SPacketProspectBedrockOre::new);
-
-    public SPacketProspectBedrockOre(RegistryFriendlyByteBuf buf) {
+    public SPacketProspectBedrockOre(FriendlyByteBuf buf) {
         super(buf);
     }
 
     @Override
-    public void encodeData(RegistryFriendlyByteBuf buf, ProspectorMode.BedrockOreInfo data) {
+    public void encodeData(FriendlyByteBuf buf, ProspectorMode.OreInfo data) {
         ProspectorMode.BEDROCK_ORE.serialize(data, buf);
     }
 
     @Override
-    public ProspectorMode.BedrockOreInfo decodeData(RegistryFriendlyByteBuf buf) {
+    public ProspectorMode.OreInfo decodeData(FriendlyByteBuf buf) {
         return ProspectorMode.BEDROCK_ORE.deserialize(buf);
     }
 
     @Override
-    public void execute(IPayloadContext context) {
+    public void execute(NetworkEvent.Context context) {
         // todo: add cache for bedrock ore veins
-    }
-
-    @Override
-    public @NotNull Type<SPacketProspectBedrockOre> type() {
-        return TYPE;
     }
 }

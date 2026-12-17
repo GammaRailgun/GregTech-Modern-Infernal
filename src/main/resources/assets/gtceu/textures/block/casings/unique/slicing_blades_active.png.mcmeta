@@ -1,6 +1,6 @@
 {
-  "gtceu": {
-    "connection_texture": "gtceu:block/casings/unique/slicing_blades_active_ctm"
+  "ldlib": {
+    "connection": "gtceu:block/casings/unique/slicing_blades_active_ctm"
   },
   "animation": {
     "interpolate": false,

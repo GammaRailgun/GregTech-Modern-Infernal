@@ -13,9 +13,6 @@ public class EntityTypeTagLoader {
                 .add(EntityType.BLAZE, EntityType.MAGMA_CUBE)
                 .add(EntityType.WITHER_SKELETON, EntityType.WITHER);
         provider.addTag(CustomTags.CHEMICAL_IMMUNE)
-                .add(EntityType.SKELETON, EntityType.STRAY, EntityType.BOGGED);
-        provider.addTag(CustomTags.IRON_GOLEMS).add(EntityType.IRON_GOLEM);
-        provider.addTag(CustomTags.SPIDERS)
-                .add(EntityType.SPIDER, EntityType.CAVE_SPIDER);
+                .add(EntityType.SKELETON, EntityType.STRAY);
     }
 }

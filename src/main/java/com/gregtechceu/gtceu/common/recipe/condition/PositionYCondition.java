@@ -1,6 +1,6 @@
 package com.gregtechceu.gtceu.common.recipe.condition;
 
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeCondition;
 import com.gregtechceu.gtceu.api.recipe.condition.RecipeConditionType;
@@ -9,21 +9,21 @@ import com.gregtechceu.gtceu.common.data.GTRecipeConditions;
 import net.minecraft.network.chat.Component;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 @NoArgsConstructor
-public class PositionYCondition extends RecipeCondition<PositionYCondition> {
+public class PositionYCondition extends RecipeCondition {
 
-    // spotless:off
-    public static final MapCodec<PositionYCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> RecipeCondition.isReverse(instance).and(instance.group(
-            Codec.INT.fieldOf("min").forGetter(val -> val.min),
-            Codec.INT.fieldOf("max").forGetter(val -> val.max)
-    )).apply(instance, PositionYCondition::new));
-    // spotless:on
+    public static final Codec<PositionYCondition> CODEC = RecordCodecBuilder.create(instance -> RecipeCondition
+            .isReverse(instance)
+            .and(instance.group(
+                    Codec.INT.fieldOf("min").forGetter(val -> val.min),
+                    Codec.INT.fieldOf("max").forGetter(val -> val.max)))
+            .apply(instance, PositionYCondition::new));
 
+    public final static PositionYCondition INSTANCE = new PositionYCondition();
     private int min;
     private int max;
 
@@ -39,8 +39,8 @@ public class PositionYCondition extends RecipeCondition<PositionYCondition> {
     }
 
     @Override
-    public RecipeConditionType<PositionYCondition> getType() {
-        return GTRecipeConditions.POSITION_Y.value();
+    public RecipeConditionType<?> getType() {
+        return GTRecipeConditions.POSITION_Y;
     }
 
     @Override
@@ -58,12 +58,12 @@ public class PositionYCondition extends RecipeCondition<PositionYCondition> {
 
     @Override
     public boolean testCondition(@NotNull GTRecipe recipe, @NotNull RecipeLogic recipeLogic) {
-        int y = recipeLogic.getBlockPos().getY();
+        int y = recipeLogic.machine.self().getPos().getY();
         return y >= this.min && y <= this.max;
     }
 
     @Override
-    public PositionYCondition createTemplate() {
+    public RecipeCondition createTemplate() {
         return new PositionYCondition();
     }
 }

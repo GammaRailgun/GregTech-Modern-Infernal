@@ -1,6 +1,8 @@
 package com.gregtechceu.gtceu.common.data.materials;
 
+import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.GTValues;
+import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.BlastProperty.GasTier;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.ToolProperty;
 import com.gregtechceu.gtceu.api.fluids.FluidBuilder;
@@ -9,31 +11,31 @@ import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialFlags.*;
 import static com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialIconSet.*;
 import static com.gregtechceu.gtceu.common.data.GTMaterials.*;
-import static com.gregtechceu.gtceu.common.registry.GTRegistration.REGISTRATE;
 
 public class HigherDegreeMaterials {
 
     public static void register() {
-        Electrotine = REGISTRATE.material("electrotine", builder -> builder
-                .dust()
-                .ore(5, 1, true).oreByproducts(Redstone, Electrum, Diamond)
+        Electrotine = new Material.Builder(GTCEu.id("electrotine"))
+                .dust().ore(5, 1, true)
                 .color(0x83cbf5).secondaryColor(0x004585).iconSet(SHINY)
                 .flags(DISABLE_DECOMPOSITION)
-                .components(Redstone, 1, Electrum, 1));
+                .components(Redstone, 1, Electrum, 1)
+                .buildAndRegister();
 
-        EnderEye = REGISTRATE.material("ender_eye", builder -> builder
+        EnderEye = new Material.Builder(GTCEu.id("ender_eye"))
                 .gem(1)
                 .color(0xb5e45a).secondaryColor(0x001430).iconSet(SHINY)
                 .flags(GENERATE_PLATE, NO_SMASHING, NO_SMELTING, DECOMPOSITION_BY_CENTRIFUGING)
-                .components(EnderPearl, 1, Blaze, 1));
+                .components(EnderPearl, 1, Blaze, 1)
+                .buildAndRegister();
 
-        Diatomite = REGISTRATE.material("diatomite", builder -> builder
-                .dust(1)
-                .ore().oreByproducts(Hematite, Sapphire)
+        Diatomite = new Material.Builder(GTCEu.id("diatomite"))
+                .dust(1).ore()
                 .color(0xfffafa)
-                .components(Flint, 8, Hematite, 1, Sapphire, 1));
+                .components(Flint, 8, Hematite, 1, Sapphire, 1)
+                .buildAndRegister();
 
-        RedSteel = REGISTRATE.material("red_steel", builder -> builder
+        RedSteel = new Material.Builder(GTCEu.id("red_steel"))
                 .ingot(3).fluid()
                 .color(0xa09191).secondaryColor(0x500404).iconSet(METALLIC)
                 .appendFlags(EXT_METAL, GENERATE_GEAR, GENERATE_BOLT_SCREW, GENERATE_LONG_ROD)
@@ -41,9 +43,10 @@ public class HigherDegreeMaterials {
                 .toolStats(ToolProperty.Builder.of(7.0F, 6.0F, 2560, 3)
                         .attackSpeed(0.1F).enchantability(21).build())
                 .blast(b -> b.temp(1813, GasTier.LOW)
-                        .blastStats(VA[HV], 1000)));
+                        .blastStats(VA[HV], 1000))
+                .buildAndRegister();
 
-        BlueSteel = REGISTRATE.material("blue_steel", builder -> builder
+        BlueSteel = new Material.Builder(GTCEu.id("blue_steel"))
                 .ingot(3).fluid()
                 .color(0x779ac6).secondaryColor(0x191948).iconSet(METALLIC)
                 .appendFlags(EXT_METAL, GENERATE_FRAME, GENERATE_GEAR, GENERATE_BOLT_SCREW, GENERATE_LONG_ROD)
@@ -51,36 +54,39 @@ public class HigherDegreeMaterials {
                 .toolStats(ToolProperty.Builder.of(15.0F, 6.0F, 1024, 3)
                         .attackSpeed(0.1F).enchantability(33).build())
                 .blast(b -> b.temp(1813, GasTier.LOW)
-                        .blastStats(VA[HV], 1000)));
+                        .blastStats(VA[HV], 1000))
+                .buildAndRegister();
 
-        Basalt = REGISTRATE.material("basalt", builder -> builder
+        Basalt = new Material.Builder(GTCEu.id("basalt"))
                 .dust(1)
                 .color(0x5c5c5c).secondaryColor(0x1b2632).iconSet(ROUGH)
                 .flags(NO_SMASHING, DECOMPOSITION_BY_CENTRIFUGING)
-                .components(Olivine, 1, Calcite, 3, Flint, 8, DarkAsh, 4));
+                .components(Olivine, 1, Calcite, 3, Flint, 8, DarkAsh, 4)
+                .buildAndRegister();
 
-        GraniticMineralSand = REGISTRATE.material("granitic_mineral_sand", builder -> builder
-                .dust(1)
-                .ore().oreByproducts(Deepslate, Magnetite).separatedInto(Gold)
-                .oreSmeltInto(Iron)
+        GraniticMineralSand = new Material.Builder(GTCEu.id("granitic_mineral_sand"))
+                .dust(1).ore()
                 .color(0xd69077).secondaryColor(0x71352c).iconSet(SAND)
                 .components(Magnetite, 1, Deepslate, 1)
-                .flags(BLAST_FURNACE_CALCITE_DOUBLE));
+                .flags(BLAST_FURNACE_CALCITE_DOUBLE)
+                .buildAndRegister();
 
-        Redrock = REGISTRATE.material("redrock", builder -> builder
+        Redrock = new Material.Builder(GTCEu.id("redrock"))
                 .dust(1)
                 .color(0xffa49e).secondaryColor(0x52362a).iconSet(ROUGH)
                 .flags(NO_SMASHING, DECOMPOSITION_BY_CENTRIFUGING)
-                .components(Calcite, 2, Flint, 1));
+                .components(Calcite, 2, Flint, 1)
+                .buildAndRegister();
 
-        GarnetSand = REGISTRATE.material("garnet_sand", builder -> builder
-                .dust(1).ore().oreByproducts(GarnetRed, GarnetYellow)
+        GarnetSand = new Material.Builder(GTCEu.id("garnet_sand"))
+                .dust(1).ore()
                 .color(0xcc4c25).secondaryColor(0x510b04).iconSet(SAND)
                 .flags(DECOMPOSITION_BY_CENTRIFUGING)
-                .components(Almandine, 1, Andradite, 1, Grossular, 1, Pyrope, 1, Spessartine, 1, Uvarovite, 1));
+                .components(Almandine, 1, Andradite, 1, Grossular, 1, Pyrope, 1, Spessartine, 1, Uvarovite, 1)
+                .buildAndRegister();
 
-        HSSG = REGISTRATE.material("hssg", builder -> builder
-                .lang("HSS-G")
+        HSSG = new Material.Builder(GTCEu.id("hssg"))
+                .langValue("HSS-G")
                 .ingot(3).fluid()
                 .color(0x9cbabe).secondaryColor(0x032550).iconSet(METALLIC)
                 .appendFlags(EXT2_METAL, GENERATE_SMALL_GEAR, GENERATE_FRAME, GENERATE_SPRING, GENERATE_FINE_WIRE,
@@ -90,26 +96,28 @@ public class HigherDegreeMaterials {
                 .cableProperties(GTValues.V[6], 4, 2)
                 .blast(b -> b.temp(4200, GasTier.MID)
                         .blastStats(VA[GTValues.EV], 1300)
-                        .vacuumStats(VA[HV])));
+                        .vacuumStats(VA[HV]))
+                .buildAndRegister();
 
-        RedAlloy = REGISTRATE.material("red_alloy", builder -> builder
+        RedAlloy = new Material.Builder(GTCEu.id("red_alloy"))
                 .ingot(0)
                 .liquid(new FluidBuilder().temperature(1400))
                 .color(0xc55252).secondaryColor(0xC80000).iconSet(METALLIC)
                 .appendFlags(STD_METAL, GENERATE_FINE_WIRE, GENERATE_BOLT_SCREW, GENERATE_SPRING_SMALL,
                         DISABLE_DECOMPOSITION)
                 .components(Copper, 1, Redstone, 4)
-                .cableProperties(GTValues.V[0], 1, 0));
+                .cableProperties(GTValues.V[0], 1, 0)
+                .buildAndRegister();
 
-        BasalticMineralSand = REGISTRATE.material("basaltic_mineral_sand", builder -> builder
-                .dust(1).ore().oreByproducts(Basalt, Magnetite)
-                .separatedInto(Gold).oreSmeltInto(Iron)
+        BasalticMineralSand = new Material.Builder(GTCEu.id("basaltic_mineral_sand"))
+                .dust(1).ore()
                 .color(0x5c5c5c).secondaryColor(0x283228).iconSet(SAND)
                 .components(Magnetite, 1, Basalt, 1)
-                .flags(BLAST_FURNACE_CALCITE_DOUBLE));
+                .flags(BLAST_FURNACE_CALCITE_DOUBLE)
+                .buildAndRegister();
 
-        HSSE = REGISTRATE.material("hsse", builder -> builder
-                .lang("HSS-E")
+        HSSE = new Material.Builder(GTCEu.id("hsse"))
+                .langValue("HSS-E")
                 .ingot(4).fluid()
                 .color(0x9d9cbe).secondaryColor(0x2b0350).iconSet(METALLIC)
                 .appendFlags(EXT2_METAL, GENERATE_FRAME, GENERATE_RING, GENERATE_GEAR)
@@ -119,10 +127,11 @@ public class HigherDegreeMaterials {
                 .rotorStats(280, 140, 8.0f, 5120)
                 .blast(b -> b.temp(5000, GasTier.HIGH)
                         .blastStats(VA[GTValues.EV], 1400)
-                        .vacuumStats(VA[HV])));
+                        .vacuumStats(VA[HV]))
+                .buildAndRegister();
 
-        HSSS = REGISTRATE.material("hsss", builder -> builder
-                .lang("HSS-S")
+        HSSS = new Material.Builder(GTCEu.id("hsss"))
+                .langValue("HSS-S")
                 .ingot(4).fluid()
                 .color(0xa482bf).secondaryColor(0x66000e).iconSet(METALLIC)
                 .appendFlags(EXT2_METAL, GENERATE_SMALL_GEAR, GENERATE_RING, GENERATE_FRAME, GENERATE_ROTOR,
@@ -131,57 +140,66 @@ public class HigherDegreeMaterials {
                 .rotorStats(250, 180, 7.0f, 3000)
                 .blast(b -> b.temp(5000, GasTier.HIGH)
                         .blastStats(VA[GTValues.EV], 1500)
-                        .vacuumStats(VA[EV], 200)));
+                        .vacuumStats(VA[EV], 200))
+                .buildAndRegister();
 
-        IridiumMetalResidue = REGISTRATE.material("iridium_metal_residue", builder -> builder
+        IridiumMetalResidue = new Material.Builder(GTCEu.id("iridium_metal_residue"))
                 .dust()
                 .color(0x484a5e).secondaryColor(0x3e1c38).iconSet(METALLIC)
                 .flags(DISABLE_DECOMPOSITION)
-                .components(Iridium, 1, Chlorine, 3, PlatinumSludgeResidue, 1));
+                .components(Iridium, 1, Chlorine, 3, PlatinumSludgeResidue, 1)
+                .buildAndRegister();
 
-        Granite = REGISTRATE.material("granite", builder -> builder
+        Granite = new Material.Builder(GTCEu.id("granite"))
                 .dust()
                 .color(0xd69077).secondaryColor(0x71352c).iconSet(ROUGH)
                 .flags(DECOMPOSITION_BY_CENTRIFUGING)
-                .components(SiliconDioxide, 4, Redrock, 1));
+                .components(SiliconDioxide, 4, Redrock, 1)
+                .buildAndRegister();
 
-        Brick = REGISTRATE.material("brick", builder -> builder
+        Brick = new Material.Builder(GTCEu.id("brick"))
                 .dust()
                 .color(0xc76245).secondaryColor(0x2d1610).iconSet(ROUGH)
                 .flags(EXCLUDE_BLOCK_CRAFTING_RECIPES, NO_SMELTING, DECOMPOSITION_BY_CENTRIFUGING)
-                .components(Clay, 1));
+                .components(Clay, 1)
+                .buildAndRegister();
 
-        Fireclay = REGISTRATE.material("fireclay", builder -> builder
+        Fireclay = new Material.Builder(GTCEu.id("fireclay"))
                 .dust()
                 .color(0xffeab6).secondaryColor(0x84581c).iconSet(ROUGH)
                 .flags(DECOMPOSITION_BY_CENTRIFUGING, NO_SMELTING)
-                .components(Clay, 1, Brick, 1));
+                .components(Clay, 1, Brick, 1)
+                .buildAndRegister();
 
-        Diorite = REGISTRATE.material("diorite", builder -> builder
+        Diorite = new Material.Builder(GTCEu.id("diorite"))
                 .dust()
                 .color(0xe9e9e9).secondaryColor(0x7b7b7b)
                 .iconSet(ROUGH)
                 .flags(DECOMPOSITION_BY_CENTRIFUGING)
-                .components(Mirabilite, 2, Clay, 7));
+                .components(Mirabilite, 2, Clay, 7)
+                .buildAndRegister();
 
-        BlueAlloy = REGISTRATE.material("blue_alloy", builder -> builder
+        BlueAlloy = new Material.Builder(GTCEu.id("blue_alloy"))
                 .ingot()
                 .liquid(new FluidBuilder().temperature(1400))
                 .color(0x64B4FF).secondaryColor(0x3c7dba).iconSet(METALLIC)
                 .flags(GENERATE_PLATE, GENERATE_BOLT_SCREW, DISABLE_DECOMPOSITION)
                 .components(Electrotine, 4, Silver, 1)
-                .cableProperties(GTValues.V[HV], 2, 1));
+                .cableProperties(GTValues.V[HV], 2, 1)
+                .buildAndRegister();
 
-        RadAway = REGISTRATE.material("rad_away", builder -> builder
+        RadAway = new Material.Builder(GTCEu.id("rad_away"))
                 .dust()
                 .color(0xe3a1d7).secondaryColor(0x9845a3).iconSet(ROUGH)
                 .flags(DISABLE_DECOMPOSITION)
-                .components(PotassiumIodide, 5, PrussianBlue, 3, DiethylenetriaminepentaaceticAcid, 5));
+                .components(PotassiumIodide, 5, PrussianBlue, 3, DiethylenetriaminepentaaceticAcid, 5)
+                .buildAndRegister();
 
-        Blackstone = REGISTRATE.material("blackstone", builder -> builder
+        Blackstone = new Material.Builder(GTCEu.id("blackstone"))
                 .dust()
-                .color(0x3c3947).secondaryColor(0x160f10).iconSet(ROUGH)
+                .color(0x090a0a).iconSet(ROUGH)
                 .flags(NO_SMASHING)
-                .components(DarkAsh, 2, Basalt, 1, Stone, 5));
+                .components(DarkAsh, 2, Basalt, 1, Stone, 5)
+                .buildAndRegister();
     }
 }

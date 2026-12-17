@@ -1,19 +1,20 @@
 package com.gregtechceu.gtceu.common.recipe.condition;
 
+import com.gregtechceu.gtceu.api.capability.ICleanroomReceiver;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
+import com.gregtechceu.gtceu.api.machine.feature.ICleanroomProvider;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.machine.multiblock.CleanroomType;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeCondition;
 import com.gregtechceu.gtceu.api.recipe.condition.RecipeConditionType;
 import com.gregtechceu.gtceu.common.data.GTRecipeConditions;
-import com.gregtechceu.gtceu.common.machine.trait.CleanroomReceiverTrait;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 
 import net.minecraft.network.chat.Component;
 
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -22,13 +23,13 @@ import org.jetbrains.annotations.NotNull;
 
 @AllArgsConstructor
 @NoArgsConstructor
-public class CleanroomCondition extends RecipeCondition<CleanroomCondition> {
+public class CleanroomCondition extends RecipeCondition {
 
-    // spotless:off
-    public static final MapCodec<CleanroomCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> RecipeCondition.isReverse(instance).and(
-            CleanroomType.CODEC.fieldOf("cleanroom").forGetter(val -> val.cleanroom)
-    ).apply(instance, CleanroomCondition::new));
-    // spotless:on
+    public static final Codec<CleanroomCondition> CODEC = RecordCodecBuilder
+            .create(instance -> RecipeCondition.isReverse(instance)
+                    .and(CleanroomType.CODEC.fieldOf("cleanroom").forGetter(val -> val.cleanroom))
+                    .apply(instance, CleanroomCondition::new));
+    public final static CleanroomCondition INSTANCE = new CleanroomCondition();
 
     @Getter
     private CleanroomType cleanroom = CleanroomType.CLEANROOM;
@@ -39,8 +40,8 @@ public class CleanroomCondition extends RecipeCondition<CleanroomCondition> {
     }
 
     @Override
-    public RecipeConditionType<CleanroomCondition> getType() {
-        return GTRecipeConditions.CLEANROOM.value();
+    public RecipeConditionType<?> getType() {
+        return GTRecipeConditions.CLEANROOM;
     }
 
     @Override
@@ -51,20 +52,21 @@ public class CleanroomCondition extends RecipeCondition<CleanroomCondition> {
 
     @Override
     public boolean testCondition(@NotNull GTRecipe recipe, @NotNull RecipeLogic recipeLogic) {
-        MetaMachine machine = recipeLogic.getMachine();
-
         if (!ConfigHolder.INSTANCE.machines.enableCleanroom) return true;
-        if (ConfigHolder.INSTANCE.machines.cleanMultiblocks && machine instanceof MultiblockControllerMachine)
-            return true;
+        MetaMachine machine = recipeLogic.getMachine();
+        if (machine instanceof ICleanroomReceiver receiver && this.cleanroom != null) {
+            if (ConfigHolder.INSTANCE.machines.cleanMultiblocks && machine instanceof IMultiController) return true;
 
-        CleanroomReceiverTrait receiverTrait = machine.getTrait(CleanroomReceiverTrait.class);
+            ICleanroomProvider provider = receiver.getCleanroom();
+            if (provider == null) return false;
 
-        if (receiverTrait != null && this.cleanroom != null) return receiverTrait.hasActiveCleanroom(cleanroom);
+            return provider.isClean() && provider.getTypes().contains(this.cleanroom);
+        }
         return true;
     }
 
     @Override
-    public CleanroomCondition createTemplate() {
+    public RecipeCondition createTemplate() {
         return new CleanroomCondition();
     }
 }

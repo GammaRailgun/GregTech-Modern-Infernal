@@ -1,16 +1,13 @@
 package com.gregtechceu.gtceu.common.pipelike.fluidpipe;
 
 import com.gregtechceu.gtceu.GTCEu;
-import com.gregtechceu.gtceu.api.block.PipeBlock;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.FluidPipeProperties;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.pipenet.IMaterialPipeType;
-import com.gregtechceu.gtceu.api.registry.registrate.provider.GTBlockstateProvider;
-import com.gregtechceu.gtceu.client.model.pipe.PipeModel;
+import com.gregtechceu.gtceu.client.model.PipeModel;
 
-import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 
 import lombok.Getter;
@@ -33,18 +30,18 @@ public enum FluidPipeType implements IMaterialPipeType<FluidPipeProperties> {
     public final float thickness;
     public final int capacityMultiplier;
     @Getter
-    public final Holder<TagPrefix> tagPrefix;
+    public final TagPrefix tagPrefix;
     public final int channels;
 
-    FluidPipeType(String name, float thickness, int capacityMultiplier, Holder<TagPrefix> tagPrefix) {
-        this(name, thickness, capacityMultiplier, tagPrefix, 1);
+    FluidPipeType(String name, float thickness, int capacityMultiplier, TagPrefix TagPrefix) {
+        this(name, thickness, capacityMultiplier, TagPrefix, 1);
     }
 
-    FluidPipeType(String name, float thickness, int capacityMultiplier, Holder<TagPrefix> tagPrefix, int channels) {
+    FluidPipeType(String name, float thickness, int capacityMultiplier, TagPrefix TagPrefix, int channels) {
         this.name = name;
         this.thickness = thickness;
         this.capacityMultiplier = capacityMultiplier;
-        this.tagPrefix = tagPrefix;
+        this.tagPrefix = TagPrefix;
         this.channels = channels;
     }
 
@@ -75,20 +72,26 @@ public enum FluidPipeType implements IMaterialPipeType<FluidPipeProperties> {
         return TYPE_ID;
     }
 
-    public PipeModel createPipeModel(PipeBlock<?, ?, ?> block, Material material, GTBlockstateProvider provider) {
-        String side = "block/pipe/pipe%s_side";
-        String end = "block/pipe/pipe_%s_in".formatted(name);
+    public PipeModel createPipeModel(Material material) {
         if (material.hasProperty(PropertyKey.WOOD)) {
-            side += "_wood";
-            end += "_wood";
+            return new PipeModel(thickness, () -> GTCEu.id("block/pipe/pipe_side_wood"),
+                    () -> GTCEu.id("block/pipe/pipe_%s_in_wood".formatted(name)), null, null);
         }
         if (channels == 9) {
-            side = side.formatted("_non");
+            return new PipeModel(thickness, () -> GTCEu.id("block/pipe/pipe_non_side"),
+                    () -> GTCEu.id("block/pipe/pipe_%s_in".formatted(name)),
+                    null, null);
         } else if (channels == 4) {
-            side = side.formatted("_quad");
-        } else {
-            side = side.formatted("");
+            return new PipeModel(thickness, () -> GTCEu.id("block/pipe/pipe_quad_side"),
+                    () -> GTCEu.id("block/pipe/pipe_%s_in".formatted(name)),
+                    null, null);
         }
-        return new PipeModel(block, provider, thickness, GTCEu.id(side), GTCEu.id(end));
+        return new PipeModel(thickness, () -> GTCEu.id("block/pipe/pipe_side"),
+                () -> GTCEu.id("block/pipe/pipe_%s_in".formatted(name)),
+                null, null/*
+                           * () -> GTCEu.id("block/pipe/pipe_side_secondary"), () ->
+                           * GTCEu.id("block/pipe/pipe_%s_in_secondary".formatted(name)) TODO enable once the textures
+                           * are added
+                           */);
     }
 }

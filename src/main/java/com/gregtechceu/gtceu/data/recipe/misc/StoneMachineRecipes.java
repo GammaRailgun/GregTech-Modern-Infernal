@@ -14,7 +14,7 @@ import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.data.recipe.StoneTypeEntry;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -22,13 +22,14 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.ASSEMBLER_RECIPES;
 
 public class StoneMachineRecipes {
 
-    public static void init(RecipeOutput provider) {
+    public static void init(Consumer<FinishedRecipe> provider) {
         registerStoneRecipes(provider);
     }
 
@@ -201,7 +202,6 @@ public class StoneMachineRecipes {
                             .stair(Items.POLISHED_BLACKSTONE_STAIRS)
                             .wall(Items.POLISHED_BLACKSTONE_WALL)
                             .pressurePlate(Items.POLISHED_BLACKSTONE_PRESSURE_PLATE)
-                            .button(Items.POLISHED_BLACKSTONE_BUTTON)
                             .material(GTMaterials.Blackstone)
                             .registerAllMaterialInfo()
                             .build(),
@@ -209,6 +209,7 @@ public class StoneMachineRecipes {
                             .stone(Items.POLISHED_BLACKSTONE_BRICKS)
                             .slab(Items.POLISHED_BLACKSTONE_BRICK_SLAB)
                             .stair(Items.POLISHED_BLACKSTONE_BRICK_STAIRS)
+                            .button(Items.POLISHED_BLACKSTONE_BUTTON)
                             .wall(Items.POLISHED_BLACKSTONE_BRICK_WALL)
                             .material(GTMaterials.Blackstone)
                             .registerAllMaterialInfo()
@@ -424,8 +425,8 @@ public class StoneMachineRecipes {
     }
 
     public static void registerStoneMaterialInfo(@NotNull StoneTypeEntry entry) {
-        if (entry.material != null && entry.stone != null) {
-            if (entry.addStoneTag) {
+        if (!entry.material.isNull() && entry.stone != null) {
+            if (entry.addStoneOreDict) {
                 ItemMaterialData.registerMaterialEntry(entry.stone, TagPrefix.block, entry.material);
             }
             if (entry.addStoneMaterialInfo) {
@@ -434,8 +435,8 @@ public class StoneMachineRecipes {
             }
         }
 
-        if (entry.material != null && entry.polishedStone != null) {
-            if (entry.addStoneTag) {
+        if (!entry.material.isNull() && entry.polishedStone != null) {
+            if (entry.addStoneOreDict) {
                 ItemMaterialData.registerMaterialEntry(entry.polishedStone, TagPrefix.block, entry.material);
             }
             if (entry.addPolishedStoneMaterialInfo) {
@@ -444,8 +445,8 @@ public class StoneMachineRecipes {
             }
         }
 
-        if (entry.material != null && entry.smeltStone != null) {
-            if (entry.addStoneTag) {
+        if (!entry.material.isNull() && entry.smeltStone != null) {
+            if (entry.addStoneOreDict) {
                 ItemMaterialData.registerMaterialEntry(entry.smeltStone, TagPrefix.block, entry.material);
             }
             if (entry.addSmeltStoneMaterialInfo) {
@@ -454,8 +455,8 @@ public class StoneMachineRecipes {
             }
         }
 
-        if (entry.material != null && entry.chiselStone != null) {
-            if (entry.addStoneTag) {
+        if (!entry.material.isNull() && entry.chiselStone != null) {
+            if (entry.addStoneOreDict) {
                 ItemMaterialData.registerMaterialEntry(entry.chiselStone, TagPrefix.block, entry.material);
             }
             if (entry.addChiselStoneMaterialInfo) {
@@ -464,8 +465,8 @@ public class StoneMachineRecipes {
             }
         }
 
-        if (entry.material != null && entry.crackedStone != null) {
-            if (entry.addStoneTag) {
+        if (!entry.material.isNull() && entry.crackedStone != null) {
+            if (entry.addStoneOreDict) {
                 ItemMaterialData.registerMaterialEntry(entry.crackedStone, TagPrefix.block, entry.material);
             }
             if (entry.addCrackedStoneMaterialInfo) {
@@ -474,8 +475,8 @@ public class StoneMachineRecipes {
             }
         }
 
-        if (entry.material != null && entry.slab != null) {
-            if (entry.addSlabTag) {
+        if (!entry.material.isNull() && entry.slab != null) {
+            if (entry.addSlabOreDict) {
                 ItemMaterialData.registerMaterialEntry(entry.slab, TagPrefix.slab, entry.material);
             }
             if (entry.addSlabMaterialInfo) {
@@ -484,8 +485,8 @@ public class StoneMachineRecipes {
             }
         }
 
-        if (entry.material != null && entry.stair != null) {
-            if (entry.addStairTag) {
+        if (!entry.material.isNull() && entry.stair != null) {
+            if (entry.addStairOreDict) {
                 ItemMaterialData.registerMaterialEntry(entry.stair, TagPrefix.stairs, entry.material);
             }
             if (entry.addStairMaterialInfo) {
@@ -494,8 +495,8 @@ public class StoneMachineRecipes {
             }
         }
 
-        if (entry.material != null && entry.wall != null) {
-            if (entry.addWallTag) {
+        if (!entry.material.isNull() && entry.wall != null) {
+            if (entry.addWallOreDict) {
                 ItemMaterialData.registerMaterialEntry(entry.wall, TagPrefix.fence, entry.material);
             }
             if (entry.addWallMaterialInfo) {
@@ -504,33 +505,33 @@ public class StoneMachineRecipes {
             }
         }
 
-        if (entry.material != null && entry.pressurePlate != null && entry.addPressurePlateMaterialInfo) {
+        if (!entry.material.isNull() && entry.pressurePlate != null && entry.addPressurePlateMaterialInfo) {
             ItemMaterialData.registerMaterialInfo(entry.pressurePlate,
                     new ItemMaterialInfo(new MaterialStack(entry.material, entry.materialAmount / 4)));
         }
 
-        if (entry.material != null && entry.button != null && entry.addButtonMaterialInfo) {
+        if (!entry.material.isNull() && entry.button != null && entry.addButtonMaterialInfo) {
             ItemMaterialData.registerMaterialInfo(entry.button,
                     new ItemMaterialInfo(new MaterialStack(entry.material, entry.materialAmount / 6)));
         }
     }
 
-    private static void registerStoneRecipes(RecipeOutput provider) {
+    private static void registerStoneRecipes(Consumer<FinishedRecipe> provider) {
         for (StoneTypeEntry entry : getDefaultEntries()) {
             registerStoneTypeRecipes(provider, entry);
         }
     }
 
-    public static void registerStoneTypeRecipes(RecipeOutput provider, @NotNull StoneTypeEntry entry) {
+    public static void registerStoneTypeRecipes(Consumer<FinishedRecipe> provider, @NotNull StoneTypeEntry entry) {
         if (entry.stone == null) {
-            GTCEu.LOGGER.error("Could not find stone form of StoneTypeEntry, id: {}", entry.stoneName);
+            GTCEu.LOGGER.error("could not find stone form of StoneTypeEntry, id: {}", entry.stoneName);
             return;
         }
 
         if (entry.polishedStone != null) {
             if (ConfigHolder.INSTANCE.recipes.removeVanillaBlockRecipes) {
                 VanillaRecipeHelper.addShapedRecipe(provider, entry.stoneName + "_polish_hammer",
-                        new ItemStack(entry.polishedStone, 4),
+                        new ItemStack(entry.polishedStone),
                         "hSS", " SS",
                         'S', entry.stone);
             }
@@ -582,13 +583,37 @@ public class StoneMachineRecipes {
                 if (ConfigHolder.INSTANCE.recipes.removeVanillaBlockRecipes) {
                     VanillaRecipeHelper.addShapedRecipe(provider, entry.stoneName + "_polished_hammer",
                             new ItemStack(entry.chiselStone),
-                            "mSd", " S ",
+                            "mSd", " S ", " S ",
                             'S', entry.slab);
                 }
                 GTRecipeTypes.FORMING_PRESS_RECIPES.recipeBuilder("form_" + entry.stoneName + "_slab_into_pillar")
                         .inputItems(entry.slab, 2)
                         .outputItems(entry.chiselStone)
                         .duration(80)
+                        .EUt(8)
+                        .save(provider);
+            }
+        }
+
+        if (entry.button != null) {
+            if (ConfigHolder.INSTANCE.recipes.hardRedstoneRecipes && entry.pressurePlate != null) {
+                VanillaRecipeHelper.addShapedRecipe(provider, "stone_button", new ItemStack(entry.button, 6), "sP",
+                        'P', entry.pressurePlate);
+            }
+
+            if (entry.slab != null) {
+                GTRecipeTypes.CUTTER_RECIPES.recipeBuilder("cut_" + entry.stoneName + "slab_into_button")
+                        .inputItems(entry.slab)
+                        .outputItems(entry.button, 3)
+                        .duration(60)
+                        .EUt(8)
+                        .save(provider);
+            } else {
+                GTRecipeTypes.FORMING_PRESS_RECIPES.recipeBuilder("cut_" + entry.stoneName + "_into_button")
+                        .inputItems(entry.stone)
+                        .notConsumable(GTItems.SHAPE_MOLD_NUGGET)
+                        .outputItems(entry.button, 6)
+                        .duration(60)
                         .EUt(8)
                         .save(provider);
             }
@@ -612,30 +637,6 @@ public class StoneMachineRecipes {
                         .save(provider);
             } else if (ConfigHolder.INSTANCE.recipes.removeVanillaBlockRecipes) {
 
-            }
-        }
-
-        if (entry.button != null) {
-            if (ConfigHolder.INSTANCE.recipes.hardRedstoneRecipes && entry.pressurePlate != null) {
-                VanillaRecipeHelper.addShapedRecipe(provider, "stone_button", new ItemStack(entry.button, 6), "sP",
-                        'P', entry.pressurePlate);
-            }
-
-            if (entry.pressurePlate != null) {
-                GTRecipeTypes.CUTTER_RECIPES.recipeBuilder("cut_" + entry.stoneName + "slab_into_button")
-                        .inputItems(entry.pressurePlate)
-                        .outputItems(entry.button, 3)
-                        .duration(60)
-                        .EUt(8)
-                        .save(provider);
-            } else {
-                GTRecipeTypes.FORMING_PRESS_RECIPES.recipeBuilder("cut_" + entry.stoneName + "_into_button")
-                        .inputItems(entry.stone)
-                        .notConsumable(GTItems.SHAPE_MOLD_NUGGET)
-                        .outputItems(entry.button, 6)
-                        .duration(60)
-                        .EUt(8)
-                        .save(provider);
             }
         }
 

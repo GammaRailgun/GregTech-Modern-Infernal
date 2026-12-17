@@ -10,113 +10,85 @@ import com.gregtechceu.gtceu.common.recipe.condition.ResearchCondition;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.*;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraft.world.item.crafting.RecipeType;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.latvian.mods.kubejs.recipe.ingredientaction.IngredientActionHolder;
-import io.netty.buffer.ByteBuf;
-import io.netty.handler.codec.DecoderException;
+import dev.latvian.mods.kubejs.recipe.ingredientaction.IngredientAction;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.function.Function;
 
-import static com.gregtechceu.gtceu.utils.codec.GTCodecUtils.quietExceptionCodec;
-
-@SuppressWarnings("DataFlowIssue")
 public class GTRecipeSerializer implements RecipeSerializer<GTRecipe> {
 
-    // spotless:off
-    public static final Codec<GTRecipeType> GT_RECIPE_TYPE_CODEC = BuiltInRegistries.RECIPE_TYPE.byNameCodec()
-            .comapFlatMap(recipeType -> {
-                if (recipeType instanceof GTRecipeType gtRecipeType) {
-                    return DataResult.success(gtRecipeType);
-                } else {
-                    return DataResult.error(() -> "Recipe type " + recipeType + " is not a GTRecipeType");
+    public static final Codec<GTRecipe> CODEC = makeCodec(GTCEu.Mods.isKubeJSLoaded());
+
+    public static final GTRecipeSerializer SERIALIZER = new GTRecipeSerializer();
+
+    public Map<RecipeCapability<?>, List<Content>> capabilitiesFromJson(JsonObject json) {
+        Map<RecipeCapability<?>, List<Content>> capabilities = new IdentityHashMap<>();
+        for (String key : json.keySet()) {
+            JsonArray contentsJson = json.getAsJsonArray(key);
+            RecipeCapability<?> capability = GTRegistries.RECIPE_CAPABILITIES.get(key);
+            if (capability != null) {
+                List<Content> contents = new ArrayList<>();
+                for (JsonElement contentJson : contentsJson) {
+                    contents.add(capability.serializer.fromJsonContent(contentJson));
                 }
-            }, Function.identity());
-    public static final StreamCodec<ByteBuf, GTRecipeType> GT_RECIPE_TYPE_STREAM_CODEC = new StreamCodec<>() {
-
-        private static final StreamCodec<ByteBuf, RecipeType<?>> STREAM_CODEC = ResourceLocation.STREAM_CODEC
-                .map(BuiltInRegistries.RECIPE_TYPE::get, BuiltInRegistries.RECIPE_TYPE::getKey);
-
-        @Override
-        public @NotNull GTRecipeType decode(@NotNull ByteBuf buffer) {
-            RecipeType<?> recipeType = STREAM_CODEC.decode(buffer);
-            if (!(recipeType instanceof GTRecipeType gtRecipeType)) {
-                throw new DecoderException("Recipe type " + recipeType + " is not a GTRecipeType");
+                capabilities.put(capability, contents);
             }
-            return gtRecipeType;
         }
+        return capabilities;
+    }
 
-        @Override
-        public void encode(@NotNull ByteBuf buffer, @NotNull GTRecipeType value) {
-            STREAM_CODEC.encode(buffer, value);
+    public Map<RecipeCapability<?>, ChanceLogic> chanceLogicsFromJson(JsonObject json) {
+        Map<RecipeCapability<?>, ChanceLogic> chanceLogics = new IdentityHashMap<>();
+        for (String key : json.keySet()) {
+            String value = json.get(key).getAsString();
+            chanceLogics.put(GTRegistries.RECIPE_CAPABILITIES.get(key), GTRegistries.CHANCE_LOGICS.get(value));
         }
-    };
-
-    public static final Codec<Map<RecipeCapability<?>, ChanceLogic>> CHANCE_LOGIC_MAP_CODEC = Codec.
-            unboundedMap(GTRegistries.RECIPE_CAPABILITIES.byNameCodec(), GTRegistries.CHANCE_LOGICS.byNameCodec());
-
-    public static final MapCodec<GTRecipe> CODEC = makeCodec(GTCEu.Mods.isKubeJSLoaded());
-    public static final StreamCodec<RegistryFriendlyByteBuf, GTRecipe> STREAM_CODEC = StreamCodec
-            .of(GTRecipeSerializer::toNetwork, GTRecipeSerializer::fromNetwork);
-    public static final StreamCodec<RegistryFriendlyByteBuf, GTRecipe> DATAPACK_SYNC_STREAM_CODEC = StreamCodec
-            .of(GTRecipeSerializer::toNetwork, GTRecipeSerializer::datapackSyncFromNetwork);
-    // spotless:on
-
-    @Override
-    public @NotNull MapCodec<GTRecipe> codec() {
-        return CODEC;
+        return chanceLogics;
     }
 
     @Override
-    public @NotNull StreamCodec<RegistryFriendlyByteBuf, GTRecipe> streamCodec() {
-        return DATAPACK_SYNC_STREAM_CODEC;
+    public @NotNull GTRecipe fromJson(@NotNull ResourceLocation id, @NotNull JsonObject json) {
+        var ops = RegistryOps.create(JsonOps.INSTANCE, GTRegistries.builtinRegistry());
+        GTRecipe recipe = CODEC.parse(ops, json).getOrThrow(false, GTCEu.LOGGER::error);
+        recipe.setId(id);
+        return recipe;
     }
 
-    public static Tuple<RecipeCapability<?>, List<Content>> entryReader(RegistryFriendlyByteBuf buf) {
-        RecipeCapability<?> capability = buf.registryAccess()
-                .holderOrThrow(buf.readResourceKey(GTRegistries.Keys.RECIPE_CAPABILITY)).value();
-        List<Content> contents = readCollection(buf, capability.serializer::fromNetworkContent);
+    public static Tuple<RecipeCapability<?>, List<Content>> entryReader(FriendlyByteBuf buf) {
+        RecipeCapability<?> capability = GTRegistries.RECIPE_CAPABILITIES.get(buf.readUtf());
+        List<Content> contents = buf.readList(capability.serializer::fromNetworkContent);
         return new Tuple<>(capability, contents);
     }
 
-    public static Tuple<RecipeCapability<?>, ChanceLogic> changeLogicEntryReader(RegistryFriendlyByteBuf buf) {
-        RecipeCapability<?> capability = buf.registryAccess()
-                .holderOrThrow(buf.readResourceKey(GTRegistries.Keys.RECIPE_CAPABILITY)).value();
-        ChanceLogic logic = buf.registryAccess().holderOrThrow(buf.readResourceKey(GTRegistries.Keys.CHANCE_LOGIC))
-                .value();
-        return new Tuple<>(capability, logic);
-    }
-
-    public static void entryWriter(RegistryFriendlyByteBuf buf,
-                                   Map.Entry<RecipeCapability<?>, ? extends List<Content>> entry) {
+    public static void entryWriter(FriendlyByteBuf buf, Map.Entry<RecipeCapability<?>, ? extends List<Content>> entry) {
         RecipeCapability<?> capability = entry.getKey();
         List<Content> contents = entry.getValue();
-        buf.writeResourceKey(GTRegistries.RECIPE_CAPABILITIES
-                .getResourceKey(capability).orElseThrow());
-        writeCollection(contents, buf, capability.serializer::toNetworkContent);
+        buf.writeUtf(GTRegistries.RECIPE_CAPABILITIES.getKey(capability));
+        buf.writeCollection(contents, capability.serializer::toNetworkContent);
     }
 
-    public static void changeLogicEntryWriter(RegistryFriendlyByteBuf buf,
-                                              Map.Entry<RecipeCapability<?>, ChanceLogic> entry) {
-        RecipeCapability<?> capability = entry.getKey();
-        ChanceLogic logic = entry.getValue();
-        buf.writeResourceKey(GTRegistries.RECIPE_CAPABILITIES
-                .getResourceKey(capability).orElseThrow());
-        buf.writeResourceKey(GTRegistries.CHANCE_LOGICS.getResourceKey(logic)
-                .orElseThrow());
+    public static RecipeCondition conditionReader(FriendlyByteBuf buf) {
+        // Consume the condition key that's set in conditionWriter
+        buf.readUtf();
+        return RecipeCondition.fromNetwork(buf);
+    }
+
+    public static void conditionWriter(FriendlyByteBuf buf, RecipeCondition condition) {
+        buf.writeUtf(GTRegistries.RECIPE_CONDITIONS.getKey(condition.getType()));
+        condition.toNetwork(buf);
     }
 
     public static Map<RecipeCapability<?>, List<Content>> tuplesToMap(List<Tuple<RecipeCapability<?>, List<Content>>> entries) {
@@ -125,35 +97,35 @@ public class GTRecipeSerializer implements RecipeSerializer<GTRecipe> {
         return map;
     }
 
-    public static Map<RecipeCapability<?>, ChanceLogic> logicTuplesToMap(List<Tuple<RecipeCapability<?>, ChanceLogic>> entries) {
-        Map<RecipeCapability<?>, ChanceLogic> map = new HashMap<>();
-        entries.forEach(entry -> map.put(entry.getA(), entry.getB()));
-        return map;
-    }
-
-    public static GTRecipe fromNetwork(RegistryFriendlyByteBuf buf) {
+    @Override
+    @NotNull
+    public GTRecipe fromNetwork(@NotNull ResourceLocation id, @NotNull FriendlyByteBuf buf) {
         ResourceLocation recipeType = buf.readResourceLocation();
-        ResourceLocation id = buf.readResourceLocation();
+        int duration = buf.readVarInt();
         Map<RecipeCapability<?>, List<Content>> inputs = tuplesToMap(
-                readCollection(buf, GTRecipeSerializer::entryReader));
+                buf.readCollection(c -> new ArrayList<>(), GTRecipeSerializer::entryReader));
         Map<RecipeCapability<?>, List<Content>> tickInputs = tuplesToMap(
-                readCollection(buf, GTRecipeSerializer::entryReader));
+                buf.readCollection(c -> new ArrayList<>(), GTRecipeSerializer::entryReader));
         Map<RecipeCapability<?>, List<Content>> outputs = tuplesToMap(
-                readCollection(buf, GTRecipeSerializer::entryReader));
+                buf.readCollection(c -> new ArrayList<>(), GTRecipeSerializer::entryReader));
         Map<RecipeCapability<?>, List<Content>> tickOutputs = tuplesToMap(
-                readCollection(buf, GTRecipeSerializer::entryReader));
+                buf.readCollection(c -> new ArrayList<>(), GTRecipeSerializer::entryReader));
 
-        List<RecipeCondition<?>> conditions = readCollection(buf, RecipeCondition::fromNetwork);
+        Map<RecipeCapability<?>, ChanceLogic> inputChanceLogics = buf.readMap(
+                buf1 -> GTRegistries.RECIPE_CAPABILITIES.get(buf1.readUtf()),
+                buf1 -> GTRegistries.CHANCE_LOGICS.get(buf1.readUtf()));
+        Map<RecipeCapability<?>, ChanceLogic> outputChanceLogics = buf.readMap(
+                buf1 -> GTRegistries.RECIPE_CAPABILITIES.get(buf1.readUtf()),
+                buf1 -> GTRegistries.CHANCE_LOGICS.get(buf1.readUtf()));
+        Map<RecipeCapability<?>, ChanceLogic> tickInputChanceLogics = buf.readMap(
+                buf1 -> GTRegistries.RECIPE_CAPABILITIES.get(buf1.readUtf()),
+                buf1 -> GTRegistries.CHANCE_LOGICS.get(buf1.readUtf()));
+        Map<RecipeCapability<?>, ChanceLogic> tickOutputChanceLogics = buf.readMap(
+                buf1 -> GTRegistries.RECIPE_CAPABILITIES.get(buf1.readUtf()),
+                buf1 -> GTRegistries.CHANCE_LOGICS.get(buf1.readUtf()));
 
-        Map<RecipeCapability<?>, ChanceLogic> inputChanceLogics = logicTuplesToMap(
-                readCollection(buf, GTRecipeSerializer::changeLogicEntryReader));
-        Map<RecipeCapability<?>, ChanceLogic> outputChanceLogics = logicTuplesToMap(
-                readCollection(buf, GTRecipeSerializer::changeLogicEntryReader));
-        Map<RecipeCapability<?>, ChanceLogic> tickInputChanceLogics = logicTuplesToMap(
-                readCollection(buf, GTRecipeSerializer::changeLogicEntryReader));
-        Map<RecipeCapability<?>, ChanceLogic> tickOutputChanceLogics = logicTuplesToMap(
-                readCollection(buf, GTRecipeSerializer::changeLogicEntryReader));
-
+        List<RecipeCondition> conditions = buf.readCollection(c -> new ArrayList<>(),
+                GTRecipeSerializer::conditionReader);
         List<?> ingredientActions = new ArrayList<>();
         if (GTCEu.Mods.isKubeJSLoaded()) {
             ingredientActions = KJSCallWrapper.getIngredientActions(buf);
@@ -162,140 +134,108 @@ public class GTRecipeSerializer implements RecipeSerializer<GTRecipe> {
         if (data == null) {
             data = new CompoundTag();
         }
-        int duration = buf.readVarInt();
-        int parallels = buf.readVarInt();
-        int subtickParallels = buf.readVarInt();
-        int batchParallels = buf.readVarInt();
-
-        int groupColor = buf.readInt();
         ResourceLocation categoryLoc = buf.readResourceLocation();
 
         GTRecipeType type = (GTRecipeType) BuiltInRegistries.RECIPE_TYPE.get(recipeType);
         GTRecipeCategory category = GTRegistries.RECIPE_CATEGORIES.get(categoryLoc);
 
-        boolean keepSpoilingProgress = buf.readBoolean();
-
-        return new GTRecipe(type, id,
+        GTRecipe recipe = new GTRecipe(type, id,
                 inputs, outputs, tickInputs, tickOutputs,
                 inputChanceLogics, outputChanceLogics, tickInputChanceLogics, tickOutputChanceLogics,
-                conditions, ingredientActions, data, duration, parallels, subtickParallels, batchParallels, category,
-                groupColor, keepSpoilingProgress);
-    }
+                conditions, ingredientActions, data, duration, category);
 
-    public static GTRecipe datapackSyncFromNetwork(@NotNull RegistryFriendlyByteBuf buf) {
-        GTRecipe recipe = fromNetwork(buf);
-
-        recipe.recipeType.addToCategoryMap(recipe.recipeCategory, recipe);
+        recipe.recipeCategory.addRecipe(recipe);
 
         // a little special piece of code for loading all the research entries into the recipe type's list on the
         // client.
-        ResearchCondition researchCondition = recipe.conditions.stream().filter(ResearchCondition.class::isInstance)
-                .findAny()
+        ResearchCondition researchCondition = conditions.stream().filter(ResearchCondition.class::isInstance).findAny()
                 .map(ResearchCondition.class::cast).orElse(null);
         if (researchCondition != null) {
             for (ResearchData.ResearchEntry entry : researchCondition.data) {
-                recipe.recipeType.addDataStickEntry(entry.researchId(), recipe);
+                type.addDataStickEntry(entry.getResearchId(), recipe);
             }
         }
         return recipe;
     }
 
-    public static void toNetwork(RegistryFriendlyByteBuf buf, @Nullable GTRecipe recipe) {
-        buf.writeResourceLocation(recipe.recipeType.id);
-        buf.writeResourceLocation(recipe.id);
-        writeCollection(recipe.inputs.entrySet(), buf, GTRecipeSerializer::entryWriter);
-        writeCollection(recipe.tickInputs.entrySet(), buf, GTRecipeSerializer::entryWriter);
-        writeCollection(recipe.outputs.entrySet(), buf, GTRecipeSerializer::entryWriter);
-        writeCollection(recipe.tickOutputs.entrySet(), buf, GTRecipeSerializer::entryWriter);
-        writeCollectionWithMember(recipe.conditions, buf, RecipeCondition::toNetwork);
+    @Override
+    public void toNetwork(FriendlyByteBuf buf, GTRecipe recipe) {
+        buf.writeResourceLocation(recipe.recipeType.registryName);
+        buf.writeVarInt(recipe.duration);
+        buf.writeCollection(recipe.inputs.entrySet(), GTRecipeSerializer::entryWriter);
+        buf.writeCollection(recipe.tickInputs.entrySet(), GTRecipeSerializer::entryWriter);
+        buf.writeCollection(recipe.outputs.entrySet(), GTRecipeSerializer::entryWriter);
+        buf.writeCollection(recipe.tickOutputs.entrySet(), GTRecipeSerializer::entryWriter);
 
-        writeCollection(recipe.inputChanceLogics.entrySet(), buf,
-                GTRecipeSerializer::changeLogicEntryWriter);
-        writeCollection(recipe.outputChanceLogics.entrySet(), buf,
-                GTRecipeSerializer::changeLogicEntryWriter);
-        writeCollection(recipe.tickInputChanceLogics.entrySet(), buf,
-                GTRecipeSerializer::changeLogicEntryWriter);
-        writeCollection(recipe.tickOutputChanceLogics.entrySet(), buf,
-                GTRecipeSerializer::changeLogicEntryWriter);
+        buf.writeMap(recipe.inputChanceLogics,
+                (buf1, cap) -> buf1.writeUtf(GTRegistries.RECIPE_CAPABILITIES.getKey(cap)),
+                (buf1, logic) -> buf1.writeUtf(GTRegistries.CHANCE_LOGICS.getKey(logic)));
+        buf.writeMap(recipe.outputChanceLogics,
+                (buf1, cap) -> buf1.writeUtf(GTRegistries.RECIPE_CAPABILITIES.getKey(cap)),
+                (buf1, logic) -> buf1.writeUtf(GTRegistries.CHANCE_LOGICS.getKey(logic)));
+        buf.writeMap(recipe.tickInputChanceLogics,
+                (buf1, cap) -> buf1.writeUtf(GTRegistries.RECIPE_CAPABILITIES.getKey(cap)),
+                (buf1, logic) -> buf1.writeUtf(GTRegistries.CHANCE_LOGICS.getKey(logic)));
+        buf.writeMap(recipe.tickOutputChanceLogics,
+                (buf1, cap) -> buf1.writeUtf(GTRegistries.RECIPE_CAPABILITIES.getKey(cap)),
+                (buf1, logic) -> buf1.writeUtf(GTRegistries.CHANCE_LOGICS.getKey(logic)));
 
+        buf.writeCollection(recipe.conditions, GTRecipeSerializer::conditionWriter);
         if (GTCEu.Mods.isKubeJSLoaded()) {
             KJSCallWrapper.writeIngredientActions(recipe.ingredientActions, buf);
         }
         buf.writeNbt(recipe.data);
-        buf.writeVarInt(recipe.duration);
-        buf.writeVarInt(recipe.parallels);
-        buf.writeVarInt(recipe.subtickParallels);
-        buf.writeVarInt(recipe.batchParallels);
-        buf.writeInt(recipe.groupColor);
-        buf.writeResourceLocation(recipe.recipeCategory.id);
-        buf.writeBoolean(recipe.keepSpoilingProgress);
+        buf.writeResourceLocation(recipe.recipeCategory.registryKey);
     }
 
-    public static <T> ArrayList<T> readCollection(RegistryFriendlyByteBuf buf,
-                                                  StreamDecoder<? super RegistryFriendlyByteBuf, T> decoder) {
-        int len = buf.readVarInt();
-        var list = new ArrayList<T>(len);
-
-        for (int i = 0; i < len; i++) {
-            list.add(decoder.decode(buf));
-        }
-        return list;
-    }
-
-    public static <T> void writeCollection(Collection<T> collection, RegistryFriendlyByteBuf buf,
-                                           StreamEncoder<? super RegistryFriendlyByteBuf, T> encoder) {
-        buf.writeVarInt(collection.size());
-
-        for (T t : collection) {
-            encoder.encode(buf, t);
-        }
-    }
-
-    public static <T> void writeCollectionWithMember(Collection<T> collection, RegistryFriendlyByteBuf buf,
-                                                     StreamMemberEncoder<? super RegistryFriendlyByteBuf, T> encoder) {
-        buf.writeVarInt(collection.size());
-
-        for (T t : collection) {
-            encoder.encode(t, buf);
-        }
-    }
-
-    /**
-     * Codecs can only have up to 16 inputs. This is at 16 now, so the three recipe Parallel/Batch values are
-     * condensed to a List.
-     */
-    @SuppressWarnings("unchecked")
-    private static MapCodec<GTRecipe> makeCodec(boolean isKubeLoaded) {
+    private static Codec<GTRecipe> makeCodec(boolean isKubeLoaded) {
         // spotless:off
         if (!isKubeLoaded) {
-            // I'll admit, it's not great.
-            return RecordCodecBuilder.mapCodec(instance -> instance.group(
-                            GT_RECIPE_TYPE_CODEC.fieldOf("type").forGetter(val -> val.recipeType),
-                            RecipeIO.CODEC.forGetter(GTRecipe::getRecipeIO),
+            return RecordCodecBuilder.create(instance -> instance.group(
+                            GTRegistries.RECIPE_TYPES.codec().fieldOf("type").forGetter(val -> val.recipeType),
+                            RecipeCapability.CODEC.optionalFieldOf("inputs", Map.of()).forGetter(val -> val.inputs),
+                            RecipeCapability.CODEC.optionalFieldOf("outputs", Map.of()).forGetter(val -> val.outputs),
+                            RecipeCapability.CODEC.optionalFieldOf("tickInputs", Map.of()).forGetter(val -> val.tickInputs),
+                            RecipeCapability.CODEC.optionalFieldOf("tickOutputs", Map.of()).forGetter(val -> val.tickOutputs),
+                            Codec.unboundedMap(RecipeCapability.DIRECT_CODEC, GTRegistries.CHANCE_LOGICS.codec())
+                                    .optionalFieldOf("inputChanceLogics", Map.of()).forGetter(val -> val.inputChanceLogics),
+                            Codec.unboundedMap(RecipeCapability.DIRECT_CODEC, GTRegistries.CHANCE_LOGICS.codec())
+                                    .optionalFieldOf("outputChanceLogics", Map.of()).forGetter(val -> val.outputChanceLogics),
+                            Codec.unboundedMap(RecipeCapability.DIRECT_CODEC, GTRegistries.CHANCE_LOGICS.codec())
+                                    .optionalFieldOf("tickInputChanceLogics", Map.of()).forGetter(val -> val.tickInputChanceLogics),
+                            Codec.unboundedMap(RecipeCapability.DIRECT_CODEC, GTRegistries.CHANCE_LOGICS.codec())
+                                    .optionalFieldOf("tickOutputChanceLogics", Map.of()).forGetter(val -> val.tickOutputChanceLogics),
                             RecipeCondition.CODEC.listOf().optionalFieldOf("recipeConditions", List.of()).forGetter(val -> val.conditions),
                             CompoundTag.CODEC.optionalFieldOf("data", new CompoundTag()).forGetter(val -> val.data),
-                            quietExceptionCodec(ExtraCodecs.NON_NEGATIVE_INT, "duration", false).forGetter(val -> val.duration),
-                            RecipeParallels.CODEC.optionalFieldOf("all_parallels", new RecipeParallels(1, 1, 1)).forGetter(val -> new RecipeParallels(val.parallels, val.subtickParallels, val.batchParallels)),
-                            Codec.optionalField("category", GTRegistries.RECIPE_CATEGORIES.byNameCodec(), false).forGetter(val -> Optional.of(val.recipeCategory)),
-                            Codec.INT.optionalFieldOf("groupColor", -1).forGetter(val -> val.groupColor),
-                            Codec.BOOL.optionalFieldOf("keepSpoilingProgress", true).forGetter(val -> val.keepSpoilingProgress))
+                            ExtraCodecs.NON_NEGATIVE_INT.fieldOf("duration").forGetter(val -> val.duration),
+                            GTRegistries.RECIPE_CATEGORIES.codec().optionalFieldOf("category", GTRecipeCategory.DEFAULT).forGetter(val -> val.recipeCategory))
                     .apply(instance, (type,
-                                      recipeIO,
-                                      conditions, data, duration, allParallels, recipeCategory, groupColor, keepSpoilingProgress) ->
-                            new GTRecipe(type, recipeIO,
-                                    conditions, List.of(), data, duration, allParallels, recipeCategory, groupColor, keepSpoilingProgress)));
+                                      inputs, outputs, tickInputs, tickOutputs,
+                                      inputChanceLogics, outputChanceLogics, tickInputChanceLogics, tickOutputChanceLogics,
+                                      conditions, data, duration, recipeCategory) ->
+                            new GTRecipe(type, inputs, outputs, tickInputs, tickOutputs,
+                                    inputChanceLogics, outputChanceLogics, tickInputChanceLogics, tickOutputChanceLogics,
+                                    conditions, List.of(), data, duration, recipeCategory)));
         } else {
-            return RecordCodecBuilder.mapCodec(instance -> instance.group(
-                    GT_RECIPE_TYPE_CODEC.fieldOf("type").forGetter(val -> val.recipeType),
-                            RecipeIO.CODEC.forGetter(GTRecipe::getRecipeIO),
-                    RecipeCondition.CODEC.listOf().optionalFieldOf("recipeConditions", List.of()).forGetter(val -> val.conditions),
-                    IngredientActionHolder.CODEC.listOf().optionalFieldOf("kubejs:actions", List.of()).forGetter(val -> (List<IngredientActionHolder>) val.ingredientActions),
-                    CompoundTag.CODEC.optionalFieldOf("data", new CompoundTag()).forGetter(val -> val.data),
-                    quietExceptionCodec(ExtraCodecs.NON_NEGATIVE_INT, "duration", true).forGetter(val -> val.duration),
-                    RecipeParallels.CODEC.optionalFieldOf("all_parallels", new RecipeParallels(1, 1, 1)).forGetter(val -> new RecipeParallels(val.parallels, val.subtickParallels, val.batchParallels)),
-                            Codec.optionalField("category", GTRegistries.RECIPE_CATEGORIES.byNameCodec(), false).forGetter(val -> Optional.of(val.recipeCategory)),
-                    Codec.INT.optionalFieldOf("groupColor", -1).forGetter(val -> val.groupColor),
-            Codec.BOOL.optionalFieldOf("keepSpoilingProgress", true).forGetter(val -> val.keepSpoilingProgress))
+            return RecordCodecBuilder.create(instance -> instance.group(
+                            GTRegistries.RECIPE_TYPES.codec().fieldOf("type").forGetter(val -> val.recipeType),
+                            RecipeCapability.CODEC.optionalFieldOf("inputs", Map.of()).forGetter(val -> val.inputs),
+                            RecipeCapability.CODEC.optionalFieldOf("outputs", Map.of()).forGetter(val -> val.outputs),
+                            RecipeCapability.CODEC.optionalFieldOf("tickInputs", Map.of()).forGetter(val -> val.tickInputs),
+                            RecipeCapability.CODEC.optionalFieldOf("tickOutputs", Map.of()).forGetter(val -> val.tickOutputs),
+                            Codec.unboundedMap(RecipeCapability.DIRECT_CODEC, GTRegistries.CHANCE_LOGICS.codec())
+                                    .optionalFieldOf("inputChanceLogics", Map.of()).forGetter(val -> val.inputChanceLogics),
+                            Codec.unboundedMap(RecipeCapability.DIRECT_CODEC, GTRegistries.CHANCE_LOGICS.codec())
+                                    .optionalFieldOf("outputChanceLogics", Map.of()).forGetter(val -> val.outputChanceLogics),
+                            Codec.unboundedMap(RecipeCapability.DIRECT_CODEC, GTRegistries.CHANCE_LOGICS.codec())
+                                    .optionalFieldOf("tickInputChanceLogics", Map.of()).forGetter(val -> val.tickInputChanceLogics),
+                            Codec.unboundedMap(RecipeCapability.DIRECT_CODEC, GTRegistries.CHANCE_LOGICS.codec())
+                                    .optionalFieldOf("tickOutputChanceLogics", Map.of()).forGetter(val -> val.tickOutputChanceLogics),
+                            RecipeCondition.CODEC.listOf().optionalFieldOf("recipeConditions", List.of()).forGetter(val -> val.conditions),
+                            KJSCallWrapper.INGREDIENT_ACTION_CODEC.optionalFieldOf("kubejs:actions", List.of()).forGetter(val -> (List<IngredientAction>) val.ingredientActions),
+                            CompoundTag.CODEC.optionalFieldOf("data", new CompoundTag()).forGetter(val -> val.data),
+                            ExtraCodecs.NON_NEGATIVE_INT.fieldOf("duration").forGetter(val -> val.duration),
+                            GTRegistries.RECIPE_CATEGORIES.codec().optionalFieldOf("category", GTRecipeCategory.DEFAULT).forGetter(val -> val.recipeCategory))
                     .apply(instance, GTRecipe::new));
         }
         // spotless:on
@@ -303,52 +243,27 @@ public class GTRecipeSerializer implements RecipeSerializer<GTRecipe> {
 
     public static class KJSCallWrapper {
 
-        public static final StreamCodec<RegistryFriendlyByteBuf, List<IngredientActionHolder>> STREAM_CODEC = IngredientActionHolder.STREAM_CODEC
-                .apply(ByteBufCodecs.list());
+        public static final Codec<List<IngredientAction>> INGREDIENT_ACTION_CODEC = ExtraCodecs.JSON.xmap(
+                IngredientAction::parseList,
+                list -> {
+                    JsonArray value = new JsonArray();
+                    for (IngredientAction action : list) {
+                        value.add(action.toJson());
+                    }
+                    return value;
+                });
 
-        public static List<?> getIngredientActions(RegistryFriendlyByteBuf buf) {
-            return STREAM_CODEC.decode(buf);
+        public static List<?> getIngredientActions(JsonObject json) {
+            return IngredientAction.parseList(json.get("kubejs:actions"));
         }
 
-        public static void writeIngredientActions(List<?> ingredientActions, RegistryFriendlyByteBuf buf) {
+        public static List<?> getIngredientActions(FriendlyByteBuf buf) {
+            return IngredientAction.readList(buf);
+        }
+
+        public static void writeIngredientActions(List<?> ingredientActions, FriendlyByteBuf buf) {
             // noinspection unchecked must be List<?> to be able to load without KJS.
-            STREAM_CODEC.encode(buf, (List<IngredientActionHolder>) ingredientActions);
+            IngredientAction.writeList(buf, (List<IngredientAction>) ingredientActions);
         }
     }
-
-    // spotless:off
-    public record RecipeIO(
-                           Map<RecipeCapability<?>, List<Content>> inputs,
-                           Map<RecipeCapability<?>, List<Content>> outputs,
-                           Map<RecipeCapability<?>, List<Content>> tickInputs,
-                           Map<RecipeCapability<?>, List<Content>> tickOutputs,
-                           Map<RecipeCapability<?>, ChanceLogic> inputChanceLogics,
-                           Map<RecipeCapability<?>, ChanceLogic> outputChanceLogics,
-                           Map<RecipeCapability<?>, ChanceLogic> tickInputChanceLogics,
-                           Map<RecipeCapability<?>, ChanceLogic> tickOutputChanceLogics) {
-
-        public static final MapCodec<RecipeIO> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                RecipeCapability.CODEC.optionalFieldOf("inputs", Map.of()).forGetter(val -> val.inputs),
-                RecipeCapability.CODEC.optionalFieldOf("outputs", Map.of()).forGetter(val -> val.outputs),
-                RecipeCapability.CODEC.optionalFieldOf("tickInputs", Map.of()).forGetter(val -> val.tickInputs),
-                RecipeCapability.CODEC.optionalFieldOf("tickOutputs", Map.of()).forGetter(val -> val.tickOutputs),
-                CHANCE_LOGIC_MAP_CODEC.optionalFieldOf("inputChanceLogics", Map.of()).forGetter(val -> val.inputChanceLogics),
-                CHANCE_LOGIC_MAP_CODEC.optionalFieldOf("outputChanceLogics", Map.of()).forGetter(val -> val.outputChanceLogics),
-                CHANCE_LOGIC_MAP_CODEC.optionalFieldOf("tickInputChanceLogics", Map.of()).forGetter(val -> val.tickInputChanceLogics),
-                CHANCE_LOGIC_MAP_CODEC.optionalFieldOf("tickOutputChanceLogics", Map.of()).forGetter(val -> val.tickOutputChanceLogics))
-                .apply(instance, RecipeIO::new));
-    }
-
-    public record RecipeParallels(
-                                  int parallels,
-                                  int subtickParallels,
-                                  int batchParallels) {
-
-        public static final Codec<RecipeParallels> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.INT.fieldOf("parallels").forGetter(RecipeParallels::parallels),
-                Codec.INT.fieldOf("subtickParallels").forGetter(RecipeParallels::subtickParallels),
-                Codec.INT.fieldOf("batchParallels").forGetter(RecipeParallels::batchParallels))
-                .apply(instance, RecipeParallels::new));
-    }
-    // spotless:on
 }

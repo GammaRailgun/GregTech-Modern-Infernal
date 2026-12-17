@@ -2,26 +2,24 @@ package com.gregtechceu.gtceu.data.recipe.generated;
 
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
-import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
+import com.gregtechceu.gtceu.api.data.chemical.material.properties.*;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.TagPrefixEntry;
+import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.common.data.GTItems;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
 import com.gregtechceu.gtceu.common.data.GTRecipeCategories;
-import com.gregtechceu.gtceu.common.item.behavior.TurbineRotorBehaviour;
-import com.gregtechceu.gtceu.common.machine.trait.LatheRecipeLogic;
+import com.gregtechceu.gtceu.common.item.TurbineRotorBehaviour;
+import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Set;
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialFlags.*;
@@ -32,7 +30,7 @@ public final class PartsRecipeHandler {
 
     private PartsRecipeHandler() {}
 
-    public static void run(@NotNull RecipeOutput provider, @NotNull Material material) {
+    public static void run(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         processRod(provider, material);
         processLongRod(provider, material);
         processPlate(provider, material);
@@ -53,13 +51,15 @@ public final class PartsRecipeHandler {
         processRound(provider, material);
     }
 
-    private static void processBolt(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processBolt(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(bolt) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
 
-        Material magMaterial = getMagneticResult(material);
-        ItemStack boltStack = ChemicalHelper.get(bolt, magMaterial);
+        ItemStack boltStack = ChemicalHelper.get(bolt,
+                material.hasFlag(IS_MAGNETIC) && material.hasProperty(PropertyKey.INGOT) ?
+                        material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
+        ItemStack ingotStack = ChemicalHelper.get(ingot, material);
 
         CUTTER_RECIPES.recipeBuilder("cut_" + material.getName() + "_screw_to_bolt")
                 .inputItems(screw, material)
@@ -67,16 +67,36 @@ public final class PartsRecipeHandler {
                 .duration(20)
                 .EUt(24)
                 .save(provider);
+
+        if (!boltStack.isEmpty() && !ingotStack.isEmpty()) {
+            EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_ingot_to_bolt")
+                    .inputItems(ingot, material)
+                    .notConsumable(GTItems.SHAPE_EXTRUDER_BOLT)
+                    .outputItems(boltStack.copyWithCount(8))
+                    .duration(15)
+                    .EUt(VA[MV])
+                    .save(provider);
+
+            if (material.hasFlag(NO_SMASHING)) {
+                EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_dust_to_bolt")
+                        .inputItems(dust, material)
+                        .notConsumable(GTItems.SHAPE_EXTRUDER_BOLT)
+                        .outputItems(boltStack.copyWithCount(8))
+                        .duration(15)
+                        .EUt(VA[MV])
+                        .save(provider);
+            }
+        }
     }
 
-    private static void processScrew(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processScrew(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(screw) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
 
-        Material magMaterial = getMagneticResult(material);
-
-        ItemStack screwStack = ChemicalHelper.get(screw, magMaterial);
+        ItemStack screwStack = ChemicalHelper.get(screw,
+                material.hasFlag(IS_MAGNETIC) && material.hasProperty(PropertyKey.INGOT) ?
+                        material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
 
         LATHE_RECIPES.recipeBuilder("lathe_" + material.getName() + "_bolt_to_screw")
                 .inputItems(bolt, material)
@@ -90,13 +110,13 @@ public final class PartsRecipeHandler {
                 'X', new MaterialEntry(bolt, material));
     }
 
-    private static void processFoil(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processFoil(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(foil) || !material.hasProperty(PropertyKey.INGOT)) {
             return;
         }
 
-        Material magMaterial = getMagneticResult(material);
-
+        var magMaterial = material.hasFlag(IS_MAGNETIC) ?
+                material.getProperty(PropertyKey.INGOT).getMacerateInto() : material;
         if (!material.hasFlag(NO_SMASHING))
             VanillaRecipeHelper.addShapedRecipe(provider, String.format("foil_%s", material.getName()),
                     ChemicalHelper.get(foil, material, 2),
@@ -137,14 +157,13 @@ public final class PartsRecipeHandler {
         }
     }
 
-    private static void processFineWire(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processFineWire(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(wireFine) || !material.hasProperty(PropertyKey.INGOT)) {
             return;
         }
 
-        Material magMaterial = getMagneticResult(material);
-
-        ItemStack fineWireStack = ChemicalHelper.get(wireFine, magMaterial);
+        ItemStack fineWireStack = ChemicalHelper.get(wireFine, material.hasFlag(IS_MAGNETIC) ?
+                material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
 
         if (!ChemicalHelper.get(foil, material).isEmpty())
             VanillaRecipeHelper.addShapelessRecipe(provider, String.format("fine_wire_%s", material.getName()),
@@ -167,22 +186,21 @@ public final class PartsRecipeHandler {
         }
     }
 
-    private static void processGear(@NotNull RecipeOutput provider, @NotNull TagPrefixEntry prefix,
+    private static void processGear(@NotNull Consumer<FinishedRecipe> provider, @NotNull TagPrefix prefix,
                                     @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(prefix) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
 
         boolean isSmall = prefix == gearSmall;
-
-        Material magMaterial = getMagneticResult(material);
-
-        ItemStack stack = ChemicalHelper.get(prefix, magMaterial);
+        ItemStack stack = ChemicalHelper.get(prefix,
+                material.hasFlag(IS_MAGNETIC) && material.hasProperty(PropertyKey.INGOT) ?
+                        material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
         if (!isSmall && material.hasProperty(PropertyKey.INGOT)) {
             int voltageMultiplier = getVoltageMultiplier(material);
-            FORMING_PRESS_RECIPES.recipeBuilder("forming_press_" + material.getName() + "_ingot_to_gear")
+            EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_ingot_to_gear")
                     .inputItems(ingot, material, 4)
-                    .notConsumable(GTItems.SHAPE_MOLD_GEAR)
+                    .notConsumable(GTItems.SHAPE_EXTRUDER_GEAR)
                     .outputItems(stack)
                     .duration((int) material.getMass() * 5)
                     .EUt(8L * voltageMultiplier)
@@ -198,12 +216,25 @@ public final class PartsRecipeHandler {
                     .save(provider);
 
             if (material.hasFlag(NO_SMASHING)) {
-                FORMING_PRESS_RECIPES.recipeBuilder("forming_press_" + material.getName() + "_dust_to_gear")
+                EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_dust_to_gear")
                         .inputItems(dust, material, 4)
-                        .notConsumable(GTItems.SHAPE_MOLD_GEAR)
+                        .notConsumable(GTItems.SHAPE_EXTRUDER_GEAR)
                         .outputItems(stack)
                         .duration((int) material.getMass() * 5)
                         .EUt(8L * voltageMultiplier)
+                        .save(provider);
+            }
+        }
+
+        if (material.hasFluid()) {
+            FluidStack fluidStack = material.getProperty(PropertyKey.FLUID).solidifiesFrom(L * (isSmall ? 1 : 4));
+            if (!fluidStack.isEmpty()) {
+                FLUID_SOLIDFICATION_RECIPES.recipeBuilder("solidify_" + material.getName() + "_" + prefix.name)
+                        .notConsumable(isSmall ? GTItems.SHAPE_MOLD_GEAR_SMALL : GTItems.SHAPE_MOLD_GEAR)
+                        .inputFluids(fluidStack)
+                        .outputItems(stack)
+                        .duration(isSmall ? 20 : 100)
+                        .EUt(VA[ULV])
                         .save(provider);
             }
         }
@@ -215,9 +246,9 @@ public final class PartsRecipeHandler {
                         " R ", "hPx", " R ", 'R', new MaterialEntry(rod, material), 'P',
                         new MaterialEntry(plate, material));
 
-                FORMING_PRESS_RECIPES.recipeBuilder("forming_press_" + material.getName() + "_ingot_to_small_gear")
+                EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_ingot_to_small_gear")
                         .inputItems(ingot, material)
-                        .notConsumable(GTItems.SHAPE_MOLD_GEAR_SMALL)
+                        .notConsumable(GTItems.SHAPE_EXTRUDER_GEAR_SMALL)
                         .outputItems(stack)
                         .duration((int) material.getMass())
                         .EUt(material.getBlastTemperature() >= 2800 ? 256 : 64)
@@ -232,9 +263,9 @@ public final class PartsRecipeHandler {
                         .save(provider);
 
                 if (material.hasFlag(NO_SMASHING)) {
-                    FORMING_PRESS_RECIPES.recipeBuilder("forming_press_" + material.getName() + "_dust_to_small_gear")
+                    EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_dust_to_small_gear")
                             .inputItems(dust, material)
-                            .notConsumable(GTItems.SHAPE_MOLD_GEAR_SMALL)
+                            .notConsumable(GTItems.SHAPE_EXTRUDER_GEAR_SMALL)
                             .outputItems(stack)
                             .duration((int) material.getMass())
                             .EUt(material.getBlastTemperature() >= 2800 ? 256 : 64)
@@ -249,7 +280,7 @@ public final class PartsRecipeHandler {
         }
     }
 
-    private static void processLens(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processLens(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(lens) || !material.hasProperty(PropertyKey.GEM)) {
             return;
         }
@@ -269,13 +300,13 @@ public final class PartsRecipeHandler {
         }
     }
 
-    private static void processPlate(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processPlate(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(plate) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
 
         if (material.hasFluid()) {
-            FluidStack stack = material.getPropertyOrThrow(PropertyKey.FLUID).solidifiesFrom(L);
+            FluidStack stack = material.getProperty(PropertyKey.FLUID).solidifiesFrom(L);
             if (!stack.isEmpty()) {
                 FLUID_SOLIDFICATION_RECIPES.recipeBuilder("solidify_" + material.getName() + "_to_plate")
                         .notConsumable(GTItems.SHAPE_MOLD_PLATE)
@@ -283,20 +314,18 @@ public final class PartsRecipeHandler {
                         .outputItems(plate, material)
                         .duration(40)
                         .EUt(VA[ULV])
-                        .onSave((builder, output) -> MaterialRecipeHandler.prepareCastingRecipe(builder, material,
-                                stack.getAmount()))
                         .save(provider);
             }
         }
     }
 
-    private static void processPlateDouble(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processPlateDouble(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(plateDouble) || !material.hasProperty(PropertyKey.INGOT)) {
             return;
         }
 
-        Material magMaterial = getMagneticResult(material);
-
+        var magMaterial = material.hasFlag(IS_MAGNETIC) ?
+                material.getProperty(PropertyKey.INGOT).getMacerateInto() : material;
         if (material.hasFlag(GENERATE_PLATE)) {
             if (!material.hasFlag(NO_SMASHING)) {
                 VanillaRecipeHelper.addShapedRecipe(provider, String.format("plate_double_%s", material.getName()),
@@ -321,13 +350,13 @@ public final class PartsRecipeHandler {
         }
     }
 
-    private static void processPlateDense(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processPlateDense(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(plateDense) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
 
-        Material magMaterial = getMagneticResult(material);
-
+        var magMaterial = material.hasFlag(IS_MAGNETIC) && material.hasProperty(PropertyKey.INGOT) ?
+                material.getProperty(PropertyKey.INGOT).getMacerateInto() : material;
         BENDER_RECIPES.recipeBuilder("bend_" + material.getName() + "_plate_to_dense_plate")
                 .inputItems(plate, material, 9)
                 .circuitMeta(9)
@@ -347,7 +376,7 @@ public final class PartsRecipeHandler {
         }
     }
 
-    private static void processRing(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processRing(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(ring) || !material.hasProperty(PropertyKey.INGOT)) {
             return;
         }
@@ -376,7 +405,7 @@ public final class PartsRecipeHandler {
         }
     }
 
-    private static void processSpring(@NotNull RecipeOutput provider, @NotNull TagPrefixEntry prefix,
+    private static void processSpring(@NotNull Consumer<FinishedRecipe> provider, @NotNull TagPrefix prefix,
                                       @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(prefix) || !material.hasProperty(PropertyKey.INGOT)) {
             return;
@@ -409,11 +438,7 @@ public final class PartsRecipeHandler {
         }
     }
 
-    private static final Set<Holder<Material>> LV_ROTOR_MATERIALS = Set.of(
-            GTMaterials.Copper, GTMaterials.Iron, GTMaterials.Tin,
-            GTMaterials.Bronze, GTMaterials.Steel, GTMaterials.Lead);
-
-    private static void processRotor(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processRotor(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(rotor) || !material.hasProperty(PropertyKey.INGOT)) {
             return;
         }
@@ -425,21 +450,39 @@ public final class PartsRecipeHandler {
                 'S', new MaterialEntry(screw, material),
                 'R', new MaterialEntry(ring, material));
 
-        if (material.shouldGenerateRecipesFor(plate) && material.shouldGenerateRecipesFor(ring)) {
-            int eut = material.getBlastTemperature() >= 2800 ? VH[HV] : VH[MV];
-            if (LV_ROTOR_MATERIALS.contains(material.getRegistryHolder())) eut = VH[LV];
-            WELDER_RECIPES.recipeBuilder("weld_" + material.getName() + "_parts_to_rotor")
-                    .inputItems(plate, material, 4)
-                    .inputItems(ring, material, 1)
-                    .circuitMeta(3)
+        if (material.hasFluid()) {
+            FluidStack fluidStack = material.getProperty(PropertyKey.FLUID).solidifiesFrom(L * 4);
+            if (!fluidStack.isEmpty()) {
+                FLUID_SOLIDFICATION_RECIPES.recipeBuilder("solidify_" + material.getName() + "_to_rotor")
+                        .notConsumable(GTItems.SHAPE_MOLD_ROTOR)
+                        .inputFluids(fluidStack)
+                        .outputItems(stack.copy())
+                        .duration(120)
+                        .EUt(20)
+                        .save(provider);
+            }
+        }
+
+        EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_ingot_to_rotor")
+                .inputItems(ingot, material, 4)
+                .notConsumable(GTItems.SHAPE_EXTRUDER_ROTOR)
+                .outputItems(stack.copy())
+                .duration((int) material.getMass() * 4)
+                .EUt(material.getBlastTemperature() >= 2800 ? 256 : 64)
+                .save(provider);
+
+        if (material.hasFlag(NO_SMASHING)) {
+            EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_dust_to_rotor")
+                    .inputItems(dust, material, 4)
+                    .notConsumable(GTItems.SHAPE_EXTRUDER_ROTOR)
                     .outputItems(stack.copy())
                     .duration((int) material.getMass() * 4)
-                    .EUt(eut)
+                    .EUt(material.getBlastTemperature() >= 2800 ? 256 : 64)
                     .save(provider);
         }
     }
 
-    private static void processRod(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processRod(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(rod) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
@@ -450,20 +493,20 @@ public final class PartsRecipeHandler {
                     .duration((int) Math.max(material.getMass() * 2, 1))
                     .EUt(16);
 
-            Material magMaterial = getMagneticResult(material);
-
-            builder.addData(LatheRecipeLogic.LUBRICATED_ROD,
-                    BuiltInRegistries.ITEM.getKey(ChemicalHelper.get(rod, magMaterial).getItem()).toString())
-                    .outputItems(rod, magMaterial)
-                    .outputItems(dustSmall, magMaterial, 2)
-                    .save(provider);
+            var materialOutput = material.hasFlag(IS_MAGNETIC) && material.hasProperty(PropertyKey.INGOT) ?
+                    material.getProperty(PropertyKey.INGOT).getMacerateInto() : material;
+            if (ConfigHolder.INSTANCE.recipes.harderRods) {
+                builder.outputItems(rod, materialOutput);
+                builder.outputItems(dustSmall, materialOutput, 2);
+            } else {
+                builder.outputItems(rod, materialOutput, 2);
+            }
+            builder.save(provider);
         }
 
         if (material.hasFlag(GENERATE_BOLT_SCREW)) {
-
-            Material magMaterial = getMagneticResult(material);
-
-            ItemStack boltStack = ChemicalHelper.get(bolt, magMaterial);
+            ItemStack boltStack = ChemicalHelper.get(bolt, material.hasFlag(IS_MAGNETIC) ?
+                    material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
             CUTTER_RECIPES.recipeBuilder("cut_" + material.getName() + "_rod_to_bolt")
                     .inputItems(rod, material)
                     .outputItems(boltStack.copyWithCount(4))
@@ -478,17 +521,17 @@ public final class PartsRecipeHandler {
         }
     }
 
-    private static void processLongRod(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processLongRod(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(rodLong) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
 
-        Material magMaterial = getMagneticResult(material);
-
         ItemStack stack = ChemicalHelper.get(rodLong,
-                magMaterial);
+                material.hasFlag(IS_MAGNETIC) && material.hasProperty(PropertyKey.INGOT) ?
+                        material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
         ItemStack stickStack = ChemicalHelper.get(rod,
-                magMaterial);
+                material.hasFlag(IS_MAGNETIC) && material.hasProperty(PropertyKey.INGOT) ?
+                        material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
 
         CUTTER_RECIPES.recipeBuilder("cut_" + material.getName() + "_long_rod_to_rod")
                 .inputItems(rodLong, material)
@@ -503,14 +546,14 @@ public final class PartsRecipeHandler {
         if (material.hasProperty(PropertyKey.GEM)) {
             VanillaRecipeHelper.addShapedRecipe(provider,
                     String.format("stick_long_gem_flawless_%s", material.getName()),
-                    stack,
+                    stickStack,
                     "sf",
                     "G ",
                     'G', new MaterialEntry(gemFlawless, material));
 
             VanillaRecipeHelper.addShapedRecipe(provider,
                     String.format("stick_long_gem_exquisite_%s", material.getName()),
-                    stack.copyWithCount(2),
+                    stickStack.copyWithCount(2),
                     "sf", "G ",
                     'G', new MaterialEntry(gemExquisite, material));
 
@@ -528,7 +571,7 @@ public final class PartsRecipeHandler {
                 .save(provider);
     }
 
-    private static void processTurbine(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processTurbine(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(turbineBlade) || !material.hasProperty(PropertyKey.INGOT)) {
             return;
         }
@@ -560,13 +603,13 @@ public final class PartsRecipeHandler {
                 'S', new MaterialEntry(screw, material));
     }
 
-    private static void processRound(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processRound(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(round) || !material.hasProperty(PropertyKey.INGOT)) {
             return;
         }
 
-        Material outputMaterial = getMagneticResult(material);
-
+        var outputMaterial = material.hasFlag(IS_MAGNETIC) ? material.getProperty(PropertyKey.INGOT).getMacerateInto() :
+                material;
         if (!material.hasFlag(NO_SMASHING)) {
             VanillaRecipeHelper.addShapedRecipe(provider, String.format("round_%s", material.getName()),
                     ChemicalHelper.get(round, outputMaterial),
@@ -578,19 +621,14 @@ public final class PartsRecipeHandler {
         }
 
         LATHE_RECIPES.recipeBuilder("lathe_" + material.getName() + "_nugget_to_round")
-                .EUt(VA[ULV]).duration((int) material.getMass() + 80)
+                .EUt(VA[ULV]).duration(100)
                 .inputItems(nugget, material)
                 .outputItems(round, outputMaterial)
                 .save(provider);
     }
 
     private static int getVoltageMultiplier(@NotNull Material material) {
+        if (material.hasProperty(PropertyKey.POLYMER)) return 4;
         return material.getBlastTemperature() > 2800 ? VA[LV] : VA[ULV];
-    }
-
-    private static Material getMagneticResult(Material material) {
-        if (!material.hasFlag(IS_MAGNETIC) || !material.hasProperty(PropertyKey.INGOT)) return material;
-        Holder<Material> mat = material.getPropertyOrThrow(PropertyKey.INGOT).getMacerateInto();
-        return mat == null ? material : mat.value();
     }
 }

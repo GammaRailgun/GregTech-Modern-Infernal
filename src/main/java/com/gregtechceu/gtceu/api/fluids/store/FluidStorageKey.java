@@ -2,8 +2,8 @@ package com.gregtechceu.gtceu.api.fluids.store;
 
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialIconType;
+import com.gregtechceu.gtceu.api.data.tag.TagUtil;
 import com.gregtechceu.gtceu.api.fluids.FluidState;
-import com.gregtechceu.gtceu.utils.TagUtil;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -25,21 +25,21 @@ public final class FluidStorageKey {
     @Getter
     private final ResourceLocation resourceLocation;
     @Getter
-    private final @Nullable TagKey<Fluid> extraTag;
+    private final TagKey<Fluid> extraTag;
     @Getter
     private final MaterialIconType iconType;
     private final Function<Material, String> registryNameFunction;
     private final Function<Material, String> translationKeyFunction;
     private final int hashCode;
     @Getter
-    private final @Nullable FluidState defaultFluidState;
+    private final FluidState defaultFluidState;
     @Getter
     private final int registrationPriority;
 
-    public FluidStorageKey(ResourceLocation resourceLocation, @Nullable TagKey<Fluid> extraTag,
-                           MaterialIconType iconType,
-                           Function<@NotNull Material, @NotNull String> registryNameFunction,
-                           Function<@NotNull Material, @NotNull String> translationKeyFunction,
+    public FluidStorageKey(@NotNull ResourceLocation resourceLocation, @Nullable TagKey<Fluid> extraTag,
+                           @NotNull MaterialIconType iconType,
+                           @NotNull Function<@NotNull Material, @NotNull String> registryNameFunction,
+                           @NotNull Function<@NotNull Material, @NotNull String> translationKeyFunction,
                            @Nullable FluidState defaultFluidState, int registrationPriority) {
         this.resourceLocation = resourceLocation;
         this.extraTag = extraTag;
@@ -55,26 +55,26 @@ public final class FluidStorageKey {
         keys.put(resourceLocation, this);
     }
 
-    public FluidStorageKey(ResourceLocation resourceLocation, String tagKey,
-                           MaterialIconType iconType,
-                           Function<@NotNull Material, @NotNull String> registryNameFunction,
-                           Function<@NotNull Material, @NotNull String> translationKeyFunction,
+    public FluidStorageKey(@NotNull ResourceLocation resourceLocation, @NotNull String tagKey,
+                           @NotNull MaterialIconType iconType,
+                           @NotNull Function<@NotNull Material, @NotNull String> registryNameFunction,
+                           @NotNull Function<@NotNull Material, @NotNull String> translationKeyFunction,
                            @Nullable FluidState defaultFluidState, int registrationPriority) {
         this(resourceLocation, TagUtil.createFluidTag(tagKey), iconType,
                 registryNameFunction, translationKeyFunction,
                 defaultFluidState, registrationPriority);
     }
 
-    public FluidStorageKey(ResourceLocation resourceLocation, MaterialIconType iconType,
-                           Function<@NotNull Material, @NotNull String> registryNameFunction,
-                           Function<@NotNull Material, @NotNull String> translationKeyFunction,
+    public FluidStorageKey(@NotNull ResourceLocation resourceLocation, @NotNull MaterialIconType iconType,
+                           @NotNull Function<@NotNull Material, @NotNull String> registryNameFunction,
+                           @NotNull Function<@NotNull Material, @NotNull String> translationKeyFunction,
                            @Nullable FluidState defaultFluidState, int registrationPriority) {
         this(resourceLocation, (TagKey<Fluid>) null, iconType,
                 registryNameFunction, translationKeyFunction,
                 defaultFluidState, registrationPriority);
     }
 
-    public static @Nullable FluidStorageKey getByName(ResourceLocation location) {
+    public static @Nullable FluidStorageKey getByName(@NotNull ResourceLocation location) {
         return keys.get(location);
     }
 
@@ -86,14 +86,14 @@ public final class FluidStorageKey {
      * @param baseName the base name of the fluid
      * @return the registry name to use
      */
-    public String getRegistryNameFor(Material baseName) {
+    public @NotNull String getRegistryNameFor(@NotNull Material baseName) {
         return registryNameFunction.apply(baseName);
     }
 
     /**
      * @return the translation key for fluids with this key
      */
-    public String getTranslationKeyFor(Material material) {
+    public @NotNull String getTranslationKeyFor(@NotNull Material material) {
         return this.translationKeyFunction.apply(material);
     }
 
@@ -113,7 +113,7 @@ public final class FluidStorageKey {
     }
 
     @Override
-    public String toString() {
+    public @NotNull String toString() {
         return "FluidStorageKey{" + resourceLocation + '}';
     }
 }

@@ -4,26 +4,18 @@ import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
 import com.gregtechceu.gtceu.api.capability.ICoverable;
 import com.gregtechceu.gtceu.api.capability.IMonitorComponent;
 import com.gregtechceu.gtceu.api.cover.CoverBehavior;
-import com.gregtechceu.gtceu.api.item.IComponentItem;
-import com.gregtechceu.gtceu.api.item.component.IItemComponent;
-import com.gregtechceu.gtceu.api.item.component.IMonitorModuleItem;
 import com.gregtechceu.gtceu.api.transfer.item.CustomItemStackHandler;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
-import com.gregtechceu.gtceu.utils.GlobalPosWithRot;
-import com.gregtechceu.gtceu.utils.codec.GTStreamCodecUtils;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.Vec3i;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import lombok.Getter;
@@ -35,34 +27,9 @@ import java.util.function.UnaryOperator;
 
 public class MonitorGroup {
 
-    // spotless:off
-    public static final Codec<MonitorGroup> CODEC = RecordCodecBuilder
-            .create(instance -> instance.group(
-                            BlockPos.CODEC.listOf().fieldOf("monitorPositions").forGetter(g -> g.monitorPositions.stream().toList()),
-                            Codec.STRING.fieldOf("name").forGetter(MonitorGroup::getName),
-                            ItemStack.OPTIONAL_CODEC.listOf().fieldOf("items").forGetter(g -> g.getItemStackHandler().toList()),
-                            ItemStack.OPTIONAL_CODEC.listOf().fieldOf("placeholderItems").forGetter(g -> g.getPlaceholderSlotsHandler().toList()),
-                            BlockPos.CODEC.optionalFieldOf("targetPos").forGetter(g -> Optional.ofNullable(g.getTargetRaw())),
-                            Direction.CODEC.optionalFieldOf("targetSide").forGetter(g -> Optional.ofNullable(g.getTargetCoverSide())),
-                            Codec.INT.fieldOf("dataSlot").forGetter(MonitorGroup::getDataSlot))
-                    .apply(instance, MonitorGroup::new));
-    // spotless:on
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, MonitorGroup> STREAM_CODEC = GTStreamCodecUtils.composite(
-            BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()), (MonitorGroup m) -> m.monitorPositions.stream().toList(),
-            ByteBufCodecs.STRING_UTF8, MonitorGroup::getName,
-            ItemStack.OPTIONAL_LIST_STREAM_CODEC, (m) -> m.getItemStackHandler().toList(),
-            ItemStack.OPTIONAL_LIST_STREAM_CODEC, (m) -> m.getPlaceholderSlotsHandler().toList(),
-            ByteBufCodecs.optional(BlockPos.STREAM_CODEC), (m) -> Optional.ofNullable(m.getTargetRaw()),
-            ByteBufCodecs.optional(Direction.STREAM_CODEC), (m) -> Optional.ofNullable(m.getTargetCoverSide()),
-            ByteBufCodecs.INT, MonitorGroup::getDataSlot,
-            MonitorGroup::new);
-
-    @Getter
     private final Set<BlockPos> monitorPositions = new HashSet<>();
-    @Setter
     @Getter
-    private String name;
+    private final String name;
     @Getter
     private final CustomItemStackHandler itemStackHandler;
     @Getter
@@ -76,45 +43,14 @@ public class MonitorGroup {
     @Getter
     private int dataSlot = 0;
 
-    public static boolean isModule(ItemStack stack) {
-        if (stack.getItem() instanceof IComponentItem componentItem) {
-            for (IItemComponent itemComponent : componentItem.getComponents()) {
-                if (itemComponent instanceof IMonitorModuleItem) return true;
-            }
-        }
-        return false;
-    }
-
-    public static CustomItemStackHandler createModuleHandler() {
-        CustomItemStackHandler customItemStackHandler = new CustomItemStackHandler(1);
-        customItemStackHandler.setFilter(MonitorGroup::isModule);
-        return customItemStackHandler;
-    }
-
     public MonitorGroup(String name) {
-        this(name, createModuleHandler(), new CustomItemStackHandler(8));
+        this(name, new CustomItemStackHandler(1), new CustomItemStackHandler(8));
     }
 
     public MonitorGroup(String name, CustomItemStackHandler handler, CustomItemStackHandler placeholderSlotsHandler) {
         this.name = name;
         this.itemStackHandler = handler;
-        this.itemStackHandler.setFilter(MonitorGroup::isModule);
         this.placeholderSlotsHandler = placeholderSlotsHandler;
-    }
-
-    @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
-    public MonitorGroup(List<BlockPos> monitorPositions, String name, List<ItemStack> items,
-                        List<ItemStack> placeholderItems, Optional<BlockPos> rawTarget,
-                        Optional<Direction> targetCoverSide, int dataSlot) {
-        this.monitorPositions.addAll(monitorPositions);
-        this.name = name;
-        this.itemStackHandler = new CustomItemStackHandler(
-                NonNullList.of(ItemStack.EMPTY, items.toArray(ItemStack[]::new)));
-        this.placeholderSlotsHandler = new CustomItemStackHandler(
-                NonNullList.of(ItemStack.EMPTY, placeholderItems.toArray(ItemStack[]::new)));
-        this.target = rawTarget.orElse(null);
-        this.targetCoverSide = targetCoverSide.orElse(null);
-        this.dataSlot = dataSlot;
     }
 
     public void add(BlockPos pos) {
@@ -150,6 +86,10 @@ public class MonitorGroup {
         return monitorPositions.isEmpty();
     }
 
+    public Set<BlockPos> getRelativePositions() {
+        return monitorPositions;
+    }
+
     public @Nullable CoverBehavior getTargetCover(Level level) {
         if (getTarget(level) != null && targetCoverSide != null) {
             ICoverable coverable = GTCapabilityHelper.getCoverable(level, getTarget(level), targetCoverSide);
@@ -168,13 +108,19 @@ public class MonitorGroup {
         IMonitorComponent component = GTCapabilityHelper.getMonitorComponent(level, target, null);
         if (component != null && component.getDataItems() != null) {
             ItemStack stack = component.getDataItems().getStackInSlot(dataSlot);
-            GlobalPosWithRot pos = stack.get(GTDataComponents.MONITOR_TARGET);
-            if (pos == null) {
+            CompoundTag tag = stack.getTag();
+            if (tag == null) {
                 return null;
             }
-            Direction face = pos.side();
+            int x = tag.getInt("targetX");
+            int y = tag.getInt("targetY");
+            int z = tag.getInt("targetZ");
+            Direction face = Direction.byName(tag.getString("face"));
+            if (face == null) {
+                return null;
+            }
             setTargetCoverSide(face);
-            return pos.pos();
+            return new BlockPos(x, y, z);
         }
         return target;
     }
@@ -185,10 +131,13 @@ public class MonitorGroup {
         IMonitorComponent component = GTCapabilityHelper.getMonitorComponent(level, target, null);
         if (component != null && component.getDataItems() != null) {
             ItemStack stack = component.getDataItems().getStackInSlot(dataSlot);
-            GlobalPosWithRot pos = stack.get(GTDataComponents.MONITOR_TARGET);
-            if (pos == null) return level;
+            CompoundTag tag = stack.getTag();
+            if (tag == null || !tag.contains("dim")) {
+                return level;
+            }
             if (level.getServer() == null) return level;
-            return level.getServer().getLevel(pos.dimension());
+            return level.getServer()
+                    .getLevel(ResourceKey.create(Registries.DIMENSION, new ResourceLocation(tag.getString("dim"))));
         }
         return level;
     }

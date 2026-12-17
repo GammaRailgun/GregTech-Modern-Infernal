@@ -4,7 +4,7 @@ import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialIconSet;
 import com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialIconType;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.GeneratedVeinMetadata;
-import com.gregtechceu.gtceu.client.util.RenderUtil;
+import com.gregtechceu.gtceu.client.util.DrawUtil;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.integration.map.ftbchunks.FTBChunksOptions;
 import com.gregtechceu.gtceu.integration.map.layer.builtin.OreRenderLayer;
@@ -12,8 +12,6 @@ import com.gregtechceu.gtceu.integration.map.layer.builtin.OreRenderLayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.phys.Vec3;
 
@@ -33,22 +31,16 @@ import dev.ftb.mods.ftblibrary.ui.ContextMenuItem;
 import dev.ftb.mods.ftblibrary.ui.input.Key;
 import dev.ftb.mods.ftblibrary.ui.input.MouseButton;
 import dev.ftb.mods.ftblibrary.util.TooltipList;
-import lombok.Getter;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 public class OreVeinIcon implements MapIcon {
 
-    @Getter
-    protected final Component name;
     protected final GeneratedVeinMetadata veinMetadata;
+    protected String name = null;
 
-    public static final int DEPLETED_COLOR = 0xFF222222;
-    public static final float DEPLETED_BLEND = 0.875f;
-
-    public OreVeinIcon(Component name, GeneratedVeinMetadata veinMetadata) {
-        this.name = name;
+    public OreVeinIcon(GeneratedVeinMetadata veinMetadata) {
         this.veinMetadata = veinMetadata;
     }
 
@@ -63,7 +55,11 @@ public class OreVeinIcon implements MapIcon {
                 !(veinMetadata.depleted() && FTBChunksOptions.hideDepleted());
     }
 
-    public @Nullable Material getMaterial() {
+    public String getName() {
+        return name == null ? name = OreRenderLayer.getName(veinMetadata).getString() : name;
+    }
+
+    public @NotNull Material getMaterial() {
         return OreRenderLayer.getMaterial(veinMetadata);
     }
 
@@ -88,23 +84,20 @@ public class OreVeinIcon implements MapIcon {
     }
 
     private void openContextMenu(LargeMapScreen screen) {
-        MutableComponent title = getName().copy();
+        var title = Component.literal(getName());
         if (veinMetadata.depleted()) {
             title.append(" (").append(Component.translatable("gtceu.minimap.ore_vein.depleted")).append(")");
         }
-        ContextMenuItem markDepleted = new ContextMenuItem(Component.translatable("button.gtceu.mark_as_depleted.name"),
+        var markDepleted = new ContextMenuItem(Component.translatable("button.gtceu.mark_as_depleted.name"),
                 Icons.REMOVE,
                 b -> veinMetadata.depleted(!veinMetadata.depleted()));
-
-        var matColor = getMaterial() == null ? 0xFFFFFFFF : getMaterial().getMaterialARGB();
-        var color = Color4I.rgba(matColor);
+        var material = getMaterial();
+        var color = material.isNull() ? Color4I.rgba(0xFFFFFFFF) : Color4I.rgba(material.getMaterialARGB());
         var waypointIcon = WaypointType.DEFAULT.getIcon().withColor(color);
-        ContextMenuItem toggleWaypoint = new ContextMenuItem(
-                Component.translatable("button.gtceu.toggle_waypoint.name"),
+        var toggleWaypoint = new ContextMenuItem(Component.translatable("button.gtceu.toggle_waypoint.name"),
                 waypointIcon,
                 b -> toggleWaypoint(screen));
-
-        List<ContextMenuItem> contextMenu = List.of(
+        var contextMenu = List.of(
                 ContextMenuItem.title(title),
                 ContextMenuItem.SEPARATOR,
                 markDepleted,
@@ -118,15 +111,15 @@ public class OreVeinIcon implements MapIcon {
         var waypointManager = FTBChunksAPI.clientApi().getWaypointManager(dimension)
                 .orElse(null);
         if (mapManager == null || waypointManager == null) return;
-        var matColor = getMaterial() == null ? 0xFFFFFFFF : getMaterial().getMaterialARGB();
-
-        var waypoint = new WaypointImpl(WaypointType.DEFAULT,
-                mapManager.getDimension(dimension), veinMetadata.center());
+        var waypoint = new WaypointImpl(WaypointType.DEFAULT, mapManager.getDimension(dimension),
+                veinMetadata.center());
         if (waypointManager.getAllWaypoints().contains(waypoint)) {
             waypointManager.removeWaypoint(waypoint);
         } else {
-            waypointManager.addWaypointAt(veinMetadata.center(), getName().getString())
-                    .setColor(matColor)
+            var material = getMaterial();
+            var color = material.isNull() ? 0xFFFFFFFF : material.getMaterialARGB();
+            waypointManager.addWaypointAt(veinMetadata.center(), getName())
+                    .setColor(color)
                     .setHidden(false);
         }
         screen.refreshWidgets();
@@ -155,33 +148,31 @@ public class OreVeinIcon implements MapIcon {
     }
 
     @Override
-    public void draw(MapType mapType, GuiGraphics graphics, int x, int y, int w, int h,
-                     boolean outsideVisibleArea, int iconAlpha) {
+    public void draw(MapType mapType, GuiGraphics graphics, int x, int y, int w, int h, boolean outsideVisibleArea,
+                     int iconAlpha) {
         if (outsideVisibleArea || !isEnabled()) {
             return;
         }
 
         var iconSize = ConfigHolder.INSTANCE.compat.minimap.oreIconSize;
         var material = getMaterial();
-        int color = material == null ? 0xFFFFFFFF : material.getMaterialARGB();
-        if (veinMetadata.depleted()) color = RenderUtil.interpolateColor(color, DEPLETED_COLOR, DEPLETED_BLEND);
-        float[] colors = RenderUtil.floats(color);
+        var color = material.isNull() ? 0xFFFFFFFF : material.getMaterialARGB();
+        var colors = DrawUtil.floats(color);
         RenderSystem.setShaderColor(1, 1, 1, 1);
 
-        MaterialIconSet iconSet = material == null ? MaterialIconSet.METALLIC.value() : material.getMaterialIconSet();
-        ResourceLocation oreTexture = MaterialIconType.rawOre.getItemTexturePath(iconSet, true);
+        var iconSet = material.isNull() ? MaterialIconSet.METALLIC : material.getMaterialIconSet();
+        var oreTexture = MaterialIconType.rawOre.getItemTexturePath(iconSet,
+                true);
         if (oreTexture != null) {
-            var oreSprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
+            var oreSprite = Minecraft.getInstance()
+                    .getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
                     .apply(oreTexture);
             graphics.blit(x, y, 0, w, h, oreSprite, colors[0], colors[1], colors[2], 1);
         }
-
         oreTexture = MaterialIconType.rawOre.getItemTexturePath(iconSet, "secondary", true);
         if (oreTexture != null) {
-            int materialSecondaryARGB = material == null ? 0xFFFFFFFF : material.getMaterialSecondaryARGB();
-            if (veinMetadata.depleted())
-                materialSecondaryARGB = RenderUtil.interpolateColor(materialSecondaryARGB, DEPLETED_COLOR, DEPLETED_BLEND);
-            colors = RenderUtil.floats(materialSecondaryARGB);
+            var materialSecondaryARGB = material.isNull() ? 0xFFFFFFFF : material.getMaterialSecondaryARGB();
+            colors = DrawUtil.floats(materialSecondaryARGB);
             var oreSprite = Minecraft.getInstance()
                     .getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
                     .apply(oreTexture);
@@ -189,9 +180,9 @@ public class OreVeinIcon implements MapIcon {
         }
 
         RenderSystem.setShaderColor(1, 1, 1, 1);
-        int borderColor = ConfigHolder.INSTANCE.compat.minimap.getBorderColor(color | 0xFF000000);
+        var borderColor = ConfigHolder.INSTANCE.compat.minimap.getBorderColor(color | 0xFF000000);
         if ((borderColor & 0xFF000000) != 0) {
-            int thickness = iconSize / 16;
+            var thickness = iconSize / 16;
             graphics.fill(x, y, x + w, y + h + thickness, borderColor);
             graphics.fill(x, y - thickness, x + w, y + h + thickness, borderColor);
             graphics.fill(x, y, x + w + thickness, y + h, borderColor);

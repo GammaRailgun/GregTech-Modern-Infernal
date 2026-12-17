@@ -1,9 +1,10 @@
 package com.gregtechceu.gtceu.data.recipe.serialized.chemistry;
 
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
+
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
-import static com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialFlags.*;
 import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
 import static com.gregtechceu.gtceu.common.data.GTMaterials.*;
 import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.*;
@@ -23,7 +24,7 @@ public class NaquadahRecipes {
     // |> 0.25 Gallium
     // |> 0.25 Barium
 
-    public static void init(RecipeOutput provider) {
+    public static void init(Consumer<FinishedRecipe> provider) {
         // FLUOROANTIMONIC ACID
 
         CHEMICAL_RECIPES.recipeBuilder("antimony_trioxide").EUt(VA[ULV]).duration(60)
@@ -88,7 +89,7 @@ public class NaquadahRecipes {
 
         DISTILLATION_RECIPES.recipeBuilder("enriched_naquadah_waste_separation").EUt(VA[HV]).duration(300)
                 .inputFluids(EnrichedNaquadahWaste.getFluid(2000))
-                .chancedOutput(dust, BariumSulfide, 5000)
+                .chancedOutput(dust, BariumSulfide, 5000, 0)
                 .outputFluids(SulfuricAcid.getFluid(500))
                 .outputFluids(EnrichedNaquadahSolution.getFluid(250))
                 .outputFluids(NaquadriaSolution.getFluid(100))
@@ -125,7 +126,7 @@ public class NaquadahRecipes {
 
         DISTILLATION_RECIPES.recipeBuilder("naquadria_waste_separation").EUt(VA[HV]).duration(300)
                 .inputFluids(NaquadriaWaste.getFluid(2000))
-                .chancedOutput(dust, GalliumSulfide, 5000)
+                .chancedOutput(dust, GalliumSulfide, 5000, 0)
                 .outputFluids(SulfuricAcid.getFluid(500))
                 .outputFluids(NaquadriaSolution.getFluid(250))
                 .outputFluids(EnrichedNaquadahSolution.getFluid(100))
@@ -134,7 +135,7 @@ public class NaquadahRecipes {
         // TRINIUM
 
         BLAST_RECIPES.recipeBuilder("trinium_sulfide_separation").duration(750).EUt(VA[LuV])
-                .blastFurnaceTemp(Trinium.value().getBlastTemperature())
+                .blastFurnaceTemp(Trinium.getBlastTemperature())
                 .inputItems(dust, TriniumSulfide, 2)
                 .inputItems(dust, Zinc)
                 .outputItems(ingotHot, Trinium)

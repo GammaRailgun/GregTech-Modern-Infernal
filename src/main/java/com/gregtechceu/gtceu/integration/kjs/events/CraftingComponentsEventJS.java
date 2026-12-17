@@ -13,19 +13,18 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-import dev.latvian.mods.kubejs.event.KubeStartupEvent;
-import dev.latvian.mods.kubejs.script.ConsoleJS;
-import dev.latvian.mods.kubejs.util.ID;
-import dev.latvian.mods.rhino.Context;
+import dev.latvian.mods.kubejs.event.StartupEventJS;
+import dev.latvian.mods.kubejs.item.ItemStackJS;
+import dev.latvian.mods.kubejs.util.ConsoleJS;
+import dev.latvian.mods.kubejs.util.UtilsJS;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 
 @SuppressWarnings({ "unused" })
 @NoArgsConstructor
-public class CraftingComponentsEventJS implements KubeStartupEvent {
+public class CraftingComponentsEventJS extends StartupEventJS {
 
     private ComponentWrapper create(String id, Object fallback) {
         return ComponentWrapper.of(id, fallback);
@@ -35,8 +34,8 @@ public class CraftingComponentsEventJS implements KubeStartupEvent {
         return create(id, stack);
     }
 
-    public ComponentWrapper createTag(String id, TagKey<Item> tag) {
-        return create(id, tag);
+    public ComponentWrapper createTag(String id, ResourceLocation tag) {
+        return create(id, TagKey.create(Registries.ITEM, tag));
     }
 
     public ComponentWrapper createMaterialEntry(String id, MaterialEntry entry) {
@@ -52,8 +51,8 @@ public class CraftingComponentsEventJS implements KubeStartupEvent {
         set(craftingComponent, tier, item);
     }
 
-    public void setTag(CraftingComponent craftingComponent, int tier, TagKey<Item> tag) {
-        set(craftingComponent, tier, tag);
+    public void setTag(CraftingComponent craftingComponent, int tier, ResourceLocation tag) {
+        set(craftingComponent, tier, TagKey.create(Registries.ITEM, tag));
     }
 
     public void setMaterialEntry(CraftingComponent craftingComponent, int tier,
@@ -62,21 +61,21 @@ public class CraftingComponentsEventJS implements KubeStartupEvent {
     }
 
     // Set from Map methods
-    public void set(Context cx, CraftingComponent craftingComponent, Map<Object, Object> map) {
+    public void set(CraftingComponent craftingComponent, Map<Object, Object> map) {
         for (var val : map.entrySet()) {
             int tier = parseTier(val.getKey());
             if (tier == -1) return;
-            Object obj = parseObject(cx, val.getValue());
+            Object obj = parseObject(val.getValue());
             if (obj == null) return;
             craftingComponent.add(tier, obj);
         }
     }
 
-    public void setItems(Context cx, CraftingComponent craftingComponent, Map<Object, ItemStack> map) {
+    public void setItems(CraftingComponent craftingComponent, Map<Object, Object> map) {
         for (var val : map.entrySet()) {
             int tier = parseTier(val.getKey());
             if (tier == -1) return;
-            ItemStack stack = parseItemStack(cx, val.getValue());
+            ItemStack stack = parseItemStack(val.getValue());
             if (stack == null) {
                 ConsoleJS.STARTUP.errorf("Invalid ItemStack %s passed to setItems!", val.getValue());
                 return;
@@ -85,7 +84,7 @@ public class CraftingComponentsEventJS implements KubeStartupEvent {
         }
     }
 
-    public void setTags(CraftingComponent craftingComponent, Map<Object, TagKey<Item>> map) {
+    public void setTags(CraftingComponent craftingComponent, Map<Object, Object> map) {
         for (var val : map.entrySet()) {
             int tier = parseTier(val.getKey());
             if (tier == -1) return;
@@ -98,7 +97,7 @@ public class CraftingComponentsEventJS implements KubeStartupEvent {
         }
     }
 
-    public void setMaterialEntries(CraftingComponent craftingComponent, Map<Object, MaterialEntry> map) {
+    public void setMaterialEntries(CraftingComponent craftingComponent, Map<Object, Object> map) {
         for (var val : map.entrySet()) {
             int tier = parseTier(val.getKey());
             if (tier == -1) return;
@@ -115,8 +114,8 @@ public class CraftingComponentsEventJS implements KubeStartupEvent {
         craftingComponent.setFallback(stack);
     }
 
-    public void setFallbackTag(CraftingComponent craftingComponent, TagKey<Item> tag) {
-        craftingComponent.setFallback(tag);
+    public void setFallbackTag(CraftingComponent craftingComponent, ResourceLocation tag) {
+        craftingComponent.setFallback(TagKey.create(Registries.ITEM, tag));
     }
 
     public void setFallbackMaterialEntry(CraftingComponent craftingComponent, MaterialEntry materialEntry) {
@@ -133,24 +132,22 @@ public class CraftingComponentsEventJS implements KubeStartupEvent {
         }
     }
 
-    private static @Nullable ItemStack parseItemStack(Context cx, Object o) {
-        if (o instanceof ItemStack stack) {
-            if (stack.isEmpty()) return null;
-            return stack;
-        }
-        return null;
+    private static ItemStack parseItemStack(Object o) {
+        ItemStack stack = ItemStackJS.of(o);
+        if (stack == null || stack.isEmpty()) return null;
+        return stack;
     }
 
     @SuppressWarnings("unchecked")
-    private static @Nullable TagKey<Item> parseTag(Object o) {
+    private static TagKey<Item> parseTag(Object o) {
         if (o instanceof TagKey<?> key && key.isFor(Registries.ITEM)) return (TagKey<Item>) key;
-        ResourceLocation rl = ID.mc(o);
+        ResourceLocation rl = UtilsJS.getMCID(null, o);
         if (rl != null) return TagKey.create(Registries.ITEM, rl);
         return null;
     }
 
-    private static Object parseObject(Context cx, Object o) {
-        Object obj = parseItemStack(cx, o);
+    private static Object parseObject(Object o) {
+        Object obj = parseItemStack(o);
         if (obj == null) obj = parseTag(o);
         if (obj == null) obj = MaterialEntry.of(o);
         if (obj == null) {

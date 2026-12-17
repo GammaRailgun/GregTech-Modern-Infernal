@@ -2,76 +2,55 @@ package com.gregtechceu.gtceu.common.block;
 
 import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.block.PipeBlock;
-import com.gregtechceu.gtceu.api.block.property.GTBlockStateProperties;
 import com.gregtechceu.gtceu.api.blockentity.PipeBlockEntity;
-import com.gregtechceu.gtceu.api.capability.GTCapability;
-import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
+import com.gregtechceu.gtceu.api.capability.forge.GTCapability;
 import com.gregtechceu.gtceu.api.item.tool.GTToolType;
 import com.gregtechceu.gtceu.api.pipenet.IPipeNode;
-import com.gregtechceu.gtceu.api.registry.registrate.provider.GTBlockstateProvider;
-import com.gregtechceu.gtceu.client.model.pipe.ActivablePipeModel;
-import com.gregtechceu.gtceu.client.model.pipe.PipeModel;
+import com.gregtechceu.gtceu.client.model.PipeModel;
+import com.gregtechceu.gtceu.client.renderer.block.PipeBlockRenderer;
 import com.gregtechceu.gtceu.common.blockentity.LaserPipeBlockEntity;
 import com.gregtechceu.gtceu.common.data.GTBlockEntities;
 import com.gregtechceu.gtceu.common.pipelike.laser.LaserPipeProperties;
 import com.gregtechceu.gtceu.common.pipelike.laser.LaserPipeType;
 import com.gregtechceu.gtceu.common.pipelike.laser.LevelLaserPipeNet;
 
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.client.color.block.BlockColor;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import org.jetbrains.annotations.Nullable;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class LaserPipeBlock extends PipeBlock<LaserPipeType, LaserPipeProperties, LevelLaserPipeNet> {
 
+    public final PipeBlockRenderer renderer;
+    public final PipeModel model;
     private final LaserPipeProperties properties;
 
     public LaserPipeBlock(Properties properties, LaserPipeType type) {
         super(properties, type);
         this.properties = LaserPipeProperties.INSTANCE;
-
-        registerDefaultState(defaultBlockState().setValue(GTBlockStateProperties.ACTIVE, false));
-    }
-
-    public void attachCapabilities(RegisterCapabilitiesEvent event) {
-        event.registerBlock(GTCapability.CAPABILITY_LASER, (level, pos, state, blockEntity, side) -> {
-            if (blockEntity instanceof LaserPipeBlockEntity laserPipeBlockEntity) {
-                if (level.isClientSide) {
-                    return laserPipeBlockEntity.clientCapability;
-                }
-                if (laserPipeBlockEntity.getHandlers().isEmpty()) {
-                    laserPipeBlockEntity.initHandlers();
-                }
-                laserPipeBlockEntity.checkNetwork();
-                return laserPipeBlockEntity.getHandlers().getOrDefault(side, laserPipeBlockEntity.getDefaultHandler());
-            }
-            return null;
-        }, this);
-        event.registerBlock(GTCapability.CAPABILITY_COVERABLE, (level, pos, state, blockEntity, side) -> {
-            if (blockEntity instanceof PipeBlockEntity<?, ?> pipe) {
-                return pipe.getCoverContainer();
-            }
-            return null;
-        }, this);
+        this.model = new PipeModel(LaserPipeType.NORMAL.getThickness(), () -> GTCEu.id("block/pipe/pipe_laser_side"),
+                () -> GTCEu.id("block/pipe/pipe_laser_in"), null, null);
+        this.renderer = new PipeBlockRenderer(this.model);
     }
 
     @OnlyIn(Dist.CLIENT)
     public static BlockColor tintedColor() {
-        return (state, level, pos, index) -> {
-            if (pos != null && level != null &&
-                    level.getBlockEntity(pos) instanceof PipeBlockEntity<?, ?> pipe) {
-                if (pipe.getFrameMaterial() != null) {
+        return (blockState, level, blockPos, index) -> {
+            if (blockPos != null && level != null &&
+                    level.getBlockEntity(blockPos) instanceof PipeBlockEntity<?, ?> pipe) {
+                if (!pipe.getFrameMaterial().isNull()) {
                     if (index == 3) {
                         return pipe.getFrameMaterial().getMaterialRGB();
                     } else if (index == 4) {
@@ -84,12 +63,6 @@ public class LaserPipeBlock extends PipeBlock<LaserPipeType, LaserPipeProperties
             }
             return -1;
         };
-    }
-
-    @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(GTBlockStateProperties.ACTIVE);
     }
 
     @Override
@@ -120,12 +93,12 @@ public class LaserPipeBlock extends PipeBlock<LaserPipeType, LaserPipeProperties
     }
 
     @Override
-    public PipeModel createPipeModel(GTBlockstateProvider provider) {
-        ActivablePipeModel model = new ActivablePipeModel(this, LaserPipeType.NORMAL.getThickness(),
-                GTCEu.id("block/pipe/pipe_laser_side"), GTCEu.id("block/pipe/pipe_laser_in"),
-                provider);
-        model.setSideOverlay(GTCEu.id("block/pipe/pipe_laser_side_overlay"));
-        model.setSideOverlayActive(GTCEu.id("block/pipe/pipe_laser_side_overlay_emissive"));
+    public @Nullable PipeBlockRenderer getRenderer(BlockState state) {
+        return renderer;
+    }
+
+    @Override
+    protected PipeModel getPipeModel() {
         return model;
     }
 
@@ -137,8 +110,8 @@ public class LaserPipeBlock extends PipeBlock<LaserPipeType, LaserPipeProperties
 
     @Override
     public boolean canPipeConnectToBlock(IPipeNode<LaserPipeType, LaserPipeProperties> selfTile, Direction side,
-                                         Level level, BlockPos pos) {
-        return GTCapabilityHelper.getLaser(level, pos, side.getOpposite()) != null;
+                                         @Nullable BlockEntity tile) {
+        return tile != null && tile.getCapability(GTCapability.CAPABILITY_LASER, side.getOpposite()).isPresent();
     }
 
     @Override

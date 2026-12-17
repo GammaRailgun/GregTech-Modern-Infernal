@@ -1,43 +1,53 @@
 package com.gregtechceu.gtceu.integration.ae2.machine.trait;
 
 import com.gregtechceu.gtceu.api.capability.recipe.*;
-import com.gregtechceu.gtceu.api.machine.trait.*;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableRecipeHandlerTrait;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.IRecipeHandlerTrait;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerGroupDistinctness;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerList;
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
+import com.gregtechceu.gtceu.api.machine.trait.IRecipeHandlerTrait;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableRecipeHandlerTrait;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeHandlerGroupDistinctness;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeHandlerList;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
+import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 import com.gregtechceu.gtceu.integration.ae2.machine.MEPatternBufferPartMachine;
 import com.gregtechceu.gtceu.integration.ae2.machine.MEPatternBufferProxyPartMachine;
-import com.gregtechceu.gtceu.utils.ISubscription;
+import com.gregtechceu.gtceu.integration.ae2.machine.trait.InternalSlotRecipeHandler.SlotRHL;
 
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
-import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import com.lowdragmc.lowdraglib.syncdata.ISubscription;
+
+import net.minecraft.world.item.crafting.Ingredient;
 
 import lombok.Getter;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 public final class ProxySlotRecipeHandler {
 
     @Getter
     private final List<RecipeHandlerList> proxySlotHandlers;
-    private final ProxyRHL proxyRHL;
 
-    public ProxySlotRecipeHandler(MEPatternBufferProxyPartMachine machine) {
-        this.proxyRHL = new ProxyRHL(machine);
-        this.proxySlotHandlers = List.of(proxyRHL);
+    public ProxySlotRecipeHandler(MEPatternBufferProxyPartMachine machine, int slots) {
+        proxySlotHandlers = new ArrayList<>(slots);
+        for (int i = 0; i < slots; ++i) {
+            proxySlotHandlers.add(new ProxyRHL(machine));
+        }
     }
 
     public void updateProxy(MEPatternBufferPartMachine patternBuffer) {
-        proxyRHL.setBuffer(patternBuffer);
+        var slotHandlers = patternBuffer.getInternalRecipeHandler().getSlotHandlers();
+        for (int i = 0; i < proxySlotHandlers.size(); ++i) {
+            ProxyRHL proxyRHL = (ProxyRHL) proxySlotHandlers.get(i);
+            SlotRHL slotRHL = (SlotRHL) slotHandlers.get(i);
+            proxyRHL.setBuffer(patternBuffer, slotRHL);
+        }
     }
 
     public void clearProxy() {
-        proxyRHL.clearBuffer();
+        for (var slotHandler : proxySlotHandlers) {
+            ((ProxyRHL) slotHandler).clearBuffer();
+        }
     }
 
     private static class ProxyRHL extends RecipeHandlerList {
@@ -48,44 +58,31 @@ public final class ProxySlotRecipeHandler {
         private final ProxyFluidRecipeHandler sharedFluid;
         private final ProxyFluidRecipeHandler slotFluid;
 
-        private @Nullable MEPatternBufferPartMachine buffer;
-
         public ProxyRHL(MEPatternBufferProxyPartMachine machine) {
             super(IO.IN);
-            circuit = machine.attachTrait(new ProxyItemRecipeHandler());
-            sharedItem = machine.attachTrait(new ProxyItemRecipeHandler());
-            slotItem = machine.attachTrait(new ProxyItemRecipeHandler());
-            sharedFluid = machine.attachTrait(new ProxyFluidRecipeHandler());
-            slotFluid = machine.attachTrait(new ProxyFluidRecipeHandler());
+            circuit = new ProxyItemRecipeHandler(machine);
+            sharedItem = new ProxyItemRecipeHandler(machine);
+            slotItem = new ProxyItemRecipeHandler(machine);
+            sharedFluid = new ProxyFluidRecipeHandler(machine);
+            slotFluid = new ProxyFluidRecipeHandler(machine);
             addHandlers(circuit, sharedItem, slotItem, sharedFluid, slotFluid);
             this.setGroup(RecipeHandlerGroupDistinctness.BUS_DISTINCT);
         }
 
-        public void setBuffer(MEPatternBufferPartMachine buffer) {
-            this.buffer = buffer;
-            circuit.setProxy(buffer.getCircuitSlot());
+        public void setBuffer(MEPatternBufferPartMachine buffer, SlotRHL slotRHL) {
+            circuit.setProxy(buffer.getCircuitInventory());
             sharedItem.setProxy(buffer.getShareInventory());
             sharedFluid.setProxy(buffer.getShareTank());
-            slotItem.setProxy(buffer.getAggregateItemHandler());
-            slotFluid.setProxy(buffer.getAggregateFluidHandler());
+            slotItem.setProxy(slotRHL.getItemRecipeHandler());
+            slotFluid.setProxy(slotRHL.getFluidRecipeHandler());
         }
 
         public void clearBuffer() {
-            this.buffer = null;
             circuit.setProxy(null);
             sharedItem.setProxy(null);
             sharedFluid.setProxy(null);
             slotItem.setProxy(null);
             slotFluid.setProxy(null);
-        }
-
-        @Override
-        public Map<RecipeCapability<?>, List<Object>> handleRecipe(IO io, GTRecipe recipe,
-                                                                   Map<RecipeCapability<?>, List<Object>> contents,
-                                                                   boolean simulate) {
-            MEPatternBufferPartMachine buf = buffer;
-            if (buf == null) return contents;
-            return buf.getBufferRecipeHandler().handleRecipe(io, recipe, contents, simulate);
         }
 
         @Override
@@ -98,20 +95,20 @@ public final class ProxySlotRecipeHandler {
     }
 
     @Getter
-    private static class ProxyItemRecipeHandler extends NotifiableRecipeHandlerTrait<SizedIngredient> {
+    private static class ProxyItemRecipeHandler extends NotifiableRecipeHandlerTrait<Ingredient> {
 
-        private @Nullable IRecipeHandlerTrait<SizedIngredient> proxy = null;
-        private @Nullable ISubscription proxySub = null;
+        private IRecipeHandlerTrait<Ingredient> proxy = null;
+        private ISubscription proxySub = null;
 
         private final IO handlerIO = IO.IN;
-        private final RecipeCapability<SizedIngredient> capability = ItemRecipeCapability.CAP;
+        private final RecipeCapability<Ingredient> capability = ItemRecipeCapability.CAP;
         private final boolean isDistinct = true;
 
-        public ProxyItemRecipeHandler() {
-            super();
+        public ProxyItemRecipeHandler(MetaMachine machine) {
+            super(machine);
         }
 
-        public void setProxy(@Nullable IRecipeHandlerTrait<SizedIngredient> proxy) {
+        public void setProxy(IRecipeHandlerTrait<Ingredient> proxy) {
             this.proxy = proxy;
             if (proxySub != null) {
                 proxySub.unsubscribe();
@@ -123,8 +120,7 @@ public final class ProxySlotRecipeHandler {
         }
 
         @Override
-        public List<SizedIngredient> handleRecipeInner(IO io, GTRecipe recipe, List<SizedIngredient> left,
-                                                       boolean simulate) {
+        public List<Ingredient> handleRecipeInner(IO io, GTRecipe recipe, List<Ingredient> left, boolean simulate) {
             if (proxy == null) return left;
             return proxy.handleRecipeInner(io, recipe, left, simulate);
         }
@@ -136,7 +132,7 @@ public final class ProxySlotRecipeHandler {
         }
 
         @Override
-        public List<Object> getContents() {
+        public @NotNull List<Object> getContents() {
             if (proxy == null) return Collections.emptyList();
             return proxy.getContents();
         }
@@ -154,20 +150,20 @@ public final class ProxySlotRecipeHandler {
     }
 
     @Getter
-    private static class ProxyFluidRecipeHandler extends NotifiableRecipeHandlerTrait<SizedFluidIngredient> {
+    private static class ProxyFluidRecipeHandler extends NotifiableRecipeHandlerTrait<FluidIngredient> {
 
-        private @Nullable IRecipeHandlerTrait<SizedFluidIngredient> proxy = null;
-        private @Nullable ISubscription proxySub = null;
+        private IRecipeHandlerTrait<FluidIngredient> proxy = null;
+        private ISubscription proxySub = null;
 
         private final IO handlerIO = IO.IN;
-        private final RecipeCapability<SizedFluidIngredient> capability = FluidRecipeCapability.CAP;
+        private final RecipeCapability<FluidIngredient> capability = FluidRecipeCapability.CAP;
         private final boolean isDistinct = true;
 
-        public ProxyFluidRecipeHandler() {
-            super();
+        public ProxyFluidRecipeHandler(MetaMachine machine) {
+            super(machine);
         }
 
-        public void setProxy(@Nullable IRecipeHandlerTrait<SizedFluidIngredient> proxy) {
+        public void setProxy(IRecipeHandlerTrait<FluidIngredient> proxy) {
             this.proxy = proxy;
             if (proxySub != null) {
                 proxySub.unsubscribe();
@@ -179,8 +175,8 @@ public final class ProxySlotRecipeHandler {
         }
 
         @Override
-        public List<SizedFluidIngredient> handleRecipeInner(IO io, GTRecipe recipe, List<SizedFluidIngredient> left,
-                                                            boolean simulate) {
+        public List<FluidIngredient> handleRecipeInner(IO io, GTRecipe recipe, List<FluidIngredient> left,
+                                                       boolean simulate) {
             if (proxy == null) return left;
             return proxy.handleRecipeInner(io, recipe, left, simulate);
         }
@@ -192,7 +188,7 @@ public final class ProxySlotRecipeHandler {
         }
 
         @Override
-        public List<Object> getContents() {
+        public @NotNull List<Object> getContents() {
             if (proxy == null) return Collections.emptyList();
             return proxy.getContents();
         }

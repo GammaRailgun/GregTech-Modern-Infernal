@@ -6,9 +6,9 @@ import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.utils.GTMath;
 
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -20,12 +20,15 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class BedrockOreVeinSavedData extends SavedData {
 
     public static final int VEIN_CHUNK_SIZE = 3; // veins are 3x3 chunk squares
@@ -38,10 +41,8 @@ public class BedrockOreVeinSavedData extends SavedData {
     private final ServerLevel serverLevel;
 
     public static BedrockOreVeinSavedData getOrCreate(ServerLevel serverLevel) {
-        return serverLevel.getDataStorage()
-                .computeIfAbsent(new SavedData.Factory<>(() -> new BedrockOreVeinSavedData(serverLevel),
-                        (tag, provider) -> new BedrockOreVeinSavedData(serverLevel, tag)),
-                        "gtceu_bedrock_ore");
+        return serverLevel.getDataStorage().computeIfAbsent(tag -> new BedrockOreVeinSavedData(serverLevel, tag),
+                () -> new BedrockOreVeinSavedData(serverLevel), "gtceu_bedrock_ore");
     }
 
     public BedrockOreVeinSavedData(ServerLevel serverLevel) {
@@ -54,14 +55,13 @@ public class BedrockOreVeinSavedData extends SavedData {
         for (Tag tag : list) {
             if (tag instanceof CompoundTag compoundTag) {
                 var chunkPos = new ChunkPos(compoundTag.getLong("pos"));
-                veinOres.put(chunkPos, OreVeinWorldEntry.readFromNBT(compoundTag.getCompound("data"),
-                        serverLevel.registryAccess()));
+                veinOres.put(chunkPos, OreVeinWorldEntry.readFromNBT(compoundTag.getCompound("data")));
             }
         }
     }
 
     @Override
-    public @NotNull CompoundTag save(CompoundTag nbt, HolderLookup.Provider provider) {
+    public CompoundTag save(CompoundTag nbt) {
         var oreList = new ListTag();
         for (var entry : veinOres.entrySet()) {
             var tag = new CompoundTag();
@@ -84,7 +84,7 @@ public class BedrockOreVeinSavedData extends SavedData {
      * @param chunkZ Z coordinate of desired chunk
      * @return The OreVeinWorldEntry corresponding with the given chunk
      */
-    public @Nullable OreVeinWorldEntry getOreVeinWorldEntry(int chunkX, int chunkZ) {
+    public OreVeinWorldEntry getOreVeinWorldEntry(int chunkX, int chunkZ) {
         ChunkPos pos = new ChunkPos(chunkX, chunkZ);
         if (!veinOres.containsKey(pos)) {
             int minDistance = ConfigHolder.INSTANCE.worldgen.oreVeins.bedrockOreDistance;
@@ -94,7 +94,7 @@ public class BedrockOreVeinSavedData extends SavedData {
                 return entry;
             }
 
-            Holder<BedrockOreDefinition> definition = null;
+            BedrockOreDefinition definition = null;
             int query = RandomSource
                     .create(GTMath.hashLongs(serverLevel.getSeed(), getVeinCoord(chunkX), getVeinCoord(chunkZ)))
                     .nextInt();
@@ -102,23 +102,15 @@ public class BedrockOreVeinSavedData extends SavedData {
             int totalWeight = getTotalWeight(biome);
             if (totalWeight > 0) {
                 int weight = Math.abs(query % totalWeight);
-                var registry = serverLevel.registryAccess()
-                        .registryOrThrow(GTRegistries.Keys.BEDROCK_ORE)
-                        .asHolderIdMap();
-                for (var holder : registry) {
-                    var oreDefinition = holder.value();
-                    if (!oreDefinition.canGenerate()) {
-                        continue;
-                    }
-                    int veinWeight = oreDefinition.weight() + oreDefinition.biomeWeightModifier().applyAsInt(biome);
+                for (var oreDefinition : GTRegistries.BEDROCK_ORE_DEFINITIONS) {
+                    int veinWeight = oreDefinition.weight() + (oreDefinition.biomeWeightModifier() != null ?
+                            oreDefinition.biomeWeightModifier().applyAsInt(biome) : 0);
                     if (veinWeight > 0 &&
-                            (oreDefinition.dimensionFilter().isEmpty() ||
-                                    oreDefinition.dimensionFilter().stream().anyMatch(
-                                            dim -> WorldGeneratorUtils.isSameDimension(dim,
-                                                    serverLevel.dimension())))) {
+                            (oreDefinition.dimensionFilter == null || oreDefinition.dimensionFilter().stream().anyMatch(
+                                    dim -> WorldGeneratorUtils.isSameDimension(dim, serverLevel.dimension())))) {
                         weight -= veinWeight;
                         if (weight < 0) {
-                            definition = holder;
+                            definition = oreDefinition;
                             break;
                         }
                     }
@@ -136,9 +128,8 @@ public class BedrockOreVeinSavedData extends SavedData {
         return veinOres.get(pos);
     }
 
-    public void createVein(ChunkPos pos, @Nullable Holder<BedrockOreDefinition> holder) {
-        if (holder != null) {
-            BedrockOreDefinition definition = holder.value();
+    public void createVein(ChunkPos pos, @Nullable BedrockOreDefinition definition) {
+        if (definition != null) {
             int radius = definition.size() / 2;
             for (int x = pos.x - radius; x <= pos.x + radius; ++x) {
                 for (int z = pos.z - radius; z <= pos.z + radius; ++z) {
@@ -161,7 +152,7 @@ public class BedrockOreVeinSavedData extends SavedData {
                     }
                     maximumYield = Math.min(maximumYield, definition.yield().getMaxValue());
 
-                    veinOres.put(pos2, new OreVeinWorldEntry(holder, maximumYield, MAXIMUM_VEIN_OPERATIONS));
+                    veinOres.put(pos2, new OreVeinWorldEntry(definition, maximumYield, MAXIMUM_VEIN_OPERATIONS));
                 }
             }
         }
@@ -176,13 +167,11 @@ public class BedrockOreVeinSavedData extends SavedData {
     public int getTotalWeight(Holder<Biome> biome) {
         return biomeWeights.computeIfAbsent(biome, b -> {
             int totalWeight = 0;
-            for (var definition : serverLevel.registryAccess().registryOrThrow(GTRegistries.Keys.BEDROCK_ORE)) {
-                if (!definition.canGenerate()) {
-                    continue;
-                }
-                if (definition.dimensionFilter().isEmpty() || definition.dimensionFilter().stream()
+            for (var definition : GTRegistries.BEDROCK_ORE_DEFINITIONS) {
+                if (definition.dimensionFilter == null || definition.dimensionFilter().stream()
                         .anyMatch(dim -> WorldGeneratorUtils.isSameDimension(dim, serverLevel.dimension()))) {
-                    totalWeight += definition.biomeWeightModifier().applyAsInt(biome);
+                    totalWeight += definition.biomeWeightModifier() != null ?
+                            definition.biomeWeightModifier().applyAsInt(biome) : 0;
                     totalWeight += definition.weight();
                 }
             }
@@ -211,7 +200,7 @@ public class BedrockOreVeinSavedData extends SavedData {
     public int getDepletedOreYield(int chunkX, int chunkZ) {
         OreVeinWorldEntry info = getOreVeinWorldEntry(chunkX, chunkZ);
         if (info.getDefinition() == null) return 0;
-        return info.getDefinition().value().depletedYield();
+        return info.getDefinition().depletedYield();
     }
 
     /**
@@ -236,7 +225,7 @@ public class BedrockOreVeinSavedData extends SavedData {
     public List<WeightedMaterial> getOreInChunk(int chunkX, int chunkZ) {
         OreVeinWorldEntry info = getOreVeinWorldEntry(chunkX, chunkZ);
         if (info.getDefinition() == null) return null;
-        return info.getDefinition().value().materials();
+        return info.getDefinition().materials();
     }
 
     /**
@@ -258,12 +247,10 @@ public class BedrockOreVeinSavedData extends SavedData {
             return;
         }
 
-        if (info.getDefinition() == null)
-            return;
+        BedrockOreDefinition definition = info.getDefinition();
 
-        BedrockOreDefinition definition = info.getDefinition().value();
         // prevent division by zero, veins that never deplete don't need updating
-        if (definition.depletionChance() == 0)
+        if (definition == null || definition.depletionChance() == 0)
             return;
 
         if (definition.depletionChance() == 100 || GTValues.RNG.nextInt(100) <= definition.depletionChance()) {

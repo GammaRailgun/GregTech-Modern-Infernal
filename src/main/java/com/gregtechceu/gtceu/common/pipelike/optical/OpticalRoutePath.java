@@ -1,10 +1,10 @@
 package com.gregtechceu.gtceu.common.pipelike.optical;
 
-import com.gregtechceu.gtceu.api.capability.GTCapability;
 import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
 import com.gregtechceu.gtceu.api.capability.IDataAccessHatch;
 import com.gregtechceu.gtceu.api.capability.IOpticalComputationProvider;
 import com.gregtechceu.gtceu.api.capability.IOpticalDataAccessHatch;
+import com.gregtechceu.gtceu.api.capability.forge.GTCapability;
 import com.gregtechceu.gtceu.api.pipenet.IRoutePath;
 import com.gregtechceu.gtceu.common.blockentity.OpticalPipeBlockEntity;
 
@@ -34,18 +34,18 @@ public class OpticalRoutePath implements IRoutePath<IOpticalComputationProvider>
     @Nullable
     public IOpticalDataAccessHatch getDataHatch() {
         IDataAccessHatch dataAccessHatch = getTargetCapability(GTCapability.CAPABILITY_DATA_ACCESS,
-                targetPipe.getLevel());
+                targetPipe.getPipeLevel());
         return dataAccessHatch instanceof IOpticalDataAccessHatch opticalHatch ? opticalHatch : null;
     }
 
     @Nullable
     public IOpticalComputationProvider getComputationHatch() {
-        return getTargetCapability(GTCapability.CAPABILITY_COMPUTATION_PROVIDER, targetPipe.getLevel());
+        return getTargetCapability(GTCapability.CAPABILITY_COMPUTATION_PROVIDER, targetPipe.getPipeLevel());
     }
 
     @Override
     public @NotNull BlockPos getTargetPipePos() {
-        return targetPipe.getBlockPos();
+        return targetPipe.getPipePos();
     }
 
     @Nullable

@@ -3,18 +3,20 @@ package com.gregtechceu.gtceu.data.recipe.misc;
 import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
+import com.gregtechceu.gtceu.api.data.chemical.material.MarkerMaterial;
+import com.gregtechceu.gtceu.api.data.chemical.material.MarkerMaterials;
+import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialStack;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
 import com.gregtechceu.gtceu.api.machine.multiblock.CleanroomType;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.MachineEntry;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.MaterialRegistryEntry;
 import com.gregtechceu.gtceu.common.block.LampBlock;
 import com.gregtechceu.gtceu.common.block.StoneBlockType;
 import com.gregtechceu.gtceu.common.data.GTBlocks;
 import com.gregtechceu.gtceu.common.data.GTItems;
 import com.gregtechceu.gtceu.common.data.GTMachines;
+import com.gregtechceu.gtceu.common.data.GTMaterials;
 import com.gregtechceu.gtceu.common.data.machines.GTAEMachines;
 import com.gregtechceu.gtceu.common.data.machines.GTMachineUtils;
 import com.gregtechceu.gtceu.config.ConfigHolder;
@@ -22,24 +24,24 @@ import com.gregtechceu.gtceu.data.recipe.CustomTags;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.common.Tags;
+import net.minecraftforge.common.Tags;
 
 import com.tterrag.registrate.util.entry.ItemEntry;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
-import static com.gregtechceu.gtceu.common.data.GTBlocks.*;
 import static com.gregtechceu.gtceu.common.data.GTItems.*;
 import static com.gregtechceu.gtceu.common.data.GTMachines.*;
 import static com.gregtechceu.gtceu.common.data.GTMaterials.*;
@@ -49,7 +51,7 @@ public class MachineRecipeLoader {
 
     private MachineRecipeLoader() {}
 
-    public static void init(RecipeOutput provider) {
+    public static void init(Consumer<FinishedRecipe> provider) {
         ComputerRecipes.init(provider);
 
         registerDecompositionRecipes(provider);
@@ -67,7 +69,7 @@ public class MachineRecipeLoader {
         registerHatchConversion(provider);
     }
 
-    private static void registerBendingCompressingRecipes(RecipeOutput provider) {
+    private static void registerBendingCompressingRecipes(Consumer<FinishedRecipe> provider) {
         COMPRESSOR_RECIPES.recipeBuilder("compressed_fireclay")
                 .inputItems(dust, Fireclay)
                 .outputItems(COMPRESSED_FIRECLAY)
@@ -75,7 +77,7 @@ public class MachineRecipeLoader {
                 .save(provider);
 
         for (ItemEntry<Item> shapeMold : SHAPE_MOLDS) {
-            FORMING_PRESS_RECIPES.recipeBuilder(shapeMold.getId().withPrefix("copy_mold_"))
+            FORMING_PRESS_RECIPES.recipeBuilder("copy_mold_" + shapeMold.get())
                     .duration(120).EUt(22)
                     .notConsumable(shapeMold)
                     .inputItems(SHAPE_EMPTY)
@@ -85,7 +87,7 @@ public class MachineRecipeLoader {
 
         for (ItemEntry<Item> shapeExtruder : SHAPE_EXTRUDERS) {
             if (shapeExtruder == null) continue;
-            FORMING_PRESS_RECIPES.recipeBuilder(shapeExtruder.getId().withPrefix("copy_shape_"))
+            FORMING_PRESS_RECIPES.recipeBuilder("copy_shape_" + shapeExtruder.get())
                     .duration(120).EUt(22)
                     .notConsumable(shapeExtruder)
                     .inputItems(SHAPE_EMPTY)
@@ -186,7 +188,7 @@ public class MachineRecipeLoader {
                 .duration(300).EUt(2).save(provider);
     }
 
-    private static void registerPrimitiveBlastFurnaceRecipes(RecipeOutput provider) {
+    private static void registerPrimitiveBlastFurnaceRecipes(Consumer<FinishedRecipe> provider) {
         PRIMITIVE_BLAST_FURNACE_RECIPES.recipeBuilder("steel_from_coal_gem").inputItems(ingot, Iron)
                 .inputItems(gem, Coal, 2).outputItems(ingot, Steel).outputItems(dustTiny, DarkAsh, 2).duration(1800)
                 .save(provider);
@@ -201,10 +203,10 @@ public class MachineRecipeLoader {
                 .inputItems(dust, Charcoal, 2).outputItems(ingot, Steel).outputItems(dustTiny, DarkAsh, 2)
                 .duration(1800).save(provider);
         PRIMITIVE_BLAST_FURNACE_RECIPES.recipeBuilder("steel_from_coke_gem").inputItems(ingot, Iron)
-                .inputItems(gem, Coke).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9").duration(1500)
+                .inputItems(gem, Coke).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9", 0).duration(1500)
                 .save(provider);
         PRIMITIVE_BLAST_FURNACE_RECIPES.recipeBuilder("steel_from_coke_dust").inputItems(ingot, Iron)
-                .inputItems(dust, Coke).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9").duration(1500)
+                .inputItems(dust, Coke).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9", 0).duration(1500)
                 .save(provider);
 
         PRIMITIVE_BLAST_FURNACE_RECIPES.recipeBuilder("steel_from_coal_block").inputItems(block, Iron)
@@ -231,10 +233,10 @@ public class MachineRecipeLoader {
                 .duration(800)
                 .save(provider);
         PRIMITIVE_BLAST_FURNACE_RECIPES.recipeBuilder("steel_from_coke_gem_wrought").inputItems(ingot, WroughtIron)
-                .inputItems(gem, Coke).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9").duration(600)
+                .inputItems(gem, Coke).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9", 0).duration(600)
                 .save(provider);
         PRIMITIVE_BLAST_FURNACE_RECIPES.recipeBuilder("steel_from_coke_dust_wrought").inputItems(ingot, WroughtIron)
-                .inputItems(dust, Coke).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9").duration(600)
+                .inputItems(dust, Coke).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9", 0).duration(600)
                 .save(provider);
 
         PRIMITIVE_BLAST_FURNACE_RECIPES.recipeBuilder("steel_from_coal_block_wrought").inputItems(block, WroughtIron)
@@ -247,7 +249,7 @@ public class MachineRecipeLoader {
                 .inputItems(block, Coke).outputItems(block, Steel).outputItems(dust, Ash).duration(5400).save(provider);
     }
 
-    private static void registerCokeOvenRecipes(RecipeOutput provider) {
+    private static void registerCokeOvenRecipes(Consumer<FinishedRecipe> provider) {
         COKE_OVEN_RECIPES.recipeBuilder("log_to_charcoal").inputItems(ItemTags.LOGS_THAT_BURN)
                 .outputItems(gem, Charcoal)
                 .outputFluids(Creosote.getFluid(250)).duration(900).save(provider);
@@ -257,7 +259,7 @@ public class MachineRecipeLoader {
                 .outputFluids(Creosote.getFluid(4500)).duration(8100).save(provider);
     }
 
-    private static void registerStoneBricksRecipes(RecipeOutput provider) {
+    private static void registerStoneBricksRecipes(Consumer<FinishedRecipe> provider) {
         // normal variant -> cobble variant
         List<ItemStack> cobbles = GTBlocks.STONE_BLOCKS.row(StoneBlockType.COBBLE).values().stream().map(ItemStack::new)
                 .toList();
@@ -292,16 +294,16 @@ public class MachineRecipeLoader {
         registerCobbleRecipe(provider, stones, cobbles);
         registerMossRecipe(provider, cobbles, mossCobbles);
         registerSmoothRecipe(provider, stones, polisheds);
-        registerBricksRecipe(provider, polisheds, bricks, CustomTags.LIGHT_BLUE_LENS);
+        registerBricksRecipe(provider, polisheds, bricks, MarkerMaterials.Color.LightBlue);
         registerCobbleRecipe(provider, bricks, crackedBricks);
         registerMossRecipe(provider, bricks, mossBricks);
-        registerBricksRecipe(provider, polisheds, chiseledBricks, CustomTags.WHITE_LENS);
-        registerBricksRecipe(provider, polisheds, tiledBricks, CustomTags.RED_LENS);
-        registerBricksRecipe(provider, tiledBricks, smallTiledBricks, CustomTags.RED_LENS);
-        registerBricksRecipe(provider, polisheds, windmillA, CustomTags.BLUE_LENS);
-        registerBricksRecipe(provider, polisheds, windmillB, CustomTags.YELLOW_LENS);
-        registerBricksRecipe(provider, polisheds, squareBricks, CustomTags.GREEN_LENS);
-        registerBricksRecipe(provider, polisheds, smallBricks, CustomTags.PINK_LENS);
+        registerBricksRecipe(provider, polisheds, chiseledBricks, MarkerMaterials.Color.White);
+        registerBricksRecipe(provider, polisheds, tiledBricks, MarkerMaterials.Color.Red);
+        registerBricksRecipe(provider, tiledBricks, smallTiledBricks, MarkerMaterials.Color.Red);
+        registerBricksRecipe(provider, polisheds, windmillA, MarkerMaterials.Color.Blue);
+        registerBricksRecipe(provider, polisheds, windmillB, MarkerMaterials.Color.Yellow);
+        registerBricksRecipe(provider, polisheds, squareBricks, MarkerMaterials.Color.Green);
+        registerBricksRecipe(provider, polisheds, smallBricks, MarkerMaterials.Color.Pink);
 
         for (int i = 0; i < stones.size(); i++) {
             ResourceLocation bricksId = BuiltInRegistries.ITEM.getKey(bricks.get(i).getItem());
@@ -313,18 +315,18 @@ public class MachineRecipeLoader {
         }
     }
 
-    private static void registerMixingCrystallizationRecipes(RecipeOutput provider) {
+    private static void registerMixingCrystallizationRecipes(Consumer<FinishedRecipe> provider) {
         AUTOCLAVE_RECIPES.recipeBuilder("silicon_dioxide_to_quartzite_gem")
                 .inputItems(dust, SiliconDioxide)
                 .inputFluids(DistilledWater.getFluid(250))
-                .chancedOutput(ChemicalHelper.get(gem, Quartzite), 4500)
+                .chancedOutput(ChemicalHelper.get(gem, Quartzite), 4500, 0)
                 .duration(1200).EUt(24).save(provider);
 
         // todo find UU-Matter replacement
         // AUTOCLAVE_RECIPES.recipeBuilder()
         // .inputItems(dust, NetherStar)
         // .inputFluids(UUMatter.getFluid(576))
-        // .chancedOutput(new ItemStack(Items.NETHER_STAR), 3333)
+        // .chancedOutput(new ItemStack(Items.NETHER_STAR), 3333, 0)
         // .duration(72000).EUt(VA[HV]).save(provider);
 
         MIXER_RECIPES.recipeBuilder("indium_concentrate")
@@ -374,7 +376,7 @@ public class MachineRecipeLoader {
             { new MaterialStack(Magnesium, 1), new MaterialStack(Aluminium, 2L), new MaterialStack(Magnalium, 3L) },
             { new MaterialStack(Silver, 1), new MaterialStack(Electrotine, 4), new MaterialStack(BlueAlloy, 1) } };
 
-    private static void registerAlloyRecipes(RecipeOutput provider) {
+    private static void registerAlloyRecipes(Consumer<FinishedRecipe> provider) {
         for (MaterialStack[] stack : alloySmelterList) {
             String recipeNape = stack[0].material().getName() + "_%s_and_" + stack[1].material().getName() +
                     "_%s_into_" + stack[2].material().getName();
@@ -422,29 +424,30 @@ public class MachineRecipeLoader {
                 .inputItems(dust, RawRubber, 3).outputItems(ingot, Rubber).save(provider);
 
         ALLOY_SMELTER_RECIPES.recipeBuilder("coke_oven_brick").duration(150).EUt(VA[ULV])
-                .inputItems(Tags.Items.SANDS)
+                .inputItems(Tags.Items.SAND)
                 .inputItems(new ItemStack(Items.CLAY_BALL))
                 .outputItems(COKE_OVEN_BRICK, 2)
                 .save(provider);
     }
 
-    private static void registerAssemblerRecipes(RecipeOutput provider) {
-        for (DyeColor color : DyeColor.values()) {
-
-            CANNER_RECIPES.recipeBuilder("spray_can_" + color.getName())
+    private static void registerAssemblerRecipes(Consumer<FinishedRecipe> provider) {
+        for (int i = 0; i < CHEMICAL_DYES.length; i++) {
+            CANNER_RECIPES.recipeBuilder("spray_can_" + CHEMICAL_DYES[i].getName())
                     .inputItems(SPRAY_EMPTY)
-                    .inputFluids(DYE_MATERIALS.get(color).getFluid(L * 4))
-                    .outputItems(SPRAY_CAN_DYES[color.ordinal()])
+                    .inputFluids(CHEMICAL_DYES[i].getFluid(L * 4))
+                    .outputItems(SPRAY_CAN_DYES[i])
                     .EUt(VA[ULV]).duration(200)
                     .addMaterialInfo(true)
                     .save(provider);
+
+            DyeColor color = DyeColor.byId(i);
 
             LampBlock lamp = GTBlocks.LAMPS.get(color).get();
             for (int lampMeta = 0; lampMeta < 8; lampMeta++) {
                 ASSEMBLER_RECIPES.recipeBuilder("lamp_" + color + "_" + lampMeta)
                         .inputItems(plate, Glass, 6)
                         .inputItems(dust, Glowstone, 1)
-                        .inputFluids(DYE_MATERIALS.get(color).getFluid(GTValues.L))
+                        .inputFluids(GTMaterials.CHEMICAL_DYES[i].getFluid(GTValues.L))
                         .outputItems(lamp.getStackFromIndex(lampMeta))
                         .circuitMeta(lampMeta + 1).EUt(VA[ULV]).duration(40)
                         .addMaterialInfo(true)
@@ -455,7 +458,7 @@ public class MachineRecipeLoader {
                 ASSEMBLER_RECIPES.recipeBuilder("borderless_lamp_" + color + "_" + lampMeta)
                         .inputItems(plate, Glass, 6)
                         .inputItems(dust, Glowstone, 1)
-                        .inputFluids(DYE_MATERIALS.get(color).getFluid(GTValues.L))
+                        .inputFluids(GTMaterials.CHEMICAL_DYES[i].getFluid(GTValues.L))
                         .outputItems(lamp.getStackFromIndex(lampMeta))
                         .circuitMeta(lampMeta + 9).EUt(VA[ULV]).duration(40)
                         .addMaterialInfo(true)
@@ -647,7 +650,7 @@ public class MachineRecipeLoader {
                 .save(provider);
 
         ASSEMBLER_RECIPES.recipeBuilder("cover_storage")
-                .inputItems(Tags.Items.CHESTS_WOODEN)
+                .inputItems(Tags.Blocks.CHESTS_WOODEN)
                 .inputItems(ELECTRIC_PISTON_LV)
                 .inputItems(plate, Iron)
                 .inputFluids(SolderingAlloy, L / 2)
@@ -657,115 +660,115 @@ public class MachineRecipeLoader {
                 .addMaterialInfo(true, true)
                 .save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_ulv").EUt(16).inputItems(plate, WroughtIron, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_ulv").EUt(16).inputItems(plate, WroughtIron, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_ULV.asStack())
                 .circuitMeta(8).duration(25)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_lv").EUt(16).inputItems(plate, Steel, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_lv").EUt(16).inputItems(plate, Steel, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_LV.asStack())
                 .circuitMeta(8).duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_mv").EUt(16).inputItems(plate, Aluminium, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_mv").EUt(16).inputItems(plate, Aluminium, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_MV.asStack())
                 .circuitMeta(8).duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_hv").EUt(16).inputItems(plate, StainlessSteel, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_hv").EUt(16).inputItems(plate, StainlessSteel, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_HV.asStack())
                 .circuitMeta(8).duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_ev").EUt(16).inputItems(plate, Titanium, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_ev").EUt(16).inputItems(plate, Titanium, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_EV.asStack())
                 .circuitMeta(8).duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_iv").EUt(16).inputItems(plate, TungstenSteel, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_iv").EUt(16).inputItems(plate, TungstenSteel, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_IV.asStack())
                 .circuitMeta(8).duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_luv").EUt(16).inputItems(plate, RhodiumPlatedPalladium, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_luv").EUt(16).inputItems(plate, RhodiumPlatedPalladium, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_LuV.asStack())
                 .circuitMeta(8).duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_zpm").EUt(16).inputItems(plate, NaquadahAlloy, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_zpm").EUt(16).inputItems(plate, NaquadahAlloy, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_ZPM.asStack())
                 .circuitMeta(8).duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_uv").EUt(16).inputItems(plate, Darmstadtium, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_uv").EUt(16).inputItems(plate, Darmstadtium, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_UV.asStack())
                 .circuitMeta(8).duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_uhv").EUt(16).inputItems(plate, Neutronium, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_uhv").EUt(16).inputItems(plate, Neutronium, 8)
                 .outputItems(GTBlocks.MACHINE_CASING_UHV.asStack())
                 .circuitMeta(8).duration(50)
                 .addMaterialInfo(true).save(provider);
 
-        SPOOLING_RECIPES.recipeBuilder("coil_cupronickel").EUt(VA[LV]).inputItems(wireGtDouble, Cupronickel, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("coil_cupronickel").EUt(VA[LV]).inputItems(wireGtDouble, Cupronickel, 8)
                 .inputItems(foil, Bronze, 8).inputFluids(TinAlloy, GTValues.L)
                 .outputItems(GTBlocks.COIL_CUPRONICKEL.asStack()).duration(200)
                 .addMaterialInfo(true, true).save(provider);
-        SPOOLING_RECIPES.recipeBuilder("coil_kanthal").EUt(VA[MV]).inputItems(wireGtDouble, Kanthal, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("coil_kanthal").EUt(VA[MV]).inputItems(wireGtDouble, Kanthal, 8)
                 .inputItems(foil, Aluminium, 8).inputFluids(Copper, GTValues.L)
                 .outputItems(GTBlocks.COIL_KANTHAL.asStack()).duration(300)
                 .addMaterialInfo(true, true).save(provider);
-        SPOOLING_RECIPES.recipeBuilder("coil_nichrome").EUt(VA[HV]).inputItems(wireGtDouble, Nichrome, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("coil_nichrome").EUt(VA[HV]).inputItems(wireGtDouble, Nichrome, 8)
                 .inputItems(foil, StainlessSteel, 8).inputFluids(Aluminium, GTValues.L)
                 .outputItems(GTBlocks.COIL_NICHROME.asStack()).duration(400)
                 .addMaterialInfo(true, true).save(provider);
-        SPOOLING_RECIPES.recipeBuilder("coil_rtm_alloy").EUt(VA[EV]).inputItems(wireGtDouble, RTMAlloy, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("coil_rtm_alloy").EUt(VA[EV]).inputItems(wireGtDouble, RTMAlloy, 8)
                 .inputItems(foil, VanadiumSteel, 8).inputFluids(Nichrome, GTValues.L)
                 .outputItems(GTBlocks.COIL_RTMALLOY.asStack()).duration(500)
                 .addMaterialInfo(true, true).save(provider);
-        SPOOLING_RECIPES.recipeBuilder("coil_hssg").EUt(VA[IV]).inputItems(wireGtDouble, HSSG, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("coil_hssg").EUt(VA[IV]).inputItems(wireGtDouble, HSSG, 8)
                 .inputItems(foil, TungstenCarbide, 8).inputFluids(Tungsten, GTValues.L)
                 .outputItems(GTBlocks.COIL_HSSG.asStack()).duration(600)
                 .addMaterialInfo(true, true).save(provider);
-        SPOOLING_RECIPES.recipeBuilder("coil_naquadah").EUt(VA[LuV]).inputItems(wireGtDouble, Naquadah, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("coil_naquadah").EUt(VA[LuV]).inputItems(wireGtDouble, Naquadah, 8)
                 .inputItems(foil, Osmium, 8).inputFluids(TungstenSteel, GTValues.L)
                 .outputItems(GTBlocks.COIL_NAQUADAH.asStack()).duration(700)
                 .addMaterialInfo(true, true).save(provider);
-        SPOOLING_RECIPES.recipeBuilder("coil_trinium").EUt(VA[ZPM]).inputItems(wireGtDouble, Trinium, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("coil_trinium").EUt(VA[ZPM]).inputItems(wireGtDouble, Trinium, 8)
                 .inputItems(foil, NaquadahEnriched, 8).inputFluids(Naquadah, GTValues.L)
                 .outputItems(GTBlocks.COIL_TRINIUM.asStack()).duration(800)
                 .addMaterialInfo(true, true).save(provider);
-        SPOOLING_RECIPES.recipeBuilder("coil_tritanium").EUt(VA[UV]).inputItems(wireGtDouble, Tritanium, 8)
+        ASSEMBLER_RECIPES.recipeBuilder("coil_tritanium").EUt(VA[UV]).inputItems(wireGtDouble, Tritanium, 8)
                 .inputItems(foil, Naquadria, 8).inputFluids(Trinium, GTValues.L)
                 .outputItems(GTBlocks.COIL_TRITANIUM.asStack()).duration(900)
                 .addMaterialInfo(true, true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_bronze_bricks").EUt(16).inputItems(plate, Bronze, 6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_bronze_bricks").EUt(16).inputItems(plate, Bronze, 6)
                 .inputItems(new ItemStack(Blocks.BRICKS)).circuitMeta(6)
                 .outputItems(GTBlocks.CASING_BRONZE_BRICKS.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50).addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_invar_heatproof").EUt(16).inputItems(plate, Invar, 6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_invar_heatproof").EUt(16).inputItems(plate, Invar, 6)
                 .inputItems(frameGt, Invar).circuitMeta(6)
                 .outputItems(GTBlocks.CASING_INVAR_HEATPROOF.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50).addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_steel_solid").EUt(16).inputItems(plate, Steel, 6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_steel_solid").EUt(16).inputItems(plate, Steel, 6)
                 .inputItems(frameGt, Steel).circuitMeta(6)
                 .outputItems(GTBlocks.CASING_STEEL_SOLID.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50).addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_aluminium_frostproof").EUt(16).inputItems(plate, Aluminium, 6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_aluminium_frostproof").EUt(16).inputItems(plate, Aluminium, 6)
                 .inputItems(frameGt, Aluminium).circuitMeta(6)
                 .outputItems(
                         GTBlocks.CASING_ALUMINIUM_FROSTPROOF.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50).addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_tungsteensteel_robust").EUt(16).inputItems(plate, TungstenSteel, 6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_tungsteensteel_robust").EUt(16).inputItems(plate, TungstenSteel, 6)
                 .inputItems(frameGt, TungstenSteel).circuitMeta(6)
                 .outputItems(
                         GTBlocks.CASING_TUNGSTENSTEEL_ROBUST.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50).addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_stainless_clean").EUt(16).inputItems(plate, StainlessSteel, 6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_stainless_clean").EUt(16).inputItems(plate, StainlessSteel, 6)
                 .inputItems(frameGt, StainlessSteel).circuitMeta(6)
                 .outputItems(GTBlocks.CASING_STAINLESS_CLEAN.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50).addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_titanium_stable").EUt(16).inputItems(plate, Titanium, 6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_titanium_stable").EUt(16).inputItems(plate, Titanium, 6)
                 .inputItems(frameGt, Titanium).circuitMeta(6)
                 .outputItems(GTBlocks.CASING_TITANIUM_STABLE.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50).addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_hsse_sturdy").EUt(16).inputItems(plate, HSSE, 6)
-                .inputItems(frameGt, Tungsten).circuitMeta(6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_hsse_sturdy").EUt(16).inputItems(plate, HSSE, 6)
+                .inputItems(frameGt, Europium).circuitMeta(6)
                 .outputItems(GTBlocks.CASING_HSSE_STURDY.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50).addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_palladium_substation").EUt(16).inputItems(plate, Palladium, 6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_palladium_substation").EUt(16).inputItems(plate, Palladium, 6)
                 .inputItems(frameGt, Iridium).circuitMeta(6)
                 .outputItems(
                         GTBlocks.CASING_PALLADIUM_SUBSTATION.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
@@ -776,7 +779,7 @@ public class MachineRecipeLoader {
                 .outputItems(GTBlocks.CASING_PTFE_INERT.asStack()).duration(50)
                 .addMaterialInfo(true, true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_bronze_firebox")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_bronze_firebox")
                 .inputItems(rod, Bronze, 3)
                 .inputItems(frameGt, Bronze)
                 .inputItems(plate, Bronze, 3)
@@ -785,7 +788,7 @@ public class MachineRecipeLoader {
                 .duration(100)
                 .EUt(VA[LV])
                 .save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_steel_firebox")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_steel_firebox")
                 .inputItems(rod, Steel, 3)
                 .inputItems(frameGt, Steel)
                 .inputItems(plate, Steel, 3)
@@ -794,7 +797,7 @@ public class MachineRecipeLoader {
                 .duration(200)
                 .EUt(VA[LV])
                 .save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_titanium_firebox")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_titanium_firebox")
                 .inputItems(rod, Titanium, 3)
                 .inputItems(frameGt, Titanium)
                 .inputItems(plate, Titanium, 3)
@@ -803,7 +806,7 @@ public class MachineRecipeLoader {
                 .duration(300)
                 .EUt(VA[HV])
                 .save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_tungstensteel_firebox")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_tungstensteel_firebox")
                 .inputItems(rod, TungstenSteel, 3)
                 .inputItems(frameGt, TungstenSteel)
                 .inputItems(plate, TungstenSteel, 3)
@@ -859,81 +862,27 @@ public class MachineRecipeLoader {
                 .duration(100).cleanroom(CleanroomType.CLEANROOM)
                 .addMaterialInfo(true, true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_steel_turbine").EUt(16).inputItems(plate, Magnalium, 6)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_steel_turbine").EUt(16).inputItems(plate, Magnalium, 6)
                 .inputItems(frameGt, BlueSteel, 1).circuitMeta(6)
                 .outputItems(GTBlocks.CASING_STEEL_TURBINE.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_stainless_steel_turbine").EUt(16)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_stainless_steel_turbine").EUt(16)
                 .inputItems(GTBlocks.CASING_STEEL_TURBINE.asStack()).inputItems(plate, StainlessSteel, 6).circuitMeta(6)
                 .outputItems(GTBlocks.CASING_STAINLESS_TURBINE.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_titanium_turbine").EUt(16)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_titanium_turbine").EUt(16)
                 .inputItems(GTBlocks.CASING_STEEL_TURBINE.asStack()).inputItems(plate, Titanium, 6).circuitMeta(6)
                 .outputItems(GTBlocks.CASING_TITANIUM_TURBINE.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50)
                 .addMaterialInfo(true).save(provider);
-        WELDER_RECIPES.recipeBuilder("casing_tungstensteel_turbine").EUt(16)
+        ASSEMBLER_RECIPES.recipeBuilder("casing_tungstensteel_turbine").EUt(16)
                 .inputItems(GTBlocks.CASING_STEEL_TURBINE.asStack()).inputItems(plate, TungstenSteel, 6).circuitMeta(6)
                 .outputItems(
                         GTBlocks.CASING_TUNGSTENSTEEL_TURBINE.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
                 .duration(50)
                 .addMaterialInfo(true).save(provider);
-
-        WELDER_RECIPES.recipeBuilder("bronze_gearbox_casing")
-                .inputItems(plate, Bronze, 4)
-                .inputItems(gear, Bronze, 2)
-                .inputItems(frameGt, Bronze)
-                .circuitMeta(4)
-                .outputItems(CASING_BRONZE_GEARBOX.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(16).save(provider);
-
-        WELDER_RECIPES.recipeBuilder("steel_gearbox_casing")
-                .inputItems(plate, Steel, 4)
-                .inputItems(gear, Steel, 2)
-                .inputItems(frameGt, Steel)
-                .circuitMeta(4)
-                .outputItems(CASING_STEEL_GEARBOX.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(16).save(provider);
-
-        WELDER_RECIPES.recipeBuilder("stainless_steel_gearbox_casing")
-                .inputItems(plate, StainlessSteel, 4)
-                .inputItems(gear, StainlessSteel, 2)
-                .inputItems(frameGt, StainlessSteel)
-                .circuitMeta(4)
-                .outputItems(CASING_STAINLESS_STEEL_GEARBOX.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(16).save(provider);
-
-        WELDER_RECIPES.recipeBuilder("titanium_gearbox_casing")
-                .inputItems(plate, Titanium, 4)
-                .inputItems(gear, Titanium, 2)
-                .inputItems(frameGt, Titanium)
-                .circuitMeta(4)
-                .outputItems(CASING_TITANIUM_GEARBOX.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(16).save(provider);
-
-        WELDER_RECIPES.recipeBuilder("tungstensteel_gearbox_casing")
-                .inputItems(plate, TungstenSteel, 4)
-                .inputItems(gear, TungstenSteel, 2)
-                .inputItems(frameGt, TungstenSteel)
-                .circuitMeta(4)
-                .outputItems(CASING_TUNGSTENSTEEL_GEARBOX.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(16).save(provider);
-
-        WELDER_RECIPES.recipeBuilder("stable_titanium_casing")
-                .inputItems(rotor, Titanium, 2)
-                .inputItems(pipeNormalFluid, Titanium, 4)
-                .inputItems(CASING_TITANIUM_STABLE.asStack())
-                .outputItems(CASING_ENGINE_INTAKE.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(16).save(provider);
-
-        WELDER_RECIPES.recipeBuilder("stable_tungstensteel_casing")
-                .inputItems(rotor, TungstenSteel, 2)
-                .inputItems(pipeNormalFluid, TungstenSteel, 4)
-                .inputItems(CASING_TUNGSTENSTEEL_ROBUST.asStack())
-                .outputItems(CASING_EXTREME_ENGINE_INTAKE.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(16).save(provider);
 
         ASSEMBLER_RECIPES.recipeBuilder("casing_grate_casing")
                 .inputItems(Items.IRON_BARS, 6)
@@ -1133,28 +1082,28 @@ public class MachineRecipeLoader {
                 .addMaterialInfo(true).save(provider);
     }
 
-    private static void registerBlastFurnaceRecipes(RecipeOutput provider) {
+    private static void registerBlastFurnaceRecipes(Consumer<FinishedRecipe> provider) {
         BLAST_RECIPES.recipeBuilder("aluminium_from_ruby_dust").duration(400).EUt(100).inputItems(dust, Ruby)
-                .outputItems(nugget, Aluminium, 3).chancedOutput(dust, Ash, "1/9").blastFurnaceTemp(1200)
+                .outputItems(nugget, Aluminium, 3).chancedOutput(dust, Ash, "1/9", 0).blastFurnaceTemp(1200)
                 .save(provider);
         BLAST_RECIPES.recipeBuilder("aluminium_from_ruby_gem").duration(320).EUt(100).inputItems(gem, Ruby)
-                .outputItems(nugget, Aluminium, 3).chancedOutput(dust, Ash, "1/9").blastFurnaceTemp(1200)
+                .outputItems(nugget, Aluminium, 3).chancedOutput(dust, Ash, "1/9", 0).blastFurnaceTemp(1200)
                 .save(provider);
         BLAST_RECIPES.recipeBuilder("aluminium_from_green_sapphire_dust").duration(400).EUt(100)
-                .inputItems(dust, GreenSapphire).outputItems(nugget, Aluminium, 3).chancedOutput(dust, Ash, "1/9")
+                .inputItems(dust, GreenSapphire).outputItems(nugget, Aluminium, 3).chancedOutput(dust, Ash, "1/9", 0)
                 .blastFurnaceTemp(1200).save(provider);
         BLAST_RECIPES.recipeBuilder("aluminium_from_green_sapphire_gem").duration(320).EUt(100)
-                .inputItems(gem, GreenSapphire).outputItems(nugget, Aluminium, 3).chancedOutput(dust, Ash, "1/9")
+                .inputItems(gem, GreenSapphire).outputItems(nugget, Aluminium, 3).chancedOutput(dust, Ash, "1/9", 0)
                 .blastFurnaceTemp(1200).save(provider);
         BLAST_RECIPES.recipeBuilder("aluminium_from_sapphire_dust").duration(400).EUt(100).inputItems(dust, Sapphire)
                 .outputItems(nugget, Aluminium, 3).blastFurnaceTemp(1200).save(provider);
         BLAST_RECIPES.recipeBuilder("aluminium_from_sapphire_gem").duration(320).EUt(100).inputItems(gem, Sapphire)
                 .outputItems(nugget, Aluminium, 3).blastFurnaceTemp(1200).save(provider);
         BLAST_RECIPES.recipeBuilder("steel_from_iron").duration(500).EUt(VA[MV]).inputItems(ingot, Iron)
-                .inputFluids(Oxygen.getFluid(200)).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9")
+                .inputFluids(Oxygen.getFluid(200)).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9", 0)
                 .blastFurnaceTemp(1000).save(provider);
         BLAST_RECIPES.recipeBuilder("steel_from_wrought_iron").duration(300).EUt(VA[MV]).inputItems(ingot, WroughtIron)
-                .inputFluids(Oxygen.getFluid(200)).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9")
+                .inputFluids(Oxygen.getFluid(200)).outputItems(ingot, Steel).chancedOutput(dust, Ash, "1/9", 0)
                 .blastFurnaceTemp(1000).save(provider);
 
         BLAST_RECIPES.recipeBuilder("tempered_glass_blasting")
@@ -1167,7 +1116,7 @@ public class MachineRecipeLoader {
         registerBlastFurnaceMetallurgyRecipes(provider);
     }
 
-    private static void registerBlastFurnaceMetallurgyRecipes(RecipeOutput provider) {
+    private static void registerBlastFurnaceMetallurgyRecipes(Consumer<FinishedRecipe> provider) {
         createSulfurDioxideRecipe(provider, Stibnite, AntimonyTrioxide, 1500);
         createSulfurDioxideRecipe(provider, Sphalerite, Zincite, 1000);
         createSulfurDioxideRecipe(provider, Pyrite, Hematite, 2000);
@@ -1210,24 +1159,24 @@ public class MachineRecipeLoader {
                 .inputItems(dust, SiliconDioxide, 3)
                 .inputItems(dust, Carbon, 2)
                 .outputItems(ingotHot, Silicon)
-                .chancedOutput(dust, Ash, "1/9")
+                .chancedOutput(dust, Ash, "1/9", 0)
                 .outputFluids(CarbonMonoxide.getFluid(2000))
                 .save(provider);
     }
 
-    private static void createSulfurDioxideRecipe(RecipeOutput provider, MaterialRegistryEntry inputMaterial,
-                                                  MaterialRegistryEntry outputMaterial, int sulfurDioxideAmount) {
+    private static void createSulfurDioxideRecipe(Consumer<FinishedRecipe> provider, Material inputMaterial,
+                                                  Material outputMaterial, int sulfurDioxideAmount) {
         BLAST_RECIPES.recipeBuilder(inputMaterial.getName() + "_metallurgy").duration(120).EUt(VA[MV])
                 .blastFurnaceTemp(1200)
                 .inputItems(dust, inputMaterial)
                 .inputFluids(Oxygen.getFluid(3000))
                 .outputItems(dust, outputMaterial)
-                .chancedOutput(dust, Ash, "1/9")
+                .chancedOutput(dust, Ash, "1/9", 0)
                 .outputFluids(SulfurDioxide.getFluid(sulfurDioxideAmount))
                 .save(provider);
     }
 
-    private static void registerDecompositionRecipes(RecipeOutput provider) {
+    private static void registerDecompositionRecipes(Consumer<FinishedRecipe> provider) {
         EXTRACTOR_RECIPES.recipeBuilder("raw_rubber_from_resin")
                 .inputItems(STICKY_RESIN)
                 .outputItems(dust, RawRubber, 3)
@@ -1292,18 +1241,18 @@ public class MachineRecipeLoader {
                 .inputItems(new ItemStack(Items.HORN_CORAL, 8)).outputItems(PLANT_BALL).save(provider);
     }
 
-    private static void registerRecyclingRecipes(RecipeOutput provider) {
+    private static void registerRecyclingRecipes(Consumer<FinishedRecipe> provider) {
         MACERATOR_RECIPES.recipeBuilder("macerate_end_stone")
                 .inputItems(new ItemStack(Blocks.END_STONE))
                 .outputItems(dust, Endstone)
-                .chancedOutput(dust, Tungstate, 330)
+                .chancedOutput(dust, Tungstate, 330, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_netherrack")
                 .inputItems(new ItemStack(Blocks.NETHERRACK))
                 .outputItems(dust, Netherrack)
-                .chancedOutput(nugget, Gold, 750)
+                .chancedOutput(nugget, Gold, 750, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
@@ -1318,7 +1267,7 @@ public class MachineRecipeLoader {
         // MACERATOR_RECIPES.recipeBuilder()
         // .inputItems(stone, Soapstone)
         // .outputItems(dustImpure, Talc)
-        // .chancedOutput(dust, Chromite, "1/90")
+        // .chancedOutput(dust, Chromite, "1/90", 0)
         // .duration(150).EUt(2)
         // .save(provider);
 
@@ -1326,63 +1275,63 @@ public class MachineRecipeLoader {
         // MACERATOR_RECIPES.recipeBuilder()
         // .inputItems(stone, Redrock)
         // .outputItems(dust, Redrock)
-        // .chancedOutput(dust, Redrock, 1000)
+        // .chancedOutput(dust, Redrock, 1000, 0)
         // .duration(150).EUt(2)
         // .save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_marble")
                 .inputItems(rock, Marble)
                 .outputItems(dust, Marble)
-                .chancedOutput(dust, Marble, 1500)
+                .chancedOutput(dust, Marble, 1500, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_basalt")
                 .inputItems(Blocks.BASALT.asItem())
                 .outputItems(dust, Basalt)
-                .chancedOutput(dust, Basalt, 1500)
+                .chancedOutput(dust, Basalt, 1500, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_deepslate")
                 .inputItems(Blocks.DEEPSLATE.asItem())
                 .outputItems(dust, Deepslate)
-                .chancedOutput(dust, Thorium, 150)
+                .chancedOutput(dust, Thorium, 150, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_red_granite")
-                .inputItems(rock, RedGranite)
-                .outputItems(dust, RedGranite)
-                .chancedOutput(dust, Uranium238, 25)
+                .inputItems(rock, GraniteRed)
+                .outputItems(dust, GraniteRed)
+                .chancedOutput(dust, Uranium238, 25, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_andesite")
                 .inputItems(Blocks.ANDESITE.asItem())
                 .outputItems(dust, Andesite)
-                .chancedOutput(dust, Stone, 25)
+                .chancedOutput(dust, Stone, 25, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_diorite")
                 .inputItems(Blocks.DIORITE.asItem())
                 .outputItems(dust, Diorite)
-                .chancedOutput(dust, Stone, 25)
+                .chancedOutput(dust, Stone, 25, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_granite")
                 .inputItems(Blocks.GRANITE.asItem())
                 .outputItems(dust, Granite)
-                .chancedOutput(dust, Stone, 25)
+                .chancedOutput(dust, Stone, 25, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_calcite")
                 .inputItems(Blocks.CALCITE.asItem())
                 .outputItems(dust, Calcite)
-                .chancedOutput(dust, Stone, 25)
+                .chancedOutput(dust, Stone, 25, 0)
                 .duration(150).EUt(2)
                 .save(provider);
 
@@ -1402,14 +1351,14 @@ public class MachineRecipeLoader {
         MACERATOR_RECIPES.recipeBuilder("macerate_pork_chop")
                 .inputItems(new ItemStack(Items.PORKCHOP))
                 .outputItems(dust, Meat)
-                .chancedOutput(dust, Meat, 6500)
+                .chancedOutput(dust, Meat, 6500, 0)
                 .outputItems(dustTiny, Bone)
                 .duration(102).EUt(2).save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_fish")
                 .inputItems(ItemTags.FISHES)
                 .outputItems(dust, Meat)
-                .chancedOutput(dust, Meat, 5000)
+                .chancedOutput(dust, Meat, 5000, 0)
                 .outputItems(dustTiny, Bone)
                 .duration(102).EUt(2).save(provider);
 
@@ -1422,14 +1371,14 @@ public class MachineRecipeLoader {
         MACERATOR_RECIPES.recipeBuilder("macerate_steak")
                 .inputItems(new ItemStack(Items.BEEF))
                 .outputItems(dust, Meat)
-                .chancedOutput(dust, Meat, 5000)
+                .chancedOutput(dust, Meat, 5000, 0)
                 .outputItems(dustTiny, Bone)
                 .duration(102).EUt(2).save(provider);
 
         MACERATOR_RECIPES.recipeBuilder("macerate_rabbit")
                 .inputItems(new ItemStack(Items.RABBIT))
                 .outputItems(dust, Meat)
-                .chancedOutput(dust, Meat, 5000)
+                .chancedOutput(dust, Meat, 5000, 0)
                 .outputItems(dustTiny, Bone)
                 .duration(102).EUt(2).save(provider);
 
@@ -1440,7 +1389,7 @@ public class MachineRecipeLoader {
                 .duration(102).EUt(2).save(provider);
     }
 
-    private static void registerFluidRecipes(RecipeOutput provider) {
+    private static void registerFluidRecipes(Consumer<FinishedRecipe> provider) {
         FLUID_HEATER_RECIPES.recipeBuilder("heat_ice_to_water").duration(32).EUt(4)
                 .inputFluids(Ice.getFluid(L))
                 .circuitMeta(1)
@@ -1452,11 +1401,11 @@ public class MachineRecipeLoader {
                 .outputItems(GELLED_TOLUENE)
                 .duration(100).EUt(16).save(provider);
 
-        for (DyeColor color : DyeColor.values()) {
-            FLUID_SOLIDFICATION_RECIPES.recipeBuilder("solidify_" + color.getName() + "_to_ball")
-                    .inputFluids(DYE_MATERIALS.get(color).getFluid(L / 2))
+        for (int i = 0; i < CHEMICAL_DYES.length; i++) {
+            FLUID_SOLIDFICATION_RECIPES.recipeBuilder("solidify_" + CHEMICAL_DYES[i].getName() + "_to_ball")
+                    .inputFluids(CHEMICAL_DYES[i].getFluid(L / 2))
                     .notConsumable(SHAPE_MOLD_BALL)
-                    .outputItems(GTItems.CHEMICAL_DYES.get(color))
+                    .outputItems(DYE_ONLY_ITEMS[i])
                     .duration(100).EUt(16).save(provider);
         }
 
@@ -1467,7 +1416,7 @@ public class MachineRecipeLoader {
                 .save(provider);
     }
 
-    private static void registerSmoothRecipe(RecipeOutput provider, List<ItemStack> roughStack,
+    private static void registerSmoothRecipe(Consumer<FinishedRecipe> provider, List<ItemStack> roughStack,
                                              List<ItemStack> stoneStack) {
         for (int i = 0; i < roughStack.size(); i++) {
             ResourceLocation stoneId = BuiltInRegistries.ITEM.getKey(stoneStack.get(i).getItem());
@@ -1482,7 +1431,7 @@ public class MachineRecipeLoader {
         }
     }
 
-    private static void registerCobbleRecipe(RecipeOutput provider, List<ItemStack> stoneStack,
+    private static void registerCobbleRecipe(Consumer<FinishedRecipe> provider, List<ItemStack> stoneStack,
                                              List<ItemStack> cobbleStack) {
         for (int i = 0; i < stoneStack.size(); i++) {
             ResourceLocation cobbleId = BuiltInRegistries.ITEM.getKey(cobbleStack.get(i).getItem());
@@ -1493,19 +1442,19 @@ public class MachineRecipeLoader {
         }
     }
 
-    private static void registerBricksRecipe(RecipeOutput provider, List<ItemStack> polishedStack,
-                                             List<ItemStack> brickStack, TagKey<Item> lensTag) {
+    private static void registerBricksRecipe(Consumer<FinishedRecipe> provider, List<ItemStack> polishedStack,
+                                             List<ItemStack> brickStack, MarkerMaterial color) {
         for (int i = 0; i < polishedStack.size(); i++) {
             ResourceLocation brickId = BuiltInRegistries.ITEM.getKey(brickStack.get(i).getItem());
             LASER_ENGRAVER_RECIPES.recipeBuilder("engrave_" + brickId.getPath())
                     .inputItems(polishedStack.get(i))
-                    .notConsumable(lensTag)
+                    .notConsumable(lens, color)
                     .outputItems(brickStack.get(i))
                     .duration(50).EUt(16).save(provider);
         }
     }
 
-    private static void registerMossRecipe(RecipeOutput provider, List<ItemStack> regularStack,
+    private static void registerMossRecipe(Consumer<FinishedRecipe> provider, List<ItemStack> regularStack,
                                            List<ItemStack> mossStack) {
         for (int i = 0; i < regularStack.size(); i++) {
             ResourceLocation mossId = BuiltInRegistries.ITEM.getKey(mossStack.get(i).getItem());
@@ -1525,29 +1474,29 @@ public class MachineRecipeLoader {
         }
     }
 
-    private static void registerNBTRemoval(RecipeOutput provider) {
-        for (MachineEntry<MachineDefinition> chest : GTMachines.SUPER_CHEST) {
+    private static void registerNBTRemoval(Consumer<FinishedRecipe> provider) {
+        for (MachineDefinition chest : GTMachines.SUPER_CHEST) {
             if (chest != null) {
                 VanillaRecipeHelper.addShapelessNBTClearingRecipe(provider, "super_chest_nbt_" + chest.getTier(),
                         chest.asStack(), chest.asStack());
             }
         }
 
-        for (MachineEntry<MachineDefinition> tank : GTMachines.SUPER_TANK) {
+        for (MachineDefinition tank : GTMachines.SUPER_TANK) {
             if (tank != null) {
                 VanillaRecipeHelper.addShapelessNBTClearingRecipe(provider, "super_tank_nbt_" + tank.getTier(),
                         tank.asStack(), tank.asStack());
             }
         }
 
-        for (MachineEntry<MachineDefinition> chest : GTMachines.QUANTUM_CHEST) {
+        for (MachineDefinition chest : GTMachines.QUANTUM_CHEST) {
             if (chest != null) {
                 VanillaRecipeHelper.addShapelessNBTClearingRecipe(provider, "quantum_chest_nbt_" + chest.getTier(),
                         chest.asStack(), chest.asStack());
             }
         }
 
-        for (MachineEntry<MachineDefinition> tank : GTMachines.QUANTUM_TANK) {
+        for (MachineDefinition tank : GTMachines.QUANTUM_TANK) {
             if (tank != null) {
                 VanillaRecipeHelper.addShapelessNBTClearingRecipe(provider, "quantum_tank_nbt_" + tank.getTier(),
                         tank.asStack(), tank.asStack());
@@ -1597,12 +1546,11 @@ public class MachineRecipeLoader {
                 TOOL_DATA_ORB.asStack());
         VanillaRecipeHelper.addShapelessNBTClearingRecipe(provider, "data_module_nbt", TOOL_DATA_MODULE.asStack(),
                 TOOL_DATA_MODULE.asStack());
-        VanillaRecipeHelper.addShapelessNBTClearingRecipe(provider, "terminal_nbt", TERMINAL.asStack(),
-                TERMINAL.asStack());
 
         // Jetpacks
+        VanillaRecipeHelper.addShapelessRecipe(provider, "fluid_jetpack_clear", LIQUID_FUEL_JETPACK.asStack(),
+                LIQUID_FUEL_JETPACK.asStack());
 
-        // Filters
         VanillaRecipeHelper.addShapelessRecipe(provider, "item_filter_nbt", ITEM_FILTER.asStack(),
                 ITEM_FILTER.asStack());
         VanillaRecipeHelper.addShapelessRecipe(provider, "fluid_filter_nbt", FLUID_FILTER.asStack(),
@@ -1611,14 +1559,9 @@ public class MachineRecipeLoader {
                 TAG_FILTER.asStack());
         VanillaRecipeHelper.addShapelessRecipe(provider, "fluid_tag_filter_nbt", TAG_FLUID_FILTER.asStack(),
                 TAG_FLUID_FILTER.asStack());
-
-        VanillaRecipeHelper.addShapelessRecipe(provider, "composite_item_filter_nbt", COMPOSITE_ITEM_FILTER.asStack(),
-                COMPOSITE_ITEM_FILTER.asStack());
-        VanillaRecipeHelper.addShapelessRecipe(provider, "composite_fluid_filter_nbt", COMPOSITE_FLUID_FILTER.asStack(),
-                COMPOSITE_FLUID_FILTER.asStack());
     }
 
-    private static void registerHatchConversion(RecipeOutput provider) {
+    private static void registerHatchConversion(Consumer<FinishedRecipe> provider) {
         for (int i = 0; i < FLUID_IMPORT_HATCH.length; i++) {
             if (FLUID_IMPORT_HATCH[i] != null && FLUID_EXPORT_HATCH[i] != null) {
 
@@ -1645,7 +1588,7 @@ public class MachineRecipeLoader {
         }
 
         for (int tier : GTMachineUtils.MULTI_HATCH_TIERS) {
-            var tierName = VNL[tier];
+            var tierName = VN[tier].toLowerCase(Locale.ROOT);
 
             var importHatch4x = FLUID_IMPORT_HATCH_4X[tier];
             var exportHatch4x = FLUID_EXPORT_HATCH_4X[tier];
@@ -1672,7 +1615,7 @@ public class MachineRecipeLoader {
         }
 
         for (int tier : GTMachineUtils.DUAL_HATCH_TIERS) {
-            var tierName = VNL[tier];
+            var tierName = VN[tier].toLowerCase(Locale.ROOT);
 
             var inputBuffer = DUAL_IMPORT_HATCH[tier];
             var outputBuffer = DUAL_EXPORT_HATCH[tier];

@@ -1,13 +1,11 @@
 package com.gregtechceu.gtceu.client.renderer.machine.impl;
 
 import com.gregtechceu.gtceu.api.item.MetaMachineItem;
-import com.gregtechceu.gtceu.api.item.datacomponents.LargeFluidContent;
 import com.gregtechceu.gtceu.client.renderer.machine.DynamicRender;
 import com.gregtechceu.gtceu.client.renderer.machine.DynamicRenderType;
 import com.gregtechceu.gtceu.client.util.RenderBufferHelper;
 import com.gregtechceu.gtceu.client.util.RenderUtil;
 import com.gregtechceu.gtceu.common.data.GTMachines;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
 import com.gregtechceu.gtceu.common.machine.storage.CreativeTankMachine;
 import com.gregtechceu.gtceu.common.machine.storage.QuantumTankMachine;
 
@@ -18,14 +16,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 
 import java.util.EnumSet;
 
@@ -37,7 +35,7 @@ import static com.gregtechceu.gtceu.common.machine.storage.QuantumTankMachine.TA
 public class QuantumTankFluidRender extends DynamicRender<QuantumTankMachine, QuantumTankFluidRender> {
 
     // spotless:off
-    public static final MapCodec<QuantumTankFluidRender> CODEC = MapCodec.unit(QuantumTankFluidRender::new);
+    public static final Codec<QuantumTankFluidRender> CODEC = Codec.unit(QuantumTankFluidRender::new);
     public static final DynamicRenderType<QuantumTankMachine, QuantumTankFluidRender> TYPE = new DynamicRenderType<>(QuantumTankFluidRender.CODEC);
     // spotless:on
 
@@ -56,14 +54,12 @@ public class QuantumTankFluidRender extends DynamicRender<QuantumTankMachine, Qu
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext displayContext,
                              PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        if (CREATIVE_FLUID_ITEM == null) CREATIVE_FLUID_ITEM = GTMachines.CREATIVE_FLUID.asItem();
-
-        LargeFluidContent content = stack.get(GTDataComponents.LARGE_FLUID_CONTENT);
-        if (content != null) {
+        if (CREATIVE_FLUID_ITEM == null) CREATIVE_FLUID_ITEM = GTMachines.CREATIVE_FLUID.getItem();
+        if (stack.hasTag()) {
             poseStack.pushPose();
 
-            FluidStack stored = content.stored();
-            long storedAmount = content.amount();
+            FluidStack stored = FluidStack.loadFluidStackFromNBT(stack.getOrCreateTagElement("stored"));
+            long storedAmount = stack.getOrCreateTag().getLong("storedAmount");
             if (storedAmount == 0 && !stored.isEmpty()) storedAmount = stored.getAmount();
             long maxAmount = 0;
             if (stack.getItem() instanceof MetaMachineItem machineItem) {
@@ -105,11 +101,11 @@ public class QuantumTankFluidRender extends DynamicRender<QuantumTankMachine, Qu
         EnumSet<Direction> sidesToRender = EnumSet.of(frontFacing);
         VertexConsumer builder = buffer.getBuffer(Sheets.translucentCullBlockSheet());
 
-        boolean gas = fluid.getFluid().getFluidType().isLighterThanAir();
-        float percentFull = isCreative || maxAmount <= storedAmount ? 1f : (float) storedAmount / maxAmount;
+        var gas = fluid.getFluid().getFluidType().isLighterThanAir();
+        var percentFull = isCreative || maxAmount <= storedAmount ? 1f : (float) storedAmount / maxAmount;
 
-        float maxTop = gas ? MAX : MIN + percentFull * (MAX - MIN);
-        float minBot = gas ? MIN + (1 - percentFull) * (MAX - MIN) : MIN;
+        var maxTop = gas ? MAX : MIN + percentFull * (MAX - MIN);
+        var minBot = gas ? MIN + (1 - percentFull) * (MAX - MIN) : MIN;
         float minY, maxY, minZ, maxZ;
         if (frontFacing.getAxis() == Direction.Axis.Y) {
             minY = MIN;
@@ -134,7 +130,7 @@ public class QuantumTankFluidRender extends DynamicRender<QuantumTankMachine, Qu
 
             sidesToRender.add(gas ? Direction.DOWN : Direction.UP);
         }
-        RenderBufferHelper.renderTexturedCube(builder, poseStack.last(), sidesToRender,
+        RenderBufferHelper.renderCube(builder, poseStack.last(), sidesToRender,
                 ext.getTintColor(fluid) | 0xff000000, LightTexture.FULL_BRIGHT, fluidSprite,
                 MIN, minY, minZ, MAX, maxY, maxZ);
 

@@ -2,41 +2,31 @@ package com.gregtechceu.gtceu.api.recipe.ingredient;
 
 import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.common.data.GTItems;
-import com.gregtechceu.gtceu.common.item.behavior.IntCircuitBehaviour;
-import com.gregtechceu.gtceu.data.recipe.GTIngredientTypes;
+import com.gregtechceu.gtceu.common.item.IntCircuitBehaviour;
+import com.gregtechceu.gtceu.core.mixins.forge.StrictNBTIngredientAccessor;
 
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
-import net.neoforged.neoforge.common.crafting.ICustomIngredient;
-import net.neoforged.neoforge.common.crafting.IngredientType;
+import net.minecraftforge.common.crafting.IIngredientSerializer;
+import net.minecraftforge.common.crafting.StrictNBTIngredient;
 
-import com.mojang.serialization.MapCodec;
-import lombok.AccessLevel;
-import lombok.Getter;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.stream.Stream;
+public class IntCircuitIngredient extends StrictNBTIngredient {
 
-public class IntCircuitIngredient implements ICustomIngredient {
-
-    public static final ResourceLocation ID = GTCEu.id("circuit");
+    public static final ResourceLocation TYPE = GTCEu.id("circuit");
 
     public static final int CIRCUIT_MIN = 0;
-    public static final int CIRCUIT_MAX = IntCircuitBehaviour.CIRCUIT_MAX;
-    // spotless:off
-    public static final MapCodec<IntCircuitIngredient> CODEC = ExtraCodecs.intRange(CIRCUIT_MIN, CIRCUIT_MAX).fieldOf("configuration")
-            .xmap(IntCircuitIngredient::getIngredient, IntCircuitIngredient::getConfiguration);
-    // spotless:on
+    public static final int CIRCUIT_MAX = 32;
+
     private static final IntCircuitIngredient[] INGREDIENTS = new IntCircuitIngredient[CIRCUIT_MAX + 1];
 
-    public static Ingredient circuit(int configuration) {
-        return getIngredient(configuration).toVanilla();
-    }
-
-    private static IntCircuitIngredient getIngredient(int configuration) {
+    public static IntCircuitIngredient of(int configuration) {
         if (configuration < CIRCUIT_MIN || configuration > CIRCUIT_MAX) {
             throw new IndexOutOfBoundsException("Circuit configuration " + configuration + " is out of range");
         }
@@ -47,13 +37,12 @@ public class IntCircuitIngredient implements ICustomIngredient {
         return ingredient;
     }
 
-    @Getter(AccessLevel.PRIVATE)
     private final int configuration;
-    private final ItemStack stack;
+    private ItemStack[] stacks;
 
-    protected IntCircuitIngredient(int configuration) {
+    private IntCircuitIngredient(int configuration) {
+        super(IntCircuitBehaviour.stack(configuration));
         this.configuration = configuration;
-        this.stack = IntCircuitBehaviour.stack(configuration);
     }
 
     @Override
@@ -64,21 +53,48 @@ public class IntCircuitIngredient implements ICustomIngredient {
     }
 
     @Override
-    public Stream<ItemStack> getItems() {
-        return Stream.of(stack);
+    public ItemStack @NotNull [] getItems() {
+        if (stacks == null) {
+            stacks = new ItemStack[] { ((StrictNBTIngredientAccessor) this).getStack() };
+        }
+        return stacks;
     }
 
     @Override
-    public boolean isSimple() {
-        return false;
+    public @NotNull JsonElement toJson() {
+        JsonObject json = new JsonObject();
+        json.addProperty("type", TYPE.toString());
+        json.addProperty("configuration", configuration);
+        return json;
     }
 
     @Override
-    public IngredientType<?> getType() {
-        return GTIngredientTypes.INT_CIRCUIT_INGREDIENT.get();
+    @NotNull
+    public IIngredientSerializer<? extends Ingredient> getSerializer() {
+        return SERIALIZER;
     }
 
-    public DataComponentIngredient convertToData() {
-        return (DataComponentIngredient) DataComponentIngredient.of(true, this.stack).getCustomIngredient();
+    public static IntCircuitIngredient fromJson(JsonObject json) {
+        return SERIALIZER.parse(json);
     }
+
+    public static final IIngredientSerializer<IntCircuitIngredient> SERIALIZER = new IIngredientSerializer<>() {
+
+        @Override
+        public @NotNull IntCircuitIngredient parse(FriendlyByteBuf buffer) {
+            int configuration = buffer.readVarInt();
+            return of(configuration);
+        }
+
+        @Override
+        public @NotNull IntCircuitIngredient parse(JsonObject json) {
+            int configuration = json.get("configuration").getAsInt();
+            return of(configuration);
+        }
+
+        @Override
+        public void write(FriendlyByteBuf buffer, IntCircuitIngredient ingredient) {
+            buffer.writeVarInt(ingredient.configuration);
+        }
+    };
 }

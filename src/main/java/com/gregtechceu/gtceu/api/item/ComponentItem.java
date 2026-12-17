@@ -1,15 +1,17 @@
 package com.gregtechceu.gtceu.api.item;
 
-import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
 import com.gregtechceu.gtceu.api.capability.IElectricItem;
 import com.gregtechceu.gtceu.api.item.capability.ElectricItem;
 import com.gregtechceu.gtceu.api.item.component.*;
-import com.gregtechceu.gtceu.api.mui.IItemUIHolder;
+
+import com.lowdragmc.lowdraglib.client.renderer.IItemRendererProvider;
+import com.lowdragmc.lowdraglib.client.renderer.IRenderer;
+import com.lowdragmc.lowdraglib.gui.factory.HeldItemUIFactory;
+import com.lowdragmc.lowdraglib.gui.modular.ModularUI;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
@@ -17,7 +19,10 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.CreativeModeTab;
@@ -25,17 +30,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
-import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.neoforged.neoforge.common.ItemAbility;
 
-import brachy.modularui.factory.PlayerInventoryGuiData;
-import brachy.modularui.screen.ModularPanel;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.PanelSyncManager;
+import com.google.common.collect.Multimap;
 import lombok.Getter;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,14 +48,21 @@ import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public class ComponentItem extends Item implements IComponentItem, IItemUIHolder {
+public class ComponentItem extends Item
+                           implements HeldItemUIFactory.IHeldItemUIHolder, IItemRendererProvider, IComponentItem {
+
+    protected int burnTime = -1;
 
     @Getter
     protected List<IItemComponent> components;
 
-    public ComponentItem(Properties properties) {
+    protected ComponentItem(Properties properties) {
         super(properties);
         components = new ArrayList<>();
+    }
+
+    public static ComponentItem create(Item.Properties properties) {
+        return new ComponentItem(properties);
     }
 
     public void attachComponents(IItemComponent component) {
@@ -82,11 +90,11 @@ public class ComponentItem extends Item implements IComponentItem, IItemUIHolder
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents,
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltipComponents,
                                 TooltipFlag isAdvanced) {
         for (IItemComponent component : components) {
             if (component instanceof IAddInformation addInformation) {
-                addInformation.appendHoverText(stack, context, tooltipComponents, isAdvanced);
+                addInformation.appendHoverText(stack, level, tooltipComponents, isAdvanced);
             }
         }
     }
@@ -122,23 +130,36 @@ public class ComponentItem extends Item implements IComponentItem, IItemUIHolder
     }
 
     @Override
-    public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
+    public InteractionResult useOn(UseOnContext context) {
         for (IItemComponent component : components) {
-            if (component instanceof IItemAttributes itemAttributes) {
-                var result = itemAttributes.getDefaultAttributeModifiers(stack);
-                if (result != null && !result.modifiers().isEmpty()) {
+            if (component instanceof IInteractionItem interactionItem) {
+                var result = interactionItem.useOn(context);
+                if (result != InteractionResult.PASS) {
                     return result;
                 }
             }
         }
-        return super.getDefaultAttributeModifiers(stack);
+        return super.useOn(context);
+    }
+
+    @Override
+    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
+        for (IItemComponent component : components) {
+            if (component instanceof IItemAttributes itemAttributes) {
+                var result = itemAttributes.getAttributeModifiers(slot, stack);
+                if (result != null && !result.isEmpty()) {
+                    return result;
+                }
+            }
+        }
+        return super.getAttributeModifiers(slot, stack);
     }
 
     @Override
     public boolean isEnchantable(ItemStack stack) {
         for (IItemComponent component : components) {
-            if (component instanceof IEnchantableItem enchantableItem && enchantableItem.isEnchantable(stack)) {
-                return true;
+            if (component instanceof IEnchantableItem enchantableItem) {
+                return enchantableItem.isEnchantable(stack);
             }
         }
         return super.isEnchantable(stack);
@@ -155,63 +176,26 @@ public class ComponentItem extends Item implements IComponentItem, IItemUIHolder
     }
 
     @Override
-    public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
+    public boolean canApplyAtEnchantingTable(ItemStack stack, Enchantment enchantment) {
         for (IItemComponent component : components) {
-            if (component instanceof IEnchantableItem enchantableItem &&
-                    enchantableItem.supportsEnchantment(stack, enchantment)) {
-                return true;
+            if (component instanceof IEnchantableItem enchantableItem) {
+                return enchantableItem.canApplyAtEnchantingTable(stack, enchantment);
             }
         }
-        return super.supportsEnchantment(stack, enchantment);
-    }
-
-    @Override
-    public boolean canPerformAction(ItemStack stack, ItemAbility action) {
-        for (IItemComponent component : components) {
-            if (component instanceof IAbilityItem abilityItem && abilityItem.canPerformAction(stack, action)) {
-                return true;
-            }
-        }
-        return super.canPerformAction(stack, action);
-    }
-
-    @Override
-    public InteractionResult useOn(UseOnContext context) {
-        for (IItemComponent component : components) {
-            if (component instanceof IInteractionItem interactionItem) {
-                var result = interactionItem.useOn(context);
-                if (result != InteractionResult.PASS) {
-                    return result;
-                }
-            }
-        }
-        return super.useOn(context);
+        return super.canApplyAtEnchantingTable(stack, enchantment);
     }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand usedHand) {
         for (IItemComponent component : components) {
             if (component instanceof IInteractionItem interactionItem) {
-                var result = interactionItem.use(player.getItemInHand(usedHand), level, player, usedHand);
+                var result = interactionItem.use(this, level, player, usedHand);
                 if (result.getResult() != InteractionResult.PASS) {
                     return result;
                 }
             }
         }
         return super.use(level, player, usedHand);
-    }
-
-    @Override
-    public InteractionResult onItemUseFirst(ItemStack itemStack, UseOnContext context) {
-        for (IItemComponent component : components) {
-            if (component instanceof IInteractionItem interactionItem) {
-                var result = interactionItem.onItemUseFirst(itemStack, context);
-                if (result != InteractionResult.PASS) {
-                    return result;
-                }
-            }
-        }
-        return InteractionResult.PASS;
     }
 
     @Override
@@ -235,15 +219,28 @@ public class ComponentItem extends Item implements IComponentItem, IItemUIHolder
     }
 
     @Override
-    public boolean onEntitySwing(ItemStack stack, LivingEntity entity, InteractionHand hand) {
+    public InteractionResult onItemUseFirst(ItemStack itemStack, UseOnContext context) {
+        for (IItemComponent component : components) {
+            if (component instanceof IInteractionItem interactionItem) {
+                var result = interactionItem.onItemUseFirst(itemStack, context);
+                if (result != InteractionResult.PASS) {
+                    return result;
+                }
+            }
+        }
+        return InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
         for (IItemComponent component : components) {
             if (component instanceof IInteractionItem interactionItem) {
                 // this will cancel the left click animation
-                return interactionItem.onEntitySwing(stack, entity, hand);
+                return interactionItem.onEntitySwing(stack, entity);
             }
         }
         // normal behavior
-        return super.onEntitySwing(stack, entity, hand);
+        return super.onEntitySwing(stack, entity);
     }
 
     @Override
@@ -298,6 +295,28 @@ public class ComponentItem extends Item implements IComponentItem, IItemUIHolder
     }
 
     @Override
+    @Nullable
+    public ModularUI createUI(Player entityPlayer, HeldItemUIFactory.HeldItemHolder holder) {
+        for (IItemComponent component : components) {
+            if (component instanceof IItemUIFactory uiFactory) {
+                return uiFactory.createUI(holder, entityPlayer);
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    @Override
+    public IRenderer getRenderer(ItemStack stack) {
+        for (IItemComponent component : components) {
+            if (component instanceof ICustomRenderer customRenderer) {
+                return customRenderer.getRenderer();
+            }
+        }
+        return null;
+    }
+
+    @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
         for (IItemComponent component : components) {
             if (component instanceof IItemLifeCycle lifeCycle) {
@@ -338,6 +357,11 @@ public class ComponentItem extends Item implements IComponentItem, IItemUIHolder
     }
 
     @Override
+    public int getBurnTime(ItemStack itemStack, @Nullable RecipeType<?> recipeType) {
+        return burnTime;
+    }
+
+    @Override
     public @Nullable FoodProperties getFoodProperties(ItemStack stack, @Nullable LivingEntity entity) {
         for (IItemComponent component : components) {
             if (component instanceof IEdibleItem foodBehavior) {
@@ -345,6 +369,28 @@ public class ComponentItem extends Item implements IComponentItem, IItemUIHolder
             }
         }
         return super.getFoodProperties(stack, entity);
+    }
+
+    @Override
+    @Deprecated
+    @SuppressWarnings("deprecation")
+    public @Nullable FoodProperties getFoodProperties() {
+        // If item has `foodProperties` from super, return it.
+        if (super.isEdible()) return super.getFoodProperties();
+        // If item has `IEdibleItem` components, return food stats from default stack
+        if (isEdible()) return getFoodProperties(this.getDefaultInstance(), null);
+        // Not edible, so null.
+        return null;
+    }
+
+    @Override
+    public boolean isEdible() {
+        for (IItemComponent component : components) {
+            if (component instanceof IEdibleItem foodBehavior) {
+                return foodBehavior.isEdible();
+            }
+        }
+        return super.isEdible();
     }
 
     @Override
@@ -365,6 +411,10 @@ public class ComponentItem extends Item implements IComponentItem, IItemUIHolder
             }
         }
         return super.getDrinkingSound();
+    }
+
+    public void burnTime(int burnTime) {
+        this.burnTime = burnTime;
     }
 
     /**
@@ -392,25 +442,5 @@ public class ComponentItem extends Item implements IComponentItem, IItemUIHolder
         }
         electricItem.setInfiniteCharge(true);
         return itemStack;
-    }
-
-    @Override
-    public @Nullable ModularPanel<?> buildUI(PlayerInventoryGuiData<?> data, PanelSyncManager syncManager,
-                                             UISettings settings) {
-        for (IItemComponent component : getComponents()) {
-            if (component instanceof IItemUIHolder uiHolder) {
-                return uiHolder.buildUI(data, syncManager, settings);
-            }
-        }
-        GTCEu.LOGGER.error("Tried to get UI of {} item when it does not have one!", data.getUsedItemStack());
-        return null;
-    }
-
-    @Override
-    public boolean shouldOpenUI() {
-        for (IItemComponent component : getComponents()) {
-            if (component instanceof IItemUIHolder holder) return holder.shouldOpenUI();
-        }
-        return false;
     }
 }

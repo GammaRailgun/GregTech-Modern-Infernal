@@ -15,9 +15,9 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.model.data.ModelData;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +34,7 @@ public interface IMachineRendererModel<T extends IMachineFeature> {
     default @NotNull List<BakedQuad> getRenderQuads(@Nullable T machine, @Nullable BlockAndTintGetter level,
                                                     @Nullable BlockPos pos, @Nullable BlockState blockState,
                                                     @Nullable Direction side, RandomSource rand,
-                                                    ModelData modelData, @Nullable RenderType renderType) {
+                                                    @NotNull ModelData modelData, @Nullable RenderType renderType) {
         return Collections.emptyList();
     }
 
@@ -51,7 +51,7 @@ public interface IMachineRendererModel<T extends IMachineFeature> {
     }
 
     default boolean shouldRender(T machine, Vec3 cameraPos) {
-        return Vec3.atCenterOf(machine.self().getBlockPos()).closerThan(cameraPos, this.getViewDistance());
+        return Vec3.atCenterOf(machine.self().getPos()).closerThan(cameraPos, this.getViewDistance());
     }
 
     default int getViewDistance() {
@@ -59,8 +59,8 @@ public interface IMachineRendererModel<T extends IMachineFeature> {
     }
 
     default AABB getRenderBoundingBox(T machine) {
-        BlockPos pos = machine.self().getBlockPos();
-        return AABB.encapsulatingFullBlocks(pos.offset(-1, -1, -1), pos.offset(1, 1, 1));
+        BlockPos pos = machine.self().getPos();
+        return new AABB(pos.offset(-1, 0, -1), pos.offset(2, 2, 2));
     }
 
     default boolean isBlockEntityRenderer() {

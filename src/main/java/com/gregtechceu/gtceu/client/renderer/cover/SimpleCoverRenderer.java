@@ -1,9 +1,8 @@
 package com.gregtechceu.gtceu.client.renderer.cover;
 
 import com.gregtechceu.gtceu.api.cover.CoverBehavior;
-import com.gregtechceu.gtceu.client.model.FaceLayer;
-import com.gregtechceu.gtceu.client.model.quad.StaticFaceBakery;
-import com.gregtechceu.gtceu.client.util.ModelEventHelper;
+import com.gregtechceu.gtceu.client.util.ModelUtils;
+import com.gregtechceu.gtceu.client.util.StaticFaceBakery;
 
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -14,9 +13,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.BlockAndTintGetter;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.model.data.ModelData;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,7 +34,7 @@ public class SimpleCoverRenderer implements ICoverRenderer {
     }
 
     public SimpleCoverRenderer(ResourceLocation texture, ResourceLocation emissiveTexture) {
-        ModelEventHelper.registerAtlasStitchedEventListener(false, InventoryMenu.BLOCK_ATLAS, event -> {
+        ModelUtils.registerAtlasStitchedEventListener(false, InventoryMenu.BLOCK_ATLAS, event -> {
             var atlas = event.getAtlas();
 
             sprite = atlas.getSprite(texture);
@@ -43,7 +42,7 @@ public class SimpleCoverRenderer implements ICoverRenderer {
                 emissiveSprite = atlas.getSprite(emissiveTexture);
             } else {
                 ResourceLocation emissiveTex = texture.withSuffix("_emissive");
-                if (atlas.getTextures().containsKey(emissiveTex)) {
+                if (atlas.getTextureLocations().contains(emissiveTex)) {
                     emissiveSprite = atlas.getSprite(emissiveTex);
                 }
             }
@@ -55,11 +54,10 @@ public class SimpleCoverRenderer implements ICoverRenderer {
                             @NotNull CoverBehavior coverBehavior, BlockPos pos, BlockAndTintGetter level,
                             @NotNull ModelData modelData, @Nullable RenderType renderType) {
         if (side == null || side == coverBehavior.attachedSide) {
-            quads.add(StaticFaceBakery.bakeFace(StaticFaceBakery.COVER_OVERLAY, coverBehavior.attachedSide, sprite)
-                    .gtceu$setFaceLayer(FaceLayer.COVER));
+            quads.add(StaticFaceBakery.bakeFace(StaticFaceBakery.COVER_OVERLAY, coverBehavior.attachedSide, sprite));
             if (emissiveSprite != null) {
                 quads.add(StaticFaceBakery.bakeFace(StaticFaceBakery.COVER_OVERLAY, coverBehavior.attachedSide,
-                        emissiveSprite).gtceu$setFaceLayer(FaceLayer.COVER_EMISSIVE));
+                        emissiveSprite));
             }
         }
     }

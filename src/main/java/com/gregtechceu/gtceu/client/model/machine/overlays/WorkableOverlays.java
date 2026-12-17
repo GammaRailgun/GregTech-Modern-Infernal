@@ -1,15 +1,16 @@
 package com.gregtechceu.gtceu.client.model.machine.overlays;
 
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic.Status;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic.Status;
 import com.gregtechceu.gtceu.api.registry.registrate.provider.GTBlockstateProvider;
 import com.gregtechceu.gtceu.common.data.models.GTMachineModels;
 import com.gregtechceu.gtceu.common.data.models.GTModels;
-import com.gregtechceu.gtceu.utils.data.RuntimeExistingFileHelper;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.common.data.ExistingFileHelper;
 
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
@@ -24,14 +25,6 @@ import javax.annotation.ParametersAreNonnullByDefault;
 public class WorkableOverlays {
 
     public static WorkableOverlays get(ResourceLocation textureDir, ExistingFileHelper fileHelper) {
-        if (fileHelper instanceof RuntimeExistingFileHelper runtimeFileHelper) {
-            // if fileHelper is an instance of RuntimeExistingFileHelper, we have to enable its existence checking.
-            // the AutoCloseable warning is suppressed here because there's no clean way to
-            // use a try-with-resources statement in this.
-            // noinspection resource
-            fileHelper = runtimeFileHelper.activeHelper();
-        }
-
         WorkableOverlays model = new WorkableOverlays(textureDir);
 
         for (OverlayFace overlayFace : OverlayFace.VALUES) {
@@ -62,13 +55,6 @@ public class WorkableOverlays {
             model.textures.put(overlayFace, new StatusTextures(normalSprite, activeSprite, pausedSprite,
                     normalSpriteEmissive, activeSpriteEmissive, pausedSpriteEmissive));
         }
-
-        if (fileHelper instanceof RuntimeExistingFileHelper.Active activeHelper) {
-            // close the active helper, just for good measure.
-            // Also in case we ever make it do anything, this won't be forgotten.
-            activeHelper.close();
-        }
-
         return model;
     }
 
@@ -107,6 +93,7 @@ public class WorkableOverlays {
         }
     }
 
+    @OnlyIn(Dist.CLIENT)
     public static class StatusTextures {
 
         public static final StatusTextures EMPTY = new StatusTextures();

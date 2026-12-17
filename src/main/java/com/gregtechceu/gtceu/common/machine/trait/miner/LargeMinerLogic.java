@@ -2,8 +2,10 @@ package com.gregtechceu.gtceu.common.machine.trait.miner;
 
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
-import com.gregtechceu.gtceu.api.item.tool.ToolHelper;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
+import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
+
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,17 +18,24 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.functions.ApplyBonusCount;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 public class LargeMinerLogic extends MinerLogic {
 
+    public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(LargeMinerLogic.class,
+            MinerLogic.MANAGED_FIELD_HOLDER);
     private static final int CHUNK_LENGTH = 16;
+    private static final LootItemFunction DROP_MULTIPLIER = ApplyBonusCount.addOreBonusCount(Enchantments.BLOCK_FORTUNE)
+            .build();
 
     @Setter
     @Getter
@@ -36,25 +45,31 @@ public class LargeMinerLogic extends MinerLogic {
     private int overclockAmount = 0;
 
     @Getter
-    @SaveField
+    @Persisted
     private boolean isChunkMode;
     @Getter
-    @SaveField
+    @Persisted
     private boolean isSilkTouchMode;
 
     /**
      * Creates the logic for multiblock ore block miners
      *
+     * @param machine       the {@link IRecipeLogicMachine} this logic belongs to
      * @param fortune       the fortune amount to apply when mining ores
      * @param speed         the speed in ticks per block mined
      * @param maximumRadius the maximum radius (square shaped) the miner can mine in
      */
-    public LargeMinerLogic(int fortune, int speed, int maximumRadius) {
-        super(fortune, speed, maximumRadius);
+    public LargeMinerLogic(IRecipeLogicMachine machine, int fortune, int speed, int maximumRadius) {
+        super(machine, fortune, speed, maximumRadius);
     }
 
     @Override
-    public void initPos(BlockPos pos, int currentRadius) {
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    @Override
+    public void initPos(@NotNull BlockPos pos, int currentRadius) {
         if (!isChunkMode) {
             super.initPos(pos, currentRadius);
         } else {
@@ -109,7 +124,7 @@ public class LargeMinerLogic extends MinerLogic {
 
     @Override
     public BlockPos getMiningPos() {
-        return getMachine().getBlockPos().relative(getMachine().getFrontFacing().getOpposite());
+        return getMachine().getPos().relative(getMachine().getFrontFacing().getOpposite());
     }
 
     @Override
@@ -124,19 +139,15 @@ public class LargeMinerLogic extends MinerLogic {
             super.dropPostProcessing(blockDrops, outputs, blockState, builder);
             return;
         }
-        ServerLevel level = builder.getLevel();
-
-        var fortuneHolder = level.registryAccess().holderOrThrow(Enchantments.FORTUNE);
         ItemStack fortunePick = this.pickaxeTool.copy();
-        fortunePick.enchant(fortuneHolder, getDropCountMultiplier());
-
-        LootItemFunction fortuneDropMultiplier = ToolHelper.getOrInitOreDropMultiplier(level.registryAccess());
-        LootContext lootContext = ToolHelper.createBlockLootContext(level, blockState,
-                builder.withParameter(LootContextParams.TOOL, fortunePick));
+        fortunePick.enchant(Enchantments.BLOCK_FORTUNE, getDropCountMultiplier());
+        LootParams params = builder.withParameter(LootContextParams.TOOL, fortunePick)
+                .create(LootContextParamSets.BLOCK);
+        LootContext context = new LootContext.Builder(params).create(null);
 
         for (ItemStack outputStack : outputs) {
-            if (ChemicalHelper.getPrefix(outputStack.getItem()) == TagPrefix.crushed.value()) {
-                outputStack = fortuneDropMultiplier.apply(outputStack.copy(), lootContext);
+            if (ChemicalHelper.getPrefix(outputStack.getItem()) == TagPrefix.crushed) {
+                outputStack = DROP_MULTIPLIER.apply(outputStack, context);
             }
             blockDrops.add(outputStack);
         }

@@ -9,13 +9,16 @@ import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.item.IGTTool;
 import com.gregtechceu.gtceu.api.item.tool.GTToolType;
 import com.gregtechceu.gtceu.common.data.GTMaterialItems;
-import com.gregtechceu.gtceu.common.data.GTRecipeSerializers;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CustomRecipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.Level;
 
 import org.jetbrains.annotations.NotNull;
@@ -27,23 +30,25 @@ import java.util.Map;
 
 public class ToolHeadReplaceRecipe extends CustomRecipe {
 
+    public static SimpleCraftingRecipeSerializer<ToolHeadReplaceRecipe> SERIALIZER = new SimpleCraftingRecipeSerializer<>(
+            ToolHeadReplaceRecipe::new);
+
     private static final Map<TagPrefix, GTToolType[]> TOOL_HEAD_TO_TOOL_MAP = new HashMap<>();
 
-    public static void setToolHeadForTool(Holder<TagPrefix> toolHead, GTToolType tool) {
+    public static void setToolHeadForTool(TagPrefix toolHead, GTToolType tool) {
         if (!(tool.electricTier > -1)) return;
-        TOOL_HEAD_TO_TOOL_MAP.computeIfAbsent(toolHead.value(),
-                p -> new GTToolType[GTValues.MAX])[tool.electricTier] = tool;
+        TOOL_HEAD_TO_TOOL_MAP.computeIfAbsent(toolHead, p -> new GTToolType[GTValues.MAX])[tool.electricTier] = tool;
     }
 
-    public ToolHeadReplaceRecipe(CraftingBookCategory category) {
-        super(category);
+    public ToolHeadReplaceRecipe(ResourceLocation id, CraftingBookCategory category) {
+        super(id, category);
     }
 
     @Override
-    public boolean matches(CraftingInput inv, @NotNull Level level) {
+    public boolean matches(CraftingContainer inv, @NotNull Level level) {
         List<ItemStack> list = new ArrayList<>();
 
-        for (int i = 0; i < inv.size(); i++) {
+        for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack stack = inv.getItem(i);
             if (!stack.isEmpty()) {
                 list.add(stack);
@@ -68,19 +73,18 @@ public class ToolHeadReplaceRecipe extends CustomRecipe {
             } else return false;
 
             if (!tool.isElectric()) return false;
-            if (toolHead == null) return false;
+            if (toolHead.isEmpty()) return false;
             GTToolType[] output = TOOL_HEAD_TO_TOOL_MAP.get(toolHead.tagPrefix());
-            return output != null && output[tool.getElectricTier()] != null &&
-                    GTMaterialItems.TOOL_ITEMS.get(toolHead.material(), output[tool.getElectricTier()]) != null;
+            return output != null && output[tool.getElectricTier()] != null;
         }
         return false;
     }
 
     @Override
-    public @NotNull ItemStack assemble(CraftingInput inv, @NotNull HolderLookup.Provider registries) {
+    public @NotNull ItemStack assemble(CraftingContainer inv, @NotNull RegistryAccess registryAccess) {
         List<ItemStack> list = new ArrayList<>();
 
-        for (int i = 0; i < inv.size(); i++) {
+        for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack itemstack = inv.getItem(i);
 
             if (!itemstack.isEmpty()) {
@@ -105,11 +109,11 @@ public class ToolHeadReplaceRecipe extends CustomRecipe {
             } else return ItemStack.EMPTY;
             if (!tool.isElectric()) return ItemStack.EMPTY;
             IElectricItem powerUnit = GTCapabilityHelper.getElectricItem(realTool);
-            if (toolHead == null || powerUnit == null) return ItemStack.EMPTY;
+            if (toolHead.isEmpty() || powerUnit == null) return ItemStack.EMPTY;
             GTToolType[] toolArray = TOOL_HEAD_TO_TOOL_MAP.get(toolHead.tagPrefix());
             ItemStack newTool = GTMaterialItems.TOOL_ITEMS.get(toolHead.material(), toolArray[tool.getElectricTier()])
                     .get().get(powerUnit.getCharge(), powerUnit.getMaxCharge());
-            if (newTool.isEmpty()) return ItemStack.EMPTY;
+            if (newTool == null) return ItemStack.EMPTY;
 
             return newTool;
         }
@@ -117,8 +121,8 @@ public class ToolHeadReplaceRecipe extends CustomRecipe {
     }
 
     @Override
-    public @NotNull NonNullList<ItemStack> getRemainingItems(@NotNull CraftingInput input) {
-        var result = super.getRemainingItems(input);
+    public @NotNull NonNullList<ItemStack> getRemainingItems(@NotNull CraftingContainer container) {
+        var result = super.getRemainingItems(container);
         for (ItemStack stack : result) {
             if (stack.getItem() instanceof IGTTool) {
                 stack.setCount(0);
@@ -134,6 +138,6 @@ public class ToolHeadReplaceRecipe extends CustomRecipe {
 
     @Override
     public @NotNull RecipeSerializer<?> getSerializer() {
-        return GTRecipeSerializers.CRAFTING_TOOL_HEAD_REPLACE.get();
+        return SERIALIZER;
     }
 }

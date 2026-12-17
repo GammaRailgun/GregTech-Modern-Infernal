@@ -1,6 +1,11 @@
 package com.gregtechceu.gtceu.common.cover.data;
 
-public enum DistributionMode {
+import com.gregtechceu.gtceu.api.gui.widget.EnumSelectorWidget;
+
+import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
+
+public enum DistributionMode implements EnumSelectorWidget.SelectableEnum {
 
     ROUND_ROBIN_GLOBAL("round_robin_global"),
     ROUND_ROBIN_PRIO("round_robin_prio"),
@@ -15,15 +20,13 @@ public enum DistributionMode {
         this.localeName = localeName;
     }
 
-    public static String getTitle() {
-        return "cover.distribution.mode.title";
-    }
-
+    @Override
     public String getTooltip() {
-        return "cover.distribution.mode." + localeName;
+        return "cover.conveyor.distribution." + localeName;
     }
 
-    public String getDescription() {
-        return "cover.distribution.mode." + localeName + ".description";
+    @Override
+    public IGuiTexture getIcon() {
+        return new ResourceTexture("gtceu:textures/gui/icon/distribution_mode/" + localeName + ".png");
     }
 }

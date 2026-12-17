@@ -7,13 +7,13 @@ import net.minecraft.util.valueproviders.FloatProvider;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.util.valueproviders.IntProviderType;
 
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.jetbrains.annotations.NotNull;
 
 public class FlooredInt extends IntProvider {
 
-    public static final MapCodec<FlooredInt> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+    public static final Codec<FlooredInt> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             FloatProvider.CODEC.fieldOf("source").forGetter(provider -> provider.source))
             .apply(instance, FlooredInt::new));
 

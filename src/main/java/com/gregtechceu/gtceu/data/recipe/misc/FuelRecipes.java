@@ -1,67 +1,107 @@
 package com.gregtechceu.gtceu.data.recipe.misc;
 
+import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.fluids.store.FluidStorageKeys;
+import com.gregtechceu.gtceu.utils.GTUtil;
 
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.recipes.FinishedRecipe;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
-import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
 import static com.gregtechceu.gtceu.common.data.GTMaterials.*;
 import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.*;
 
 public class FuelRecipes {
 
-    public static void init(RecipeOutput provider) {
-        // furnace fuel-based recipes are handled by BoilerFuelLogic for dynamic burn time + data map support.
+    public static void init(Consumer<FinishedRecipe> provider) {
+        // TODO this all needs to be cleaned up, but this will make it somewhat work for now
+        // do these first because for some reason vanilla fuels are not set up yet at this phase?
+        Set<Item> addedItems = new HashSet<>();
+        for (var fuelEntry : FurnaceBlockEntity.getFuel().entrySet()) {
+            addedItems.add(fuelEntry.getKey());
+            var resLoc = BuiltInRegistries.ITEM.getKey(fuelEntry.getKey());
+            STEAM_BOILER_RECIPES.recipeBuilder(GTCEu.id(resLoc.getNamespace() + "_" + resLoc.getPath()))
+                    .inputItems(fuelEntry.getKey())
+                    .duration(fuelEntry.getValue() * 12) // remove the * 12 if SteamBoilerMachine:240 is uncommented
+                    .save(provider);
+            LARGE_BOILER_RECIPES.recipeBuilder(GTCEu.id(resLoc.getNamespace() + "_" + resLoc.getPath()))
+                    .inputItems(fuelEntry.getKey())
+                    .duration(fuelEntry.getValue() / 80)
+                    .save(provider);
+        }
+        for (Item item : BuiltInRegistries.ITEM) {
+            var burnTime = GTUtil.getItemBurnTime(item);
+            if (burnTime > 0 && !addedItems.contains(item)) {
+                var resLoc = BuiltInRegistries.ITEM.getKey(item);
+                STEAM_BOILER_RECIPES.recipeBuilder(GTCEu.id(resLoc.getNamespace() + "_" + resLoc.getPath()))
+                        .inputItems(item)
+                        .duration(burnTime * 12)
+                        .save(provider);
+                LARGE_BOILER_RECIPES.recipeBuilder(GTCEu.id(resLoc.getNamespace() + "_" + resLoc.getPath()))
+                        .inputItems(item)
+                        .duration(burnTime / 80)
+                        .save(provider);
+            }
+        }
 
-        // override the default fluid recipes for lava and creosote
-        STEAM_BOILER_RECIPES.recipeBuilder("minecraft_lava")
-                .inputFluids(new FluidStack(Fluids.LAVA, 100))
-                .duration(900) // 60s -> 45s Might still be too good with drip stone farming.
+        STEAM_BOILER_RECIPES.recipeBuilder("lava")
+                .inputFluids(new FluidStack(Fluids.LAVA, 1000))
+                .duration(1000 * 12)
                 .save(provider);
 
-        STEAM_BOILER_RECIPES.recipeBuilder("gtceu_creosote")
+        STEAM_BOILER_RECIPES.recipeBuilder("creosote")
                 .inputFluids(Creosote.getFluid(250))
-                .duration(350) // 150s -> 17.5s
+                .duration(250 * 12)
                 .save(provider);
 
-        // semi-fluid fuels, like creosote - these are awful and need to be scrutinized heavily...
-        LARGE_BOILER_RECIPES.recipeBuilder("gtceu_creosote")
-                .inputFluids(Creosote.getFluid(250))
-                .duration(35)
+        // semi-fluid fuels, like creosote
+
+        LARGE_BOILER_RECIPES.recipeBuilder("creosote")
+                .inputFluids(Creosote.getFluid(160))
+                .duration(10)
                 .save(provider);
 
-        LARGE_BOILER_RECIPES.recipeBuilder("gtceu_biomass")
+        LARGE_BOILER_RECIPES.recipeBuilder("biomass")
                 .inputFluids(Biomass.getFluid(40))
-                .duration(85)
+                .duration(10)
                 .save(provider);
 
-        LARGE_BOILER_RECIPES.recipeBuilder("gtceu_oil")
+        LARGE_BOILER_RECIPES.recipeBuilder("oil")
                 .inputFluids(Oil.getFluid(200))
-                .duration(50)
+                .duration(10)
                 .save(provider);
 
-        LARGE_BOILER_RECIPES.recipeBuilder("gtceu_heavy_oil")
-                .inputFluids(HeavyOil.getFluid(32))
-                .duration(50)
+        LARGE_BOILER_RECIPES.recipeBuilder("oil_heavy")
+                .inputFluids(OilHeavy.getFluid(32))
+                .duration(10)
                 .save(provider);
 
-        LARGE_BOILER_RECIPES.recipeBuilder("gtceu_sulfuric_heavy_fuel")
+        LARGE_BOILER_RECIPES.recipeBuilder("sulfuric_heavy_fuel")
                 .inputFluids(SulfuricHeavyFuel.getFluid(32))
-                .duration(50)
+                .duration(10)
                 .save(provider);
 
-        LARGE_BOILER_RECIPES.recipeBuilder("gtceu_heavy_fuel")
+        LARGE_BOILER_RECIPES.recipeBuilder("heavy_fuel")
                 .inputFluids(HeavyFuel.getFluid(16))
-                .duration(90)
+                .duration(30)
                 .save(provider);
 
-        LARGE_BOILER_RECIPES.recipeBuilder("gtceu_fish_oil")
+        LARGE_BOILER_RECIPES.recipeBuilder("fish_oil")
                 .inputFluids(FishOil.getFluid(160))
-                .duration(50)
+                .duration(10)
                 .save(provider);
+
+        // heat exchanger fuels
+
+
 
         // diesel generator fuels
         COMBUSTION_GENERATOR_FUELS.recipeBuilder("naphtha")
@@ -143,7 +183,7 @@ public class FuelRecipes {
                 .save(provider);
 
         COMBUSTION_GENERATOR_FUELS.recipeBuilder("light_oil")
-                .inputFluids(LightOil.getFluid(32))
+                .inputFluids(OilLight.getFluid(32))
                 .duration(5)
                 .EUt(-V[LV])
                 .save(provider);

@@ -12,7 +12,6 @@ import com.gregtechceu.gtceu.common.machine.multiblock.electric.monitor.MonitorG
 
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
@@ -20,13 +19,12 @@ import net.minecraft.world.phys.Vec3;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 
 public class CentralMonitorRender extends DynamicRender<CentralMonitorMachine, CentralMonitorRender> {
 
     // spotless:off
     public static final Codec<CentralMonitorRender> CODEC = Codec.unit(CentralMonitorRender::new);
-    public static final DynamicRenderType<CentralMonitorMachine, CentralMonitorRender> TYPE = new DynamicRenderType<CentralMonitorMachine, CentralMonitorRender>(MapCodec.unit(CentralMonitorRender::new));
+    public static final DynamicRenderType<CentralMonitorMachine, CentralMonitorRender> TYPE = new DynamicRenderType<>(CODEC);
     // spotless:on
     private static final float SCREEN_OFFSET_Z = 0.01f;
 
@@ -42,10 +40,10 @@ public class CentralMonitorRender extends DynamicRender<CentralMonitorMachine, C
                        int packedLight, int packedOverlay) {
         poseStack.pushPose();
         RenderUtil.moveToFace(poseStack, 0.5f, 0.5f, 0.5f, machine.getFrontFacing());
-        RenderUtil.rotateToFace(poseStack, machine.getFrontFacing(), Direction.NORTH);
+        RenderUtil.rotateToFace(poseStack, machine.getFrontFacing(), machine.getUpwardsFacing());
         poseStack.translate(-machine.getRightDist() - 0.5f, -machine.getUpDist() - 0.5f, SCREEN_OFFSET_Z);
 
-        if (machine.getRecipeLogic().isWorking()) {
+        if (machine.getRecipeLogic().isActive()) {
             for (MonitorGroup group : machine.getMonitorGroups()) {
                 ItemStack itemStack = group.getItemStackHandler().getStackInSlot(0);
                 if (!(itemStack.getItem() instanceof ComponentItem item)) {
@@ -77,7 +75,7 @@ public class CentralMonitorRender extends DynamicRender<CentralMonitorMachine, C
 
     @Override
     public AABB getRenderBoundingBox(CentralMonitorMachine machine) {
-        BlockPos pos = machine.getBlockPos();
+        BlockPos pos = machine.getPos();
         BoundingBox bounds = new BoundingBox(
                 pos.getX() - 1, pos.getY() - 1, pos.getZ() - 1,
                 pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1);
@@ -87,7 +85,7 @@ public class CentralMonitorRender extends DynamicRender<CentralMonitorMachine, C
                 IMonitorComponent component = machine.getComponent(row, col);
                 if (component != null && component.isMonitor()) {
                     // noinspection deprecation
-                    bounds.encapsulate(component.getComponentPos());
+                    bounds.encapsulate(component.getPos());
                 }
             }
         }

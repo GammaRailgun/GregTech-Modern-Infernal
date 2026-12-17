@@ -1,9 +1,9 @@
 package com.gregtechceu.gtceu.utils;
 
 import com.gregtechceu.gtceu.api.capability.recipe.IRecipeHandler;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
 
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -126,7 +126,7 @@ public class OverlayedTankHandler {
                 if (!existing.isEmpty() && !sameFluidFill) return 0;  // Not allowed to add new stack
                 if (stacks.size() >= size) return 0;  // No space to add new stack
                 int canInsert = Math.min(capacity, amount);
-                stacks.add(fluid.copyWithAmount(amount));
+                stacks.add(new FluidStack(fluid, amount));
                 return canInsert;
             } else { // Stack (that can grow) exists
                 int canInsert = Math.min(capacity - existing.getAmount(), amount);
@@ -145,7 +145,7 @@ public class OverlayedTankHandler {
         private FluidStack search(FluidStack fluid) {
             FluidStack found = FluidStack.EMPTY;
             for (var stack : stacks) {
-                if (FluidStack.isSameFluidSameComponents(stack, fluid)) {
+                if (stack.isFluidEqual(fluid)) {
                     if (!sameFluidFill || stack.getAmount() < capacity) return stack;
                     else found = stack;
                 }

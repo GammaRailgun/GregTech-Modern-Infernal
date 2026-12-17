@@ -2,16 +2,15 @@ package com.gregtechceu.gtceu.client.renderer.item;
 
 import com.gregtechceu.gtceu.api.item.IGTTool;
 import com.gregtechceu.gtceu.api.item.component.IDurabilityBar;
-import com.gregtechceu.gtceu.client.util.RenderUtil;
-import com.gregtechceu.gtceu.core.mixins.client.GuiGraphicsAccessor;
+import com.gregtechceu.gtceu.api.item.tool.ToolHelper;
+import com.gregtechceu.gtceu.client.util.DrawUtil;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.item.ItemStack;
 
-import brachy.modularui.drawable.GuiDraw;
 import it.unimi.dsi.fastutil.ints.IntIntPair;
 
 public final class ToolChargeBarRenderer {
@@ -39,25 +38,22 @@ public final class ToolChargeBarRenderer {
 
         int x = xPosition + 2;
         int y = yPosition + 13 - offset;
-        RenderUtil.fillHorizontalGradient(graphics, RenderType.gui(), x, y, x + level, y + 1, left, right, 190);
+        graphics.fill(RenderType.guiOverlay(), x, y, x + 13, y + (shadow ? 2 : 1), 400, colorShadow);
+        DrawUtil.fillHorizontalGradient(graphics, RenderType.guiOverlay(), x, y, x + level, y + 1, left, right, 400);
         // graphics.fill(RenderType.guiOverlay(), x + BAR_W, y, x + BAR_W - level, y - 1, colorBG);
-
-        GuiDraw.drawRect(graphics, x, y, 13, shadow ? 2 : 1, colorShadow);
-        GuiDraw.drawHorizontalGradientRect(graphics, x, y, level, 1, left, right);
-        ((GuiGraphicsAccessor) graphics).callFlushIfUnmanaged();
     }
 
-    public static boolean renderBarsTool(GuiGraphics graphics, IGTTool tool, ItemStack stack,
-                                         int xPosition, int yPosition) {
-        boolean rendered = false;
-        if (!stack.has(DataComponents.UNBREAKABLE)) {
-            rendered = renderDurabilityBar(graphics, stack.getBarWidth(), xPosition, yPosition);
+    public static void renderBarsTool(GuiGraphics graphics, IGTTool tool, ItemStack stack, int xPosition,
+                                      int yPosition) {
+        boolean renderedDurability = false;
+        CompoundTag tag = stack.getOrCreateTag();
+        if (!tag.getBoolean(ToolHelper.UNBREAKABLE_KEY)) {
+            renderedDurability = renderDurabilityBar(graphics, stack.getBarWidth(), xPosition, yPosition);
         }
         if (tool.isElectric()) {
-            rendered |= renderElectricBar(graphics, tool.getCharge(stack), tool.getMaxCharge(stack),
-                    xPosition, yPosition, rendered);
+            renderElectricBar(graphics, tool.getCharge(stack), tool.getMaxCharge(stack), xPosition, yPosition,
+                    renderedDurability);
         }
-        return rendered;
     }
 
     public static boolean renderElectricBar(GuiGraphics graphics, long charge, long maxCharge, int xPosition,
@@ -74,9 +70,8 @@ public final class ToolChargeBarRenderer {
     public static boolean renderDurabilityBar(GuiGraphics graphics, ItemStack stack, IDurabilityBar manager,
                                               int xPosition, int yPosition) {
         float level = manager.getDurabilityForDisplay(stack);
-        if (level <= 0.0f && !manager.showEmptyBar(stack)) return false;
-        if (level >= 1.0f && !manager.showFullBar(stack)) return false;
-
+        if (level == 0.0 && !manager.showEmptyBar(stack)) return false;
+        if (level == 1.0 && !manager.showFullBar(stack)) return false;
         IntIntPair colors = manager.getDurabilityColorsForDisplay(stack);
         boolean doDepletedColor = manager.doDamagedStateColors(stack);
         int left = colors != null ? colors.leftInt() : colorBarLeftDurability;

@@ -2,15 +2,14 @@ package com.gregtechceu.gtceu.data.recipe.builder;
 
 import com.gregtechceu.gtceu.api.recipe.ShapedFluidContainerRecipe;
 
-import net.minecraft.data.recipes.RecipeBuilder;
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.crafting.ShapedRecipe;
-import net.minecraft.world.item.crafting.ShapedRecipePattern;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 
+import com.google.gson.JsonObject;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Objects;
+import java.util.function.Consumer;
 
 public class ShapedFluidContainerRecipeBuilder extends ShapedRecipeBuilder {
 
@@ -18,13 +17,36 @@ public class ShapedFluidContainerRecipeBuilder extends ShapedRecipeBuilder {
         super(id);
     }
 
-    public void save(RecipeOutput consumer) {
-        var recipeId = id == null ? defaultId() : id;
-        ShapedRecipe recipe = new ShapedFluidContainerRecipe(
-                Objects.requireNonNullElse(this.group, ""),
-                RecipeBuilder.determineBookCategory(this.category),
-                ShapedRecipePattern.of(key, rows),
-                this.output, false);
-        consumer.accept(recipeId.withPrefix("shaped/"), recipe, null);
+    public void save(Consumer<FinishedRecipe> consumer) {
+        consumer.accept(new FinishedRecipe() {
+
+            @Override
+            public void serializeRecipeData(JsonObject pJson) {
+                toJson(pJson);
+            }
+
+            @Override
+            public ResourceLocation getId() {
+                var ID = id == null ? defaultId() : id;
+                return new ResourceLocation(ID.getNamespace(), "shaped_fluid_container/" + ID.getPath());
+            }
+
+            @Override
+            public RecipeSerializer<?> getType() {
+                return ShapedFluidContainerRecipe.SERIALIZER;
+            }
+
+            @Nullable
+            @Override
+            public JsonObject serializeAdvancement() {
+                return null;
+            }
+
+            @Nullable
+            @Override
+            public ResourceLocation getAdvancementId() {
+                return null;
+            }
+        });
     }
 }

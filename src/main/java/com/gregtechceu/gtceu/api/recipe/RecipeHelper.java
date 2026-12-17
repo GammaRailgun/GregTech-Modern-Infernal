@@ -2,34 +2,27 @@ package com.gregtechceu.gtceu.api.recipe;
 
 import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.capability.recipe.*;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerGroup;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerGroupColor;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerGroupDistinctness;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerList;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeHandlerGroup;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeHandlerGroupColor;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeHandlerGroupDistinctness;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeHandlerList;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.condition.RecipeConditionType;
 import com.gregtechceu.gtceu.api.recipe.content.Content;
 import com.gregtechceu.gtceu.api.recipe.ingredient.EnergyStack;
-import com.gregtechceu.gtceu.api.recipe.ingredient.ExDataComponentFluidIngredient;
-import com.gregtechceu.gtceu.api.recipe.ingredient.IRangedIngredient;
+import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder;
 import com.gregtechceu.gtceu.utils.GTUtil;
-import com.gregtechceu.gtceu.utils.TagUtil;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.crafting.FluidIngredient;
-import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import net.minecraftforge.fluids.FluidStack;
 
-import it.unimi.dsi.fastutil.Pair;
-import it.unimi.dsi.fastutil.objects.*;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -74,25 +67,25 @@ public class RecipeHelper {
 
     public static <T> List<T> getInputContents(GTRecipeBuilder builder, RecipeCapability<T> capability) {
         return builder.input.getOrDefault(capability, Collections.emptyList()).stream()
-                .map(content -> capability.of(content.content()))
+                .map(content -> capability.of(content.getContent()))
                 .collect(Collectors.toList());
     }
 
     public static <T> List<T> getInputContents(GTRecipe recipe, RecipeCapability<T> capability) {
         return recipe.getInputContents(capability).stream()
-                .map(content -> capability.of(content.content()))
+                .map(content -> capability.of(content.getContent()))
                 .collect(Collectors.toList());
     }
 
     public static <T> List<T> getOutputContents(GTRecipeBuilder builder, RecipeCapability<T> capability) {
         return builder.output.getOrDefault(capability, Collections.emptyList()).stream()
-                .map(content -> capability.of(content.content()))
+                .map(content -> capability.of(content.getContent()))
                 .collect(Collectors.toList());
     }
 
     public static <T> List<T> getOutputContents(GTRecipe recipe, RecipeCapability<T> capability) {
         return recipe.getOutputContents(capability).stream()
-                .map(content -> capability.of(content.content()))
+                .map(content -> capability.of(content.getContent()))
                 .collect(Collectors.toList());
     }
 
@@ -111,7 +104,7 @@ public class RecipeHelper {
      */
     public static List<ItemStack> getInputItems(GTRecipe recipe) {
         return recipe.getInputContents(ItemRecipeCapability.CAP).stream()
-                .map(content -> ItemRecipeCapability.CAP.of(content.content()))
+                .map(content -> ItemRecipeCapability.CAP.of(content.getContent()))
                 .map(ingredient -> ingredient.getItems()[0])
                 .collect(Collectors.toList());
     }
@@ -124,8 +117,8 @@ public class RecipeHelper {
      */
     public static List<FluidStack> getInputFluids(GTRecipe recipe) {
         return recipe.getInputContents(FluidRecipeCapability.CAP).stream()
-                .map(content -> FluidRecipeCapability.CAP.of(content.content()))
-                .map(ingredient -> ingredient.getFluids()[0])
+                .map(content -> FluidRecipeCapability.CAP.of(content.getContent()))
+                .map(ingredient -> ingredient.getStacks()[0])
                 .collect(Collectors.toList());
     }
 
@@ -137,7 +130,7 @@ public class RecipeHelper {
      */
     public static List<ItemStack> getOutputItems(GTRecipe recipe) {
         return recipe.getOutputContents(ItemRecipeCapability.CAP).stream()
-                .map(content -> ItemRecipeCapability.CAP.of(content.content()))
+                .map(content -> ItemRecipeCapability.CAP.of(content.getContent()))
                 .map(ingredient -> ingredient.getItems()[0])
                 .collect(Collectors.toList());
     }
@@ -150,7 +143,7 @@ public class RecipeHelper {
      */
     public static List<ItemStack> getOutputItems(GTRecipeBuilder builder) {
         return builder.output.getOrDefault(ItemRecipeCapability.CAP, Collections.emptyList()).stream()
-                .map(content -> ItemRecipeCapability.CAP.of(content.content()))
+                .map(content -> ItemRecipeCapability.CAP.of(content.getContent()))
                 .map(ingredient -> ingredient.getItems()[0])
                 .collect(Collectors.toList());
     }
@@ -163,8 +156,8 @@ public class RecipeHelper {
      */
     public static List<FluidStack> getOutputFluids(GTRecipe recipe) {
         return recipe.getOutputContents(FluidRecipeCapability.CAP).stream()
-                .map(content -> FluidRecipeCapability.CAP.of(content.content()))
-                .map(ingredient -> ingredient.getFluids()[0])
+                .map(content -> FluidRecipeCapability.CAP.of(content.getContent()))
+                .map(ingredient -> ingredient.getStacks()[0])
                 .collect(Collectors.toList());
     }
 
@@ -176,8 +169,8 @@ public class RecipeHelper {
      */
     public static List<FluidStack> getOutputFluids(GTRecipeBuilder builder) {
         return builder.output.getOrDefault(FluidRecipeCapability.CAP, Collections.emptyList()).stream()
-                .map(content -> FluidRecipeCapability.CAP.of(content.content()))
-                .map(ingredient -> ingredient.getFluids()[0])
+                .map(content -> FluidRecipeCapability.CAP.of(content.getContent()))
+                .map(ingredient -> ingredient.getStacks()[0])
                 .collect(Collectors.toList());
     }
 
@@ -225,24 +218,18 @@ public class RecipeHelper {
                                             Map<RecipeCapability<?>, List<Content>> contents,
                                             Map<RecipeCapability<?>, Object2IntMap<?>> chanceCaches,
                                             boolean isTick, boolean simulated) {
-        if (contents.isEmpty()) {
-            return ActionResult.PASS_NO_CONTENTS;
-        }
         RecipeRunner runner = new RecipeRunner(recipe, io, isTick, holder, chanceCaches, simulated);
         var result = runner.handle(contents);
 
-        if (result.isSuccess() || result.capability() == null) {
-            recipe.groupColor = runner.getGroupColor();
-            return result;
-        }
+        if (result.isSuccess() || result.capability() == null) return result;
 
         if (!simulated && ConfigHolder.INSTANCE.dev.debug) {
             GTCEu.LOGGER.warn("IO {} Error while handling recipe {} outputs for {}",
-                    Component.translatable(io.getTooltip()).getString(), recipe, holder);
+                    Component.translatable(io.tooltip).getString(), recipe, holder);
         }
         String key = "gtceu.recipe_logic.insufficient_" + (io == IO.IN ? "in" : "out");
         return ActionResult.fail(Component.translatable(key)
-                .append(": ").append(result.capability().getName()), result.capability(), io, result.score());
+                .append(": ").append(result.capability().getName()), result.capability(), io);
     }
 
     public static ActionResult matchContents(IRecipeCapabilityHolder holder, GTRecipe recipe) {
@@ -261,8 +248,8 @@ public class RecipeHelper {
      */
     public static ActionResult checkConditions(GTRecipe recipe, @NotNull RecipeLogic recipeLogic) {
         if (recipe.conditions.isEmpty()) return ActionResult.SUCCESS;
-        Map<RecipeConditionType<?>, List<RecipeCondition<?>>> or = new Reference2ObjectArrayMap<>();
-        for (RecipeCondition<?> condition : recipe.conditions) {
+        Map<RecipeConditionType<?>, List<RecipeCondition>> or = new Reference2ObjectArrayMap<>();
+        for (RecipeCondition condition : recipe.conditions) {
             if (condition.isOr()) {
                 or.computeIfAbsent(condition.getType(), type -> new ArrayList<>()).add(condition);
             } else if (!condition.check(recipe, recipeLogic)) {
@@ -272,11 +259,11 @@ public class RecipeHelper {
             }
         }
 
-        for (List<RecipeCondition<?>> conditions : or.values()) {
+        for (List<RecipeCondition> conditions : or.values()) {
             boolean passed = conditions.isEmpty();
             MutableComponent component = Component.translatable("gtceu.recipe_logic.condition_fails")
                     .append(": ");
-            for (RecipeCondition<?> condition : conditions) {
+            for (RecipeCondition condition : conditions) {
                 passed = condition.check(recipe, recipeLogic);
                 if (passed) break;
                 else component.append(condition.getTooltips());
@@ -294,7 +281,7 @@ public class RecipeHelper {
      * Returns the recipe itself if no valid trim limits are passed
      */
     @Contract(pure = true)
-    public static GTRecipe trimRecipeOutputs(GTRecipe recipe, Reference2IntMap<RecipeCapability<?>> trimLimits) {
+    public static GTRecipe trimRecipeOutputs(GTRecipe recipe, Object2IntMap<RecipeCapability<?>> trimLimits) {
         // Fast return early if no trimming desired
         if (trimLimits.isEmpty() || trimLimits.values().intStream().allMatch(integer -> integer == -1)) {
             return recipe;
@@ -320,7 +307,7 @@ public class RecipeHelper {
      */
     @Contract(pure = true)
     public static Map<RecipeCapability<?>, List<Content>> doTrim(Map<RecipeCapability<?>, List<Content>> current,
-                                                                 Reference2IntMap<RecipeCapability<?>> trimLimits) {
+                                                                 Object2IntMap<RecipeCapability<?>> trimLimits) {
         Map<RecipeCapability<?>, List<Content>> outputs = new Reference2ObjectOpenHashMap<>(current.size());
 
         for (var entry : current.entrySet()) {
@@ -341,7 +328,7 @@ public class RecipeHelper {
             // Add non-chanced contents with priority and store chanced contents for later
             for (var content : contents) {
                 if (added == N) break;
-                if (0 < content.chance() && content.chance() < content.maxChance()) {
+                if (0 < content.chance && content.chance < content.maxChance) {
                     chanced.add(content);
                 } else {
                     list.add(content);
@@ -383,7 +370,7 @@ public class RecipeHelper {
         map.computeIfAbsent(key, $ -> new ArrayList<>(undyed)).add(handler);
     }
 
-    public static int getRatioForDistillery(SizedFluidIngredient fluidInput, SizedFluidIngredient fluidOutput,
+    public static int getRatioForDistillery(FluidIngredient fluidInput, FluidIngredient fluidOutput,
                                             @Nullable ItemStack output) {
         int[] divisors = new int[] { 2, 5, 10, 25, 50 };
         int ratio = -1;
@@ -405,163 +392,7 @@ public class RecipeHelper {
         return Math.max(1, ratio);
     }
 
-    public static boolean isFluidStackDivisibleForDistillery(SizedFluidIngredient fluidStack, int divisor) {
-        int amount = (fluidStack.ingredient() instanceof IRangedIngredient ranged ? ranged.getMaxRoll() :
-                fluidStack.amount());
-        return fluidStack.amount() % divisor == 0 && fluidStack.amount() / divisor >= 25;
-    }
-
-    public static SizedFluidIngredient makeSizedFluidIngredient(FluidStack stack) {
-        return new SizedFluidIngredient(makeFluidIngredient(stack), stack.getAmount());
-    }
-
-    public static FluidIngredient makeFluidIngredient(FluidStack stack) {
-        var tagKey = TagUtil.createFluidTag(BuiltInRegistries.FLUID.getKey(stack.getFluid()).getPath());
-        if (stack.isComponentsPatchEmpty()) {
-            return FluidIngredient.tag(tagKey);
-        } else {
-            return ExDataComponentFluidIngredient.of(true, stack.getComponents(), tagKey);
-        }
-    }
-
-    public static SizedIngredient makeSizedIngredient(ItemStack stack) {
-        return new SizedIngredient(makeItemIngredient(stack), stack.getCount());
-    }
-
-    public static Ingredient makeItemIngredient(ItemStack stack) {
-        if (stack.isComponentsPatchEmpty()) {
-            return Ingredient.of(stack);
-        } else {
-            return DataComponentIngredient.of(true, stack);
-        }
-    }
-
-    /**
-     * Rolls the value of all Ranged Ingredients in a recipe and replaces them with appropriate Sized Ingredients.
-     * Called once after successful recipe search, immediately before {@link RecipeLogic#handleRecipeIO(GTRecipe, IO)}.
-     * If a ranged ingredient rolls 0, it is replaced by a Non-Consumed ingredient of max size.
-     *
-     * Takes the machine's current Chance Caches, but does not use them. Yet. This parameter will be used in
-     * the future Chanced Item Prerolls, but it has been added early to avoid changing the method signature later.
-     * 
-     * @return a copy of the input recipe with all ranged ingredients replaced
-     */
-    public static GTRecipe doPrerolls(GTRecipe recipe,
-                                      IdentityHashMap<RecipeCapability<?>, Object2IntMap<?>> chanceCaches) {
-        GTRecipe runningRecipe = recipe.copy();
-        int count;
-        boolean zero;
-        for (List<Content> input : runningRecipe.inputs.values()) {
-            for (ListIterator<Content> iterator = input.listIterator(); iterator.hasNext();) {
-                Content content = iterator.next();
-                Pair isRanged = isRanged(content);
-                if (isRanged.left().equals(Boolean.TRUE)) {
-                    IRangedIngredient ranged = (IRangedIngredient) isRanged.right();
-                    count = ranged.rollSampledCount();
-                    zero = (count == 0);
-                    if (zero) ranged.setSampledCount(ranged.getMaxRoll());
-
-                    iterator.set(new Content(ranged.collapse(), (!zero ? content.chance() : 0), content.maxChance()));
-                    ranged.reset();
-                }
-            }
-        }
-        for (List<Content> output : runningRecipe.outputs.values()) {
-            for (ListIterator<Content> iterator = output.listIterator(); iterator.hasNext();) {
-                Content content = iterator.next();
-                Pair isRanged = isRanged(content);
-                if (isRanged.left().equals(Boolean.TRUE)) {
-                    IRangedIngredient ranged = (IRangedIngredient) isRanged.right();
-                    count = ranged.rollSampledCount();
-                    zero = (count == 0);
-                    if (zero) ranged.setSampledCount(ranged.getMaxRoll());
-
-                    iterator.set(new Content(ranged.collapse(), (!zero ? content.chance() : 0), content.maxChance()));
-                    ranged.reset();
-                }
-            }
-        }
-        return runningRecipe;
-    }
-
-    /**
-     * Rolls the value of all per-tick Ranged Ingredients in a recipe and replaces them with appropriate Sized
-     * Ingredients.
-     * Called every tick while a recipe is running, immediately before
-     * {@link RecipeLogic#handleTickRecipeIO(GTRecipe, IO)}.
-     *
-     * If a ranged ingredient rolls 0, it is replaced by a Non-Consumed ingredient of max size.
-     *
-     * Takes the machine's current Chance Caches, but does not use them. Yet. This parameter will be used in
-     * the future Chanced Item Prerolls, but it has been added early to avoid changing the method signature later.
-     * 
-     * @return a copy of the input recipe with all per-tick ranged ingredients replaced
-     */
-    public static GTRecipe doTickPrerolls(GTRecipe recipe,
-                                          IdentityHashMap<RecipeCapability<?>, Object2IntMap<?>> chanceCaches,
-                                          GTRecipe lastDisplayedRecipe) {
-        if (!recipe.hasTick()) return recipe;
-
-        GTRecipe runningRecipe = recipe.copyWithoutTicks();
-        int count;
-        boolean zero;
-        for (var entry : lastDisplayedRecipe.tickInputs.entrySet()) {
-            RecipeCapability<?> capability = entry.getKey();
-            List<Content> handler = entry.getValue();
-            for (ListIterator<Content> iterator = handler.listIterator(); iterator.hasNext();) {
-                Content content = iterator.next();
-                Pair isRanged = isRanged(content);
-                if (isRanged.left().equals(Boolean.TRUE)) {
-                    IRangedIngredient ranged = (IRangedIngredient) isRanged.right();
-                    count = ranged.rollSampledCount();
-                    zero = (count == 0);
-                    if (zero) ranged.setSampledCount(ranged.getMaxRoll());
-
-                    content = new Content(ranged.collapse(), (!zero ? content.chance() : 0), content.maxChance());
-                    ranged.reset();
-                }
-                runningRecipe.tickInputs.computeIfAbsent(capability, c -> new ArrayList<>()).add(content);
-            }
-        }
-        for (var entry : lastDisplayedRecipe.tickOutputs.entrySet()) {
-            RecipeCapability<?> capability = entry.getKey();
-            List<Content> handler = entry.getValue();
-            for (ListIterator<Content> iterator = handler.listIterator(); iterator.hasNext();) {
-                Content content = iterator.next();
-                Pair isRanged = isRanged(content);
-                if (isRanged.left().equals(Boolean.TRUE)) {
-                    IRangedIngredient ranged = (IRangedIngredient) isRanged.right();
-                    count = ranged.rollSampledCount();
-                    zero = (count == 0);
-                    if (zero) ranged.setSampledCount(ranged.getMaxRoll());
-
-                    content = new Content(ranged.collapse(), (!zero ? content.chance() : 0), content.maxChance());
-                    ranged.reset();
-                }
-                runningRecipe.tickOutputs.computeIfAbsent(capability, c -> new ArrayList<>()).add(content);
-            }
-        }
-        return runningRecipe;
-    }
-
-    /**
-     * Unwraps a {@link Content} to check if its contained ingredient is a Ranged Ingredient.
-     * Doing this is necessary because NeoForge's {@link SizedIngredient} and {@link SizedFluidIngredient} are Final
-     * classes with no superclasses or interfaces which wrap internal ingredients in different ways, so there's no
-     * shared way to check them together.
-     * 
-     * @return a {@link Pair} of True/False the ingredient was ranged, and the Ranged Ingredient (if True) or Null (if
-     *         False)
-     */
-    public static Pair<Boolean, @Nullable IRangedIngredient> isRanged(Content content) {
-        if (content.content() instanceof SizedIngredient sized &&
-                sized.ingredient().getCustomIngredient() instanceof IRangedIngredient ranged) {
-            return new ObjectObjectImmutablePair<>(Boolean.TRUE, ranged);
-        }
-        if (content.content() instanceof SizedFluidIngredient sized &&
-                sized.ingredient() instanceof IRangedIngredient ranged) {
-            return new ObjectObjectImmutablePair<>(Boolean.TRUE, ranged);
-        }
-        return new ObjectObjectImmutablePair<>(Boolean.FALSE, null);
+    public static boolean isFluidStackDivisibleForDistillery(FluidIngredient fluidStack, int divisor) {
+        return fluidStack.getAmount() % divisor == 0 && fluidStack.getAmount() / divisor >= 25;
     }
 }

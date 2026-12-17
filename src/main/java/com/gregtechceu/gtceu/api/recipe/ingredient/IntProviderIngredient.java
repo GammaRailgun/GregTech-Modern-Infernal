@@ -2,56 +2,47 @@ package com.gregtechceu.gtceu.api.recipe.ingredient;
 
 import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.data.recipe.GTIngredientTypes;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.neoforged.neoforge.common.crafting.ICustomIngredient;
-import net.neoforged.neoforge.common.crafting.IngredientType;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.minecraftforge.common.crafting.IIngredientSerializer;
+import net.minecraftforge.common.crafting.StrictNBTIngredient;
 
 import com.google.common.base.Preconditions;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
+import it.unimi.dsi.fastutil.ints.IntList;
 import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.stream.Stream;
-
-import static com.gregtechceu.gtceu.api.recipe.ingredient.IntProviderFluidIngredient.intProviderEqual;
 
 /**
  * Allows an {@link Ingredient} to be created with a ranged {@code count}, which will be randomly rolled upon recipe
  * start (input) / completion (output).
- * Instantiated using {@link IntProviderIngredient#of}, with a {@link Ingredient} or {@link ItemStack},
+ * Instantiated using {@link IntProviderIngredient#of()}, with a {@link Ingredient} or {@link ItemStack},
  * and an {@link IntProvider}.
  * Functions similarly to {@link IntProviderFluidIngredient}.
  */
-public class IntProviderIngredient implements ICustomIngredient, IRangedIngredient<SizedIngredient> {
+public class IntProviderIngredient extends Ingredient {
 
-    // spotless:off
-    public static final MapCodec<IntProviderIngredient> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-            Ingredient.CODEC.fieldOf("inner").forGetter(IntProviderIngredient::getInner),
-            IntProvider.CODEC.fieldOf("count_provider").forGetter(IntProviderIngredient::getCountProvider),
-            Codec.INT.optionalFieldOf("sampled_count", -1).forGetter(IRangedIngredient::getSampledCount)
-    ).apply(instance, IntProviderIngredient::new));
-    // spotless:on
     public static final ResourceLocation TYPE = GTCEu.id("int_provider");
     public static final ItemStack[] EMPTY_STACK_ARRAY = new ItemStack[0];
 
     @Getter
     protected final IntProvider countProvider;
     /**
-     * The last result of {@link IntProviderIngredient#rollSampledCount(RandomSource)}. -1 if not rolled.
+     * The last result of {@link IntProviderIngredient#getSampledCount(RandomSource)}. -1 if not rolled.
      */
-    @Getter
     @Setter
     protected int sampledCount = -1;
     /**
@@ -59,20 +50,13 @@ public class IntProviderIngredient implements ICustomIngredient, IRangedIngredie
      */
     @Getter
     protected final Ingredient inner;
+    @Setter
+    protected ItemStack[] itemStacks = null;
 
     protected IntProviderIngredient(Ingredient inner, IntProvider countProvider) {
+        super(Stream.empty());
         this.inner = inner;
         this.countProvider = countProvider;
-    }
-
-    protected IntProviderIngredient(Ingredient inner, IntProvider countProvider, int sampledCount) {
-        this.inner = inner;
-        this.countProvider = countProvider;
-        this.sampledCount = sampledCount;
-    }
-
-    public IntProviderIngredient copy() {
-        return new IntProviderIngredient(this.inner, this.countProvider, this.sampledCount);
     }
 
     /**
@@ -90,7 +74,7 @@ public class IntProviderIngredient implements ICustomIngredient, IRangedIngredie
      * @param countProvider usually as {@link net.minecraft.util.valueproviders.UniformInt#of(int, int)}
      */
     public static IntProviderIngredient of(ItemStack stack, IntProvider countProvider) {
-        Ingredient inner = Ingredient.of(stack);
+        Ingredient inner = stack.hasTag() ? StrictNBTIngredient.of(stack) : Ingredient.of(stack);
         return of(inner, countProvider);
     }
 
@@ -105,39 +89,20 @@ public class IntProviderIngredient implements ICustomIngredient, IRangedIngredie
      * 
      * @return a {@link ItemStack ItemStack[]} with count {@link IntProviderIngredient#sampledCount}
      */
-    public ItemStack @NotNull [] getItemStacks() {
-        GTCEu.LOGGER.warn("Cannot get items of a Ranged Ingredient!");
-        return EMPTY_STACK_ARRAY;
-    }
-
     @Override
-    public Stream<ItemStack> getItems() {
-        return Arrays.stream(getItemStacks());
-    }
-
-    @Override
-    public boolean isSimple() {
-        return false;
-    }
-
-    @Override
-    public int hashCode() {
-        return this.inner.hashCode() * 31 * this.countProvider.hashCode();
-    }
-
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj) return true;
-        if (!(obj instanceof IntProviderIngredient other)) {
-            return false;
+    public ItemStack @NotNull [] getItems() {
+        if (itemStacks == null) {
+            int cachedCount = getSampledCount(GTValues.RNG);
+            if (cachedCount == 0) {
+                return EMPTY_STACK_ARRAY;
+            }
+            var innerStacks = inner.getItems();
+            this.itemStacks = new ItemStack[innerStacks.length];
+            for (int i = 0; i < itemStacks.length; i++) {
+                itemStacks[i] = innerStacks[i].copyWithCount(cachedCount);
+            }
         }
-
-        return this.inner.equals(other.inner) && intProviderEqual(this.countProvider, other.countProvider);
-    }
-
-    @Override
-    public IngredientType<IntProviderIngredient> getType() {
-        return GTIngredientTypes.INT_PROVIDER_INGREDIENT.get();
+        return itemStacks;
     }
 
     /**
@@ -160,23 +125,90 @@ public class IntProviderIngredient implements ICustomIngredient, IRangedIngredie
      * @param random {@link RandomSource}, must be threadsafe, usually called using {@link GTValues#RNG}.
      * @return the count rolled
      */
-    public int rollSampledCount(@NotNull RandomSource random) {
-        if (!isRolled()) {
+    public int getSampledCount(@NotNull RandomSource random) {
+        if (sampledCount == -1) {
             sampledCount = countProvider.sample(random);
         }
         return sampledCount;
     }
 
+    /**
+     * @return the average roll of this ranged amount
+     */
+    public double getMidRoll() {
+        return ((countProvider.getMaxValue() + countProvider.getMinValue()) / 2.0);
+    }
+
     @Override
-    public SizedIngredient collapse() {
-        IRangedIngredient.super.collapse();
-        return new SizedIngredient(inner, rollSampledCount());
+    public @NotNull IntList getStackingIds() {
+        return inner.getStackingIds();
+    }
+
+    @Override
+    public boolean isEmpty() {
+        return inner.isEmpty();
+    }
+
+    @Override
+    @NotNull
+    public IIngredientSerializer<? extends Ingredient> getSerializer() {
+        return SERIALIZER;
     }
 
     /**
-     * Resets the random roll on this ingredient
+     * @param json containing
+     *             <ul>
+     *             <li>{@code type}</li>
+     *             <li>{@code count_provider}</li>
+     *             <li>{@code ingredient}</li>
+     *             </ul>
      */
-    public void reset() {
-        sampledCount = -1;
+    public static IntProviderIngredient fromJson(JsonObject json) {
+        return SERIALIZER.parse(json);
     }
+
+    /**
+     * Properties:
+     * <ul>
+     * <li>{@code type}</li>
+     * <li>{@code count_provider}</li>
+     * <li>{@code ingredient}</li>
+     * </ul>
+     */
+    @Override
+    public @NotNull JsonElement toJson() {
+        JsonObject json = new JsonObject();
+        json.addProperty("type", TYPE.toString());
+        json.add("count_provider", IntProvider.CODEC.encodeStart(JsonOps.INSTANCE, countProvider)
+                .getOrThrow(false, GTCEu.LOGGER::error));
+        json.add("ingredient", inner.toJson());
+        return json;
+    }
+
+    public static final IIngredientSerializer<IntProviderIngredient> SERIALIZER = new IIngredientSerializer<>() {
+
+        @Override
+        public @NotNull IntProviderIngredient parse(FriendlyByteBuf buffer) {
+            IntProvider amount = IntProvider.CODEC.parse(NbtOps.INSTANCE, buffer.readNbt().get("provider"))
+                    .getOrThrow(false, GTCEu.LOGGER::error);
+            return new IntProviderIngredient(Ingredient.fromNetwork(buffer), amount);
+        }
+
+        @Override
+        public @NotNull IntProviderIngredient parse(JsonObject json) {
+            IntProvider amount = IntProvider.CODEC.parse(JsonOps.INSTANCE, json.get("count_provider"))
+                    .getOrThrow(false, GTCEu.LOGGER::error);
+            Ingredient inner = Ingredient.fromJson(json.get("ingredient"));
+            return new IntProviderIngredient(inner, amount);
+        }
+
+        @Override
+        public void write(FriendlyByteBuf buffer, IntProviderIngredient ingredient) {
+            CompoundTag wrapper = new CompoundTag();
+            wrapper.put("provider", IntProvider.CODEC.encodeStart(NbtOps.INSTANCE, ingredient.countProvider)
+                    .getOrThrow(false, GTCEu.LOGGER::error));
+            buffer.writeNbt(wrapper);
+            ingredient.inner.toNetwork(buffer);
+        }
+    };
 }

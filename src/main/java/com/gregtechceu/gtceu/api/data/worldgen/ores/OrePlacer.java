@@ -2,6 +2,7 @@ package com.gregtechceu.gtceu.api.data.worldgen.ores;
 
 import com.gregtechceu.gtceu.config.ConfigHolder;
 
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.RandomSource;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import javax.annotation.Nullable;
+import javax.annotation.ParametersAreNonnullByDefault;
 
 /**
  * Responsible for placing ores of surrounding veins for the current chunk.
@@ -29,6 +31,8 @@ import javax.annotation.Nullable;
  * Surrounding veins are resolved from the {@link OreGenCache} and placed using each block position's
  * {@link OreBlockPlacer}.
  */
+@MethodsReturnNonnullByDefault
+@ParametersAreNonnullByDefault
 public class OrePlacer {
 
     @Getter
@@ -50,8 +54,7 @@ public class OrePlacer {
 
         try (BulkSectionAccess access = new BulkSectionAccess(level)) {
             generatedVeins.forEach(generatedVein -> placeVein(chunk.getPos(), random, access, generatedVein, null));
-            generatedIndicators
-                    .forEach(generatedIndicator -> placeIndicators(level, chunk, access, generatedIndicator));
+            generatedIndicators.forEach(generatedIndicator -> placeIndicators(chunk, access, generatedIndicator));
         }
     }
 
@@ -84,11 +87,10 @@ public class OrePlacer {
                         Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
     }
 
-    private void placeIndicators(WorldGenLevel level, ChunkAccess chunk, BulkSectionAccess access,
-                                 GeneratedIndicators generatedVein) {
+    private void placeIndicators(ChunkAccess chunk, BulkSectionAccess access, GeneratedIndicators generatedVein) {
         if (!ConfigHolder.INSTANCE.worldgen.oreVeins.oreIndicators) return;
         generatedVein.consumeIndicators(chunk.getPos()).forEach(placer -> {
-            placer.placeIndicators(access, level);
+            placer.placeIndicators(access);
         });
     }
 }

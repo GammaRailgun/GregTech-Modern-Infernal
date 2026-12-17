@@ -4,16 +4,16 @@ import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.item.IComponentItem;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
 
 import net.minecraft.client.color.item.ItemColor;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -24,10 +24,24 @@ public interface IMaterialPartItem extends IItemComponent, IDurabilityBar, IAddI
 
     int getPartMaxDurability(ItemStack itemStack);
 
+    @Nullable
+    default CompoundTag getPartStatsTag(ItemStack itemStack) {
+        return itemStack.getTagElement("GT.PartStats");
+    }
+
+    default CompoundTag getOrCreatePartStatsTag(ItemStack itemStack) {
+        return itemStack.getOrCreateTagElement("GT.PartStats");
+    }
+
     default Material getPartMaterial(ItemStack itemStack) {
-        var material = itemStack.get(GTDataComponents.ITEM_MATERIAL);
-        var defaultMaterial = GTMaterials.Aluminium.value();
-        if (material == null || !material.hasProperty(PropertyKey.INGOT)) {
+        var compound = getPartStatsTag(itemStack);
+        var defaultMaterial = GTMaterials.Neutronium;
+        if (compound == null || !compound.contains("Material", Tag.TAG_STRING)) {
+            return defaultMaterial;
+        }
+        var materialName = compound.getString("Material");
+        var material = GTMaterials.get(materialName);
+        if (material.isNull() || !material.hasProperty(PropertyKey.INGOT)) {
             return defaultMaterial;
         }
         return material;
@@ -36,18 +50,21 @@ public interface IMaterialPartItem extends IItemComponent, IDurabilityBar, IAddI
     default void setPartMaterial(ItemStack itemStack, @NotNull Material material) {
         if (!material.hasProperty(PropertyKey.INGOT))
             throw new IllegalArgumentException("Part material must have an Ingot!");
-        itemStack.set(GTDataComponents.ITEM_MATERIAL, material);
-        // update other components after setting part stats
-        itemStack.set(DataComponents.MAX_DAMAGE, getPartMaxDurability(itemStack));
-        itemStack.setDamageValue(0);
+        var compound = getOrCreatePartStatsTag(itemStack);
+        compound.putString("Material", material.getResourceLocation().toString());
     }
 
     default int getPartDamage(ItemStack itemStack) {
-        return itemStack.getDamageValue();
+        var compound = getPartStatsTag(itemStack);
+        if (compound == null || !compound.contains("Damage", Tag.TAG_ANY_NUMERIC)) {
+            return 0;
+        }
+        return compound.getInt("Damage");
     }
 
     default void setPartDamage(ItemStack itemStack, int damage) {
-        itemStack.setDamageValue(damage);
+        var compound = getOrCreatePartStatsTag(itemStack);
+        compound.putInt("Damage", Math.min(getPartMaxDurability(itemStack), damage));
     }
 
     @Override
@@ -58,8 +75,8 @@ public interface IMaterialPartItem extends IItemComponent, IDurabilityBar, IAddI
     }
 
     @Override
-    default void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltipComponents,
-                                 TooltipFlag isAdvanced) {
+    default void appendHoverText(ItemStack stack, @org.jetbrains.annotations.Nullable Level level,
+                                 List<Component> tooltipComponents, TooltipFlag isAdvanced) {
         var material = getPartMaterial(stack);
         var maxDurability = getPartMaxDurability(stack);
         var damage = getPartDamage(stack);
@@ -86,6 +103,11 @@ public interface IMaterialPartItem extends IItemComponent, IDurabilityBar, IAddI
     @Override
     default float getDurabilityForDisplay(ItemStack itemStack) {
         var maxDurability = getPartMaxDurability(itemStack);
-        return (maxDurability - getPartDamage(itemStack)) * 1f / maxDurability;
+        return (float) (maxDurability - getPartDamage(itemStack)) / maxDurability;
+    }
+
+    @Override
+    default int getMaxDurability(ItemStack stack) {
+        return getPartMaxDurability(stack);
     }
 }

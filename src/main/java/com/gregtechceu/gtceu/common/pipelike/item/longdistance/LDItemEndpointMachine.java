@@ -1,26 +1,22 @@
 package com.gregtechceu.gtceu.common.pipelike.item.longdistance;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
-import com.gregtechceu.gtceu.api.transfer.item.ITransferAmountLimiter;
-import com.gregtechceu.gtceu.api.transfer.item.IVirtualItemHandler;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.common.machine.storage.LongDistanceEndpointMachine;
 import com.gregtechceu.gtceu.utils.GTTransferUtils;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandlerModifiable;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.function.ToIntFunction;
-
 public class LDItemEndpointMachine extends LongDistanceEndpointMachine {
 
-    public LDItemEndpointMachine(BlockEntityCreationInfo info) {
-        super(info, LDItemPipeType.INSTANCE);
+    public LDItemEndpointMachine(IMachineBlockEntity metaTileEntityId) {
+        super(metaTileEntityId, LDItemPipeType.INSTANCE);
     }
 
     @Override
@@ -32,12 +28,12 @@ public class LDItemEndpointMachine extends LongDistanceEndpointMachine {
         if (endpoint == null) {
             return null;
         }
-        return GTTransferUtils.getAdjacentItemHandler(getLevel(), endpoint.getBlockPos(), endpoint.getOutputFacing())
+        return GTTransferUtils.getAdjacentItemHandler(getLevel(), endpoint.getPos(), endpoint.getOutputFacing())
                 .map(ItemHandlerWrapper::new)
                 .orElse(null);
     }
 
-    protected static class ItemHandlerWrapper implements IItemHandlerModifiable, IVirtualItemHandler {
+    public static class ItemHandlerWrapper implements IItemHandlerModifiable {
 
         private final IItemHandler delegate;
 
@@ -83,18 +79,6 @@ public class LDItemEndpointMachine extends LongDistanceEndpointMachine {
             if (delegate instanceof IItemHandlerModifiable modifiable) {
                 modifiable.setStackInSlot(i, itemStack);
             }
-        }
-
-        @Override
-        public @NotNull ItemStack insertItemBundle(@NotNull ItemStack stack, boolean simulate) {
-            return GTTransferUtils.insertItemBundle(delegate, stack, simulate);
-        }
-
-        @Override
-        public void stockInventoryItems(IItemHandler sourceInventory, ITransferAmountLimiter transferAmountLimiter,
-                                        ToIntFunction<ItemStack> itemKeepAmountProvider) {
-            GTTransferUtils.stockInventoryItems(sourceInventory, delegate, transferAmountLimiter,
-                    itemKeepAmountProvider);
         }
     }
 }

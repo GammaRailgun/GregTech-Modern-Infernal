@@ -1,6 +1,11 @@
 package com.gregtechceu.gtceu.common.cover.data;
 
-public enum ManualIOMode {
+import com.gregtechceu.gtceu.api.gui.widget.EnumSelectorWidget;
+
+import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
+
+public enum ManualIOMode implements EnumSelectorWidget.SelectableEnum {
 
     DISABLED("disabled"),
     FILTERED("filtered"),
@@ -14,15 +19,13 @@ public enum ManualIOMode {
         this.localeName = localeName;
     }
 
-    public static String getTitle() {
-        return "cover.manual.mode.title";
-    }
-
+    @Override
     public String getTooltip() {
-        return "cover.manual.mode." + localeName;
+        return "cover.universal.manual_import_export.mode." + localeName;
     }
 
-    public String getDescription() {
-        return "cover.manual.mode." + localeName + ".description";
+    @Override
+    public IGuiTexture getIcon() {
+        return new ResourceTexture("gtceu:textures/gui/icon/manual_io_mode/" + localeName + ".png");
     }
 }

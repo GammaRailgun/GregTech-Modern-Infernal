@@ -6,43 +6,38 @@ import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.cover.filter.*;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
 import com.gregtechceu.gtceu.api.data.chemical.material.ItemMaterialData;
+import com.gregtechceu.gtceu.api.data.chemical.material.MarkerMaterial;
+import com.gregtechceu.gtceu.api.data.chemical.material.MarkerMaterials;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.ItemMaterialInfo;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialStack;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
+import com.gregtechceu.gtceu.api.data.tag.TagUtil;
+import com.gregtechceu.gtceu.api.gui.misc.ProspectorMode;
 import com.gregtechceu.gtceu.api.item.ComponentItem;
 import com.gregtechceu.gtceu.api.item.IComponentItem;
 import com.gregtechceu.gtceu.api.item.TagPrefixItem;
 import com.gregtechceu.gtceu.api.item.armor.ArmorComponentItem;
 import com.gregtechceu.gtceu.api.item.component.*;
-import com.gregtechceu.gtceu.api.item.component.prospector.ProspectorMode;
-import com.gregtechceu.gtceu.api.registry.registrate.GTRegistrate;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.MaterialRegistryEntry;
-import com.gregtechceu.gtceu.common.cover.ConveyorCover;
-import com.gregtechceu.gtceu.common.cover.PumpCover;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
+import com.gregtechceu.gtceu.api.item.tool.MaterialToolTier;
 import com.gregtechceu.gtceu.common.data.materials.GTFoods;
-import com.gregtechceu.gtceu.common.item.TieredBehaviour;
+import com.gregtechceu.gtceu.common.entity.GTBoat;
+import com.gregtechceu.gtceu.common.item.*;
 import com.gregtechceu.gtceu.common.item.armor.*;
-import com.gregtechceu.gtceu.common.item.armor.GTArmorMaterials;
-import com.gregtechceu.gtceu.common.item.behavior.*;
-import com.gregtechceu.gtceu.common.item.behavior.MachineConfigCopyBehaviour;
-import com.gregtechceu.gtceu.common.item.datacomponents.DataItem;
-import com.gregtechceu.gtceu.common.item.modules.GuiModuleBehaviour;
 import com.gregtechceu.gtceu.common.item.modules.ImageModuleBehaviour;
 import com.gregtechceu.gtceu.common.item.modules.TextModuleBehaviour;
+import com.gregtechceu.gtceu.common.item.tool.behavior.LighterBehavior;
+import com.gregtechceu.gtceu.common.item.tool.behavior.MetaMachineConfigCopyBehaviour;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.data.lang.LangHandler;
 import com.gregtechceu.gtceu.data.recipe.CustomTags;
 import com.gregtechceu.gtceu.utils.FormattingUtil;
 import com.gregtechceu.gtceu.utils.GTUtil;
-import com.gregtechceu.gtceu.utils.TagUtil;
 import com.gregtechceu.gtceu.utils.memoization.GTMemoizer;
 
 import net.minecraft.client.color.item.ItemColor;
-import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.renderer.item.ItemPropertyFunction;
 import net.minecraft.core.cauldron.CauldronInteraction;
@@ -50,48 +45,44 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.food.Foods;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
-import net.neoforged.neoforge.client.model.generators.ModelFile;
-import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.registries.datamaps.builtin.FurnaceFuel;
-import net.neoforged.neoforge.registries.datamaps.builtin.NeoForgeDataMaps;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.model.generators.ModelFile;
+import net.minecraftforge.common.Tags;
+import net.minecraftforge.common.TierSortingRegistry;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidUtil;
 
+import com.google.common.base.Preconditions;
 import com.tterrag.registrate.builders.ItemBuilder;
+import com.tterrag.registrate.providers.DataGenContext;
 import com.tterrag.registrate.providers.ProviderType;
+import com.tterrag.registrate.providers.RegistrateLangProvider;
 import com.tterrag.registrate.util.entry.ItemEntry;
 import com.tterrag.registrate.util.nullness.NonNullBiConsumer;
 import com.tterrag.registrate.util.nullness.NonNullConsumer;
 import com.tterrag.registrate.util.nullness.NonNullFunction;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import org.jetbrains.annotations.Nullable;
+import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
-import static com.gregtechceu.gtceu.common.data.GTCreativeModeTabs.ITEM;
-import static com.gregtechceu.gtceu.common.data.GTCreativeModeTabs.TOOL;
-import static com.gregtechceu.gtceu.common.data.models.GTModels.createTextureModel;
-import static com.gregtechceu.gtceu.common.data.models.GTModels.overrideModel;
+import static com.gregtechceu.gtceu.common.data.GTCreativeModeTabs.*;
+import static com.gregtechceu.gtceu.common.data.models.GTModels.*;
 import static com.gregtechceu.gtceu.common.registry.GTRegistration.REGISTRATE;
 import static com.gregtechceu.gtceu.utils.FormattingUtil.toEnglishName;
 
-@SuppressWarnings({ "unused", "DataFlowIssue" })
 public class GTItems {
 
     //////////////////////////////////////
@@ -100,42 +91,37 @@ public class GTItems {
     static {
         REGISTRATE.creativeModeTab(() -> ITEM);
     }
-
     public static ItemEntry<Item> COMPRESSED_CLAY = REGISTRATE.item("compressed_clay", Item::new)
             .lang("Compressed Clay")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Clay, GTValues.M))))
-            .register();
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Clay, GTValues.M)))).register();
     public static ItemEntry<Item> COMPRESSED_COKE_CLAY = REGISTRATE.item("compressed_coke_clay", Item::new)
             .lang("Compressed Coke Clay")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Clay, GTValues.M))))
-            .register();
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Clay, GTValues.M)))).register();
     public static ItemEntry<Item> COMPRESSED_FIRECLAY = REGISTRATE.item("compressed_fireclay", Item::new)
             .lang("Compressed Fireclay")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Fireclay, GTValues.M))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Fireclay, GTValues.M))))
             .register();
     public static ItemEntry<Item> FIRECLAY_BRICK = REGISTRATE.item("firebrick", Item::new)
             .lang("Firebrick")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Fireclay, GTValues.M))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Fireclay, GTValues.M))))
             .register();
     public static ItemEntry<Item> COKE_OVEN_BRICK = REGISTRATE.item("coke_oven_brick", Item::new)
             .lang("Coke Oven Brick")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Clay, GTValues.M))))
-            .register();
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Clay, GTValues.M)))).register();
     public static ItemEntry<Item> WOODEN_FORM_EMPTY = REGISTRATE.item("empty_wooden_form", Item::new)
             .lang("Empty Wooden Form")
             .register();
     public static ItemEntry<ComponentItem> WOODEN_FORM_BRICK = REGISTRATE
-            .item("brick_wooden_form", ComponentItem::new)
+            .item("brick_wooden_form", ComponentItem::create)
             .lang("Brick Wooden Form")
             .properties(p -> p.stacksTo(1))
             .onRegister(attach((IRecipeRemainder) ItemStack::copy)).register();
 
     public static ItemEntry<Item> SHAPE_EMPTY = REGISTRATE.item("empty_mold", Item::new)
             .lang("Empty Mold")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
             .register();
 
-    @SuppressWarnings("unchecked")
     public static final ItemEntry<Item>[] SHAPE_MOLDS = new ItemEntry[18];
     public static final ItemEntry<Item> SHAPE_MOLD_PLATE;
     public static final ItemEntry<Item> SHAPE_MOLD_GEAR;
@@ -159,99 +145,82 @@ public class GTItems {
     static {
         SHAPE_MOLDS[0] = SHAPE_MOLD_PLATE = REGISTRATE.item("plate_casting_mold", Item::new)
                 .lang("Casting Mold (Plate)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[1] = SHAPE_MOLD_GEAR = REGISTRATE.item("gear_casting_mold", Item::new)
                 .lang("Casting Mold (Gear)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[2] = SHAPE_MOLD_BOTTLE = REGISTRATE.item("bottle_casting_mold", Item::new)
                 .lang("Casting Mold (Bottle)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[3] = SHAPE_MOLD_INGOT = REGISTRATE.item("ingot_casting_mold", Item::new)
                 .lang("Casting Mold (Ingot)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[4] = SHAPE_MOLD_BALL = REGISTRATE.item("ball_casting_mold", Item::new)
                 .lang("Casting Mold (Ball)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[5] = SHAPE_MOLD_BLOCK = REGISTRATE.item("block_casting_mold", Item::new)
                 .lang("Casting Mold (Block)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[6] = SHAPE_MOLD_NUGGET = REGISTRATE.item("nugget_casting_mold", Item::new)
                 .lang("Casting Mold (Nugget)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[7] = SHAPE_MOLD_CYLINDER = REGISTRATE.item("cylinder_casting_mold", Item::new)
                 .lang("Casting Mold (Cylinder)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[8] = SHAPE_MOLD_ANVIL = REGISTRATE.item("anvil_casting_mold", Item::new)
                 .lang("Casting Mold (Anvil)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[9] = SHAPE_MOLD_NAME = REGISTRATE.item("name_casting_mold", Item::new)
                 .lang("Casting Mold (Name)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[10] = SHAPE_MOLD_GEAR_SMALL = REGISTRATE.item("small_gear_casting_mold", Item::new)
                 .lang("Casting Mold (Small Gear)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[11] = SHAPE_MOLD_ROTOR = REGISTRATE.item("rotor_casting_mold", Item::new)
                 .lang("Casting Mold (Rotor)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[12] = SHAPE_MOLD_PILL = REGISTRATE.item("pill_casting_mold", Item::new)
                 .lang("Casting Mold (Pill)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[13] = SHAPE_MOLD_TINY_PIPE = REGISTRATE.item("tiny_pipe_casting_mold", Item::new)
                 .lang("Casting Mold (Tiny Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[14] = SHAPE_MOLD_SMALL_PIPE = REGISTRATE.item("small_pipe_casting_mold", Item::new)
                 .lang("Casting Mold (Small Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[15] = SHAPE_MOLD_NORMAL_PIPE = REGISTRATE.item("normal_pipe_casting_mold", Item::new)
                 .lang("Casting Mold (Normal Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[16] = SHAPE_MOLD_LARGE_PIPE = REGISTRATE.item("large_pipe_casting_mold", Item::new)
                 .lang("Casting Mold (Large Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_MOLDS[17] = SHAPE_MOLD_HUGE_PIPE = REGISTRATE.item("huge_pipe_casting_mold", Item::new)
                 .lang("Casting Mold (Huge Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
     }
 
-    @SuppressWarnings("unchecked")
     public static final ItemEntry<Item>[] SHAPE_EXTRUDERS = new ItemEntry[27];
     public static ItemEntry<Item> SHAPE_EXTRUDER_PLATE;
+    public static ItemEntry<Item> SHAPE_EXTRUDER_ROD;
+    public static ItemEntry<Item> SHAPE_EXTRUDER_BOLT;
     public static ItemEntry<Item> SHAPE_EXTRUDER_RING;
     public static ItemEntry<Item> SHAPE_EXTRUDER_CELL;
     public static ItemEntry<Item> SHAPE_EXTRUDER_INGOT;
@@ -262,93 +231,102 @@ public class GTItems {
     public static ItemEntry<Item> SHAPE_EXTRUDER_PIPE_LARGE;
     public static ItemEntry<Item> SHAPE_EXTRUDER_PIPE_HUGE;
     public static ItemEntry<Item> SHAPE_EXTRUDER_BLOCK;
+    public static ItemEntry<Item> SHAPE_EXTRUDER_GEAR;
     public static ItemEntry<Item> SHAPE_EXTRUDER_BOTTLE;
     public static ItemEntry<Item> SHAPE_EXTRUDER_FOIL;
+    public static ItemEntry<Item> SHAPE_EXTRUDER_GEAR_SMALL;
+    public static ItemEntry<Item> SHAPE_EXTRUDER_ROTOR;
 
     static {
         SHAPE_EXTRUDERS[0] = SHAPE_EXTRUDER_PLATE = REGISTRATE.item("plate_extruder_mold", Item::new)
                 .lang("Extruder Mold (Plate)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .register();
+        SHAPE_EXTRUDERS[1] = SHAPE_EXTRUDER_ROD = REGISTRATE.item("rod_extruder_mold", Item::new)
+                .lang("Extruder Mold (Rod)")
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .register();
+        SHAPE_EXTRUDERS[2] = SHAPE_EXTRUDER_BOLT = REGISTRATE.item("bolt_extruder_mold", Item::new)
+                .lang("Extruder Mold (Bolt)")
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[3] = SHAPE_EXTRUDER_RING = REGISTRATE.item("ring_extruder_mold", Item::new)
                 .lang("Extruder Mold (Ring)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[4] = SHAPE_EXTRUDER_CELL = REGISTRATE.item("cell_extruder_mold", Item::new)
                 .lang("Extruder Mold (Cell)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[5] = SHAPE_EXTRUDER_INGOT = REGISTRATE.item("ingot_extruder_mold", Item::new)
                 .lang("Extruder Mold (Ingot)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[6] = SHAPE_EXTRUDER_WIRE = REGISTRATE.item("wire_extruder_mold", Item::new)
                 .lang("Extruder Mold (Wire)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[7] = SHAPE_EXTRUDER_PIPE_TINY = REGISTRATE.item("tiny_pipe_extruder_mold", Item::new)
                 .lang("Extruder Mold (Tiny Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[8] = SHAPE_EXTRUDER_PIPE_SMALL = REGISTRATE.item("small_pipe_extruder_mold", Item::new)
                 .lang("Extruder Mold (Small Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[9] = SHAPE_EXTRUDER_PIPE_NORMAL = REGISTRATE.item("normal_pipe_extruder_mold", Item::new)
                 .lang("Extruder Mold (Normal Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[10] = SHAPE_EXTRUDER_PIPE_LARGE = REGISTRATE.item("large_pipe_extruder_mold", Item::new)
                 .lang("Extruder Mold (Large Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[11] = SHAPE_EXTRUDER_PIPE_HUGE = REGISTRATE.item("huge_pipe_extruder_mold", Item::new)
                 .lang("Extruder Mold (Huge Pipe)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[12] = SHAPE_EXTRUDER_BLOCK = REGISTRATE.item("block_extruder_mold", Item::new)
                 .lang("Extruder Mold (Block)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         // Extruder Shapes index 13-20 (inclusive), id 44-51 (inclusive) are unused
+        SHAPE_EXTRUDERS[21] = SHAPE_EXTRUDER_GEAR = REGISTRATE.item("gear_extruder_mold", Item::new)
+                .lang("Extruder Mold (Gear)")
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .register();
         SHAPE_EXTRUDERS[22] = SHAPE_EXTRUDER_BOTTLE = REGISTRATE.item("bottle_extruder_mold", Item::new)
                 .lang("Extruder Mold (Bottle)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
         SHAPE_EXTRUDERS[23] = SHAPE_EXTRUDER_FOIL = REGISTRATE.item("foil_extruder_mold", Item::new)
                 .lang("Extruder Mold (Foil)")
-                .onRegister(
-                        materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .register();
+        SHAPE_EXTRUDERS[24] = SHAPE_EXTRUDER_GEAR_SMALL = REGISTRATE.item("small_gear_extruder_mold", Item::new)
+                .lang("Extruder Mold (Small Gear)")
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
+                .register();
+        SHAPE_EXTRUDERS[26] = SHAPE_EXTRUDER_ROTOR = REGISTRATE.item("rotor_extruder_mold", Item::new)
+                .lang("Extruder Mold (Rotor)")
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 4))))
                 .register();
     }
-
     public static ItemEntry<Item> SPRAY_EMPTY = REGISTRATE.item("empty_spray_can", Item::new)
             .lang("Spray Can (Empty)").register();
-    public static ItemEntry<ComponentItem> SPRAY_SOLVENT = REGISTRATE.item("solvent_spray_can", ComponentItem::new)
+    public static ItemEntry<ComponentItem> SPRAY_SOLVENT = REGISTRATE.item("solvent_spray_can", ComponentItem::create)
             .lang("Spray Can (Solvent)")
             .properties(p -> p.stacksTo(1))
             .onRegister(attach(new ColorSprayBehaviour(() -> SPRAY_EMPTY.asStack(), 1024, -1))).register();
 
-    public static ItemEntry<ComponentItem> PORTABLE_SCANNER = REGISTRATE.item("portable_scanner", ComponentItem::new)
+    public static ItemEntry<ComponentItem> PORTABLE_SCANNER = REGISTRATE.item("portable_scanner", ComponentItem::create)
             .lang("Portable Scanner")
             .properties(p -> p.stacksTo(1))
             .onRegister(attach(ElectricStats.createElectricItem(100_000L, GTValues.MV), new PortableScannerBehavior(0)))
             .register();
 
     public static ItemEntry<ComponentItem> PORTABLE_DEBUG_SCANNER = REGISTRATE
-            .item("portable_debug_scanner", ComponentItem::new)
+            .item("portable_debug_scanner", ComponentItem::create)
             .lang("Portable Debug Scanner")
             .properties(p -> p.stacksTo(1))
             .onRegister(
@@ -372,14 +350,14 @@ public class GTItems {
 
             @Override
             public Component getItemName(ItemStack stack) {
-                Component prefix = FluidUtil.getFluidContained(stack).map(FluidStack::getHoverName)
+                Component prefix = FluidUtil.getFluidContained(stack).map(FluidStack::getDisplayName)
                         .orElse(Component.translatable("gtceu.fluid.empty"));
                 return Component.translatable(stack.getDescriptionId(), prefix);
             }
         };
     }
 
-    public static ItemEntry<ComponentItem> FLUID_CELL = REGISTRATE.item("fluid_cell", ComponentItem::new)
+    public static ItemEntry<ComponentItem> FLUID_CELL = REGISTRATE.item("fluid_cell", ComponentItem::create)
             .lang("%s Fluid Cell")
             .setData(ProviderType.ITEM_MODEL, NonNullBiConsumer.noop())
             .color(() -> GTItems::cellColor)
@@ -388,7 +366,7 @@ public class GTItems {
                     new ItemFluidContainer(), cellName()))
             .register();
     public static ItemEntry<ComponentItem> FLUID_CELL_UNIVERSAL = REGISTRATE
-            .item("universal_fluid_cell", ComponentItem::new)
+            .item("universal_fluid_cell", ComponentItem::create)
             .lang("%s Universal Cell")
             .color(() -> GTItems::cellColor)
             .setData(ProviderType.ITEM_MODEL, NonNullBiConsumer.noop())
@@ -406,7 +384,7 @@ public class GTItems {
     public static ItemEntry<ComponentItem> FLUID_CELL_LARGE_TUNGSTEN_STEEL = createFluidCell(GTMaterials.TungstenSteel,
             512, 8, 32);
 
-    public static ItemEntry<ComponentItem> FLUID_CELL_GLASS_VIAL = REGISTRATE.item("glass_vial", ComponentItem::new)
+    public static ItemEntry<ComponentItem> FLUID_CELL_GLASS_VIAL = REGISTRATE.item("glass_vial", ComponentItem::create)
             .lang("%s Glass Vial")
             .color(() -> GTItems::cellColor)
             .setData(ProviderType.ITEM_MODEL, NonNullBiConsumer.noop())
@@ -417,64 +395,59 @@ public class GTItems {
                             new ItemFluidContainer()))
             .register();
 
-    public static ItemEntry<ComponentItem> createFluidCell(MaterialRegistryEntry mat, int capacity, int matSize,
-                                                           int stackSize) {
+    public static ItemEntry<ComponentItem> createFluidCell(Material mat, int capacity, int matSize, int stackSize) {
+        var prop = mat.getProperty(PropertyKey.FLUID_PIPE);
+        Preconditions.checkArgument(prop != null,
+                "Material { %s } does not have Fluid Pipe properties, but is being used to create a Fluid Cell",
+                mat.getName());
         return REGISTRATE
-                .item("%s_fluid_cell".formatted(mat.getName()), ComponentItem::new)
+                .item("%s_fluid_cell".formatted(mat.getName()), ComponentItem::create)
                 .lang("%s " + toEnglishName(mat.getName()) + " Cell")
                 .color(() -> GTItems::cellColor)
                 .setData(ProviderType.ITEM_MODEL, NonNullBiConsumer.noop())
                 .properties(p -> p.stacksTo(stackSize))
-                .onRegister(item -> {
-                    var prop = mat.getProperty(PropertyKey.FLUID_PIPE);
-                    Objects.requireNonNull(prop,
-                            "Material { %s } does not have Fluid Pipe properties, but is being used to create a Fluid Cell"
-                                    .formatted(mat.value().getName()));
-
-                    item.attachComponents(cellName(),
-                            ThermalFluidStats.create(FluidType.BUCKET_VOLUME * capacity, prop, true),
-                            new ItemFluidContainer());
-                })
-                .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(mat, GTValues.M * matSize))))
-                .tag(CustomTags.FLUID_CELLS)
+                .onRegister(attach(cellName(),
+                        ThermalFluidStats.create(FluidType.BUCKET_VOLUME * capacity, prop, true),
+                        new ItemFluidContainer()))
+                .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(mat, GTValues.M * matSize))))
                 .register();
     }
 
-    public static ItemEntry<ComponentItem> TOOL_MATCHES = REGISTRATE.item("matches", ComponentItem::new)
+    public static ItemEntry<ComponentItem> TOOL_MATCHES = REGISTRATE.item("matches", ComponentItem::create)
             .lang("Matches")
             .setData(ProviderType.ITEM_MODEL, NonNullBiConsumer.noop())
             .onRegister(attach(new LighterBehavior(false, false, false)))
-            .tag(Tags.Items.TOOLS_IGNITER)
+            .tag(CustomTags.TOOLS_IGNITER)
             .register();
-    public static ItemEntry<ComponentItem> TOOL_MATCHBOX = REGISTRATE.item("matchbox", ComponentItem::new)
+    public static ItemEntry<ComponentItem> TOOL_MATCHBOX = REGISTRATE.item("matchbox", ComponentItem::create)
             .lang("Matchbox")
             .properties(p -> p.stacksTo(1))
             .setData(ProviderType.ITEM_MODEL, NonNullBiConsumer.noop())
             .onRegister(attach(new LighterBehavior(false, true, false, () -> new ItemStack(Items.PAPER, 1), 16)))
-            .tag(Tags.Items.TOOLS_IGNITER)
+            .tag(CustomTags.TOOLS_IGNITER)
             .register();
-    public static ItemEntry<ComponentItem> TOOL_LIGHTER_INVAR = REGISTRATE.item("invar_lighter", ComponentItem::new)
+    public static ItemEntry<ComponentItem> TOOL_LIGHTER_INVAR = REGISTRATE.item("invar_lighter", ComponentItem::create)
             .lang("Invar Lighter")
             .properties(p -> p.stacksTo(1))
             .setData(ProviderType.ITEM_MODEL, NonNullBiConsumer.noop())
             .onRegister(attach(new LighterBehavior(true, true, true)))
-            .onRegister(attach(new FilteredFluidContainer(100, true, x -> x.is(CustomTags.LIGHTER_FLUIDS)),
+            .onRegister(attach(new FilteredFluidContainer(100, true, x -> x.getFluid().is(CustomTags.LIGHTER_FLUIDS)),
                     new ItemFluidContainer()))
             .onRegister(modelPredicate(GTCEu.id("lighter_open"),
-                    (itemStack) -> itemStack.getOrDefault(GTDataComponents.LIGHTER_OPEN, false) ? 1.0f : 0.0f))
-            .tag(Tags.Items.TOOLS_IGNITER)
+                    (itemStack) -> itemStack.getOrCreateTag().getBoolean(LighterBehavior.LIGHTER_OPEN) ? 1.0f : 0.0f))
+            .tag(CustomTags.TOOLS_IGNITER)
             .register();
     public static ItemEntry<ComponentItem> TOOL_LIGHTER_PLATINUM = REGISTRATE
-            .item("platinum_lighter", ComponentItem::new)
+            .item("platinum_lighter", ComponentItem::create)
             .lang("Platinum Lighter")
             .properties(p -> p.stacksTo(1).rarity(Rarity.UNCOMMON))
             .setData(ProviderType.ITEM_MODEL, NonNullBiConsumer.noop())
             .onRegister(attach(new LighterBehavior(true, true, true)))
-            .onRegister(attach(new FilteredFluidContainer(1000, true, x -> x.is(CustomTags.LIGHTER_FLUIDS)),
+            .onRegister(attach(new FilteredFluidContainer(1000, true, x -> x.getFluid().is(CustomTags.LIGHTER_FLUIDS)),
                     new ItemFluidContainer()))
             .onRegister(modelPredicate(GTCEu.id("lighter_open"),
-                    (itemStack) -> itemStack.getOrDefault(GTDataComponents.LIGHTER_OPEN, false) ? 1.0f : 0.0f))
-            .tag(Tags.Items.TOOLS_IGNITER)
+                    (itemStack) -> itemStack.getOrCreateTag().getBoolean(LighterBehavior.LIGHTER_OPEN) ? 1.0f : 0.0f))
+            .tag(CustomTags.TOOLS_IGNITER)
             .register();
 
     public static ItemEntry<Item> CARBON_FIBERS = REGISTRATE.item("carbon_fibers", Item::new)
@@ -487,12 +460,12 @@ public class GTItems {
             .lang("Carbon Fiber Plate")
             .register();
     public static ItemEntry<ComponentItem> DUCT_TAPE = REGISTRATE
-            .item("duct_tape", ComponentItem::new)
+            .item("duct_tape", ComponentItem::create)
             .lang("BrainTech Aerospace Advanced Reinforced Duct Tape FAL-84")
             .onRegister(attach(new TapeBehaviour()))
             .register();
     public static ItemEntry<ComponentItem> BASIC_TAPE = REGISTRATE
-            .item("basic_tape", ComponentItem::new)
+            .item("basic_tape", ComponentItem::create)
             .lang("Tape")
             .onRegister(attach(new TapeBehaviour()))
             .register();
@@ -502,67 +475,59 @@ public class GTItems {
 
     public static ItemEntry<Item> BATTERY_HULL_LV = REGISTRATE.item("lv_battery_hull", Item::new)
             .lang("Small Battery Hull")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.BatteryAlloy, GTValues.M))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.BatteryAlloy, GTValues.M))))
             .register();
     public static ItemEntry<Item> BATTERY_HULL_MV = REGISTRATE.item("mv_battery_hull", Item::new)
             .lang("Medium Battery Hull")
-            .onRegister(materialInfo(
-                    () -> new ItemMaterialInfo(new MaterialStack(GTMaterials.BatteryAlloy, GTValues.M * 3))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.BatteryAlloy, GTValues.M * 3))))
             .register();
     public static ItemEntry<Item> BATTERY_HULL_HV = REGISTRATE.item("hv_battery_hull", Item::new)
             .lang("Large Battery Hull")
-            .onRegister(materialInfo(
-                    () -> new ItemMaterialInfo(new MaterialStack(GTMaterials.BatteryAlloy, GTValues.M * 9))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.BatteryAlloy, GTValues.M * 9))))
             .register();
     public static ItemEntry<Item> BATTERY_HULL_SMALL_VANADIUM = REGISTRATE.item("ev_battery_hull", Item::new)
             .lang("Small Vanadium Battery Hull")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.RedSteel, GTValues.M * 2))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.RedSteel, GTValues.M * 2))))
             .register();
     public static ItemEntry<Item> BATTERY_HULL_MEDIUM_VANADIUM = REGISTRATE.item("iv_battery_hull", Item::new)
             .lang("Medium Vanadium Battery Hull")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.RoseGold, GTValues.M * 6))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.RoseGold, GTValues.M * 6))))
             .register();
     public static ItemEntry<Item> BATTERY_HULL_LARGE_VANADIUM = REGISTRATE.item("luv_battery_hull", Item::new)
             .lang("Large Vanadium Battery Hull")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.BlueSteel, GTValues.M * 18))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.BlueSteel, GTValues.M * 18))))
             .register();
     public static ItemEntry<Item> BATTERY_HULL_MEDIUM_NAQUADRIA = REGISTRATE.item("zpm_battery_hull", Item::new)
             .lang("Medium Naquadria Battery Hull")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Europium, GTValues.M * 6))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Europium, GTValues.M * 6))))
             .register();
     public static ItemEntry<Item> BATTERY_HULL_LARGE_NAQUADRIA = REGISTRATE.item("uv_battery_hull", Item::new)
             .lang("Large Naquadria Battery Hull")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Americium, GTValues.M * 18))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Americium, GTValues.M * 18))))
             .register();
 
     public static ItemEntry<ComponentItem> BATTERY_ULV_TANTALUM = REGISTRATE
-            .item("tantalum_capacitor", ComponentItem::new)
+            .item("tantalum_capacitor", ComponentItem::create)
             .lang("Tantalum Capacitor")
             .onRegister(attach(ElectricStats.createRechargeableBattery(1000, GTValues.ULV)))
             .tag(CustomTags.ULV_BATTERIES).register();
 
     public static ItemEntry<ComponentItem> BATTERY_LV_SODIUM = REGISTRATE
-            .item("lv_sodium_battery", ComponentItem::new)
+            .item("lv_sodium_battery", ComponentItem::create)
             .lang("Small Sodium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(80000, GTValues.LV)))
             .tag(CustomTags.LV_BATTERIES).register();
     public static ItemEntry<ComponentItem> BATTERY_MV_SODIUM = REGISTRATE
-            .item("mv_sodium_battery", ComponentItem::new)
+            .item("mv_sodium_battery", ComponentItem::create)
             .lang("Medium Sodium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(360000, GTValues.MV)))
             .tag(CustomTags.MV_BATTERIES).register();
     public static ItemEntry<ComponentItem> BATTERY_HV_SODIUM = REGISTRATE
-            .item("hv_sodium_battery", ComponentItem::new)
+            .item("hv_sodium_battery", ComponentItem::create)
             .lang("Large Sodium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
@@ -570,21 +535,21 @@ public class GTItems {
             .tag(CustomTags.HV_BATTERIES).register();
 
     public static ItemEntry<ComponentItem> BATTERY_LV_LITHIUM = REGISTRATE
-            .item("lv_lithium_battery", ComponentItem::new)
+            .item("lv_lithium_battery", ComponentItem::create)
             .lang("Small Lithium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(120000, GTValues.LV)))
             .tag(CustomTags.LV_BATTERIES).register();
     public static ItemEntry<ComponentItem> BATTERY_MV_LITHIUM = REGISTRATE
-            .item("mv_lithium_battery", ComponentItem::new)
+            .item("mv_lithium_battery", ComponentItem::create)
             .lang("Medium Lithium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(420000, GTValues.MV)))
             .tag(CustomTags.MV_BATTERIES).register();
     public static ItemEntry<ComponentItem> BATTERY_HV_LITHIUM = REGISTRATE
-            .item("hv_lithium_battery", ComponentItem::new)
+            .item("hv_lithium_battery", ComponentItem::create)
             .lang("Large Lithium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
@@ -592,55 +557,55 @@ public class GTItems {
             .tag(CustomTags.HV_BATTERIES).register();
 
     public static ItemEntry<ComponentItem> BATTERY_LV_CADMIUM = REGISTRATE
-            .item("lv_cadmium_battery", ComponentItem::new)
+            .item("lv_cadmium_battery", ComponentItem::create)
             .lang("Small Cadmium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(100000, GTValues.LV)))
             .tag(CustomTags.LV_BATTERIES).register();
     public static ItemEntry<ComponentItem> BATTERY_MV_CADMIUM = REGISTRATE
-            .item("mv_cadmium_battery", ComponentItem::new)
+            .item("mv_cadmium_battery", ComponentItem::create)
             .lang("Medium Cadmium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(400000, GTValues.MV)))
             .tag(CustomTags.MV_BATTERIES).register();
     public static ItemEntry<ComponentItem> BATTERY_HV_CADMIUM = REGISTRATE
-            .item("hv_cadmium_battery", ComponentItem::new)
+            .item("hv_cadmium_battery", ComponentItem::create)
             .lang("Large Cadmium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(1600000, GTValues.HV)))
             .tag(CustomTags.HV_BATTERIES).register();
 
-    public static ItemEntry<ComponentItem> ENERGIUM_CRYSTAL = REGISTRATE.item("energy_crystal", ComponentItem::new)
+    public static ItemEntry<ComponentItem> ENERGIUM_CRYSTAL = REGISTRATE.item("energy_crystal", ComponentItem::create)
             .lang("Energium Crystal")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(6_400_000L, GTValues.HV)))
             .tag(CustomTags.HV_BATTERIES).register();
-    public static ItemEntry<ComponentItem> LAPOTRON_CRYSTAL = REGISTRATE.item("lapotron_crystal", ComponentItem::new)
+    public static ItemEntry<ComponentItem> LAPOTRON_CRYSTAL = REGISTRATE.item("lapotron_crystal", ComponentItem::create)
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(25_000_000L, GTValues.EV)))
             .tag(CustomTags.EV_BATTERIES).register();
 
     public static ItemEntry<ComponentItem> BATTERY_EV_VANADIUM = REGISTRATE
-            .item("ev_vanadium_battery", ComponentItem::new)
+            .item("ev_vanadium_battery", ComponentItem::create)
             .lang("Small Vanadium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(10_240_000L, GTValues.EV)))
             .tag(CustomTags.EV_BATTERIES).register();
     public static ItemEntry<ComponentItem> BATTERY_IV_VANADIUM = REGISTRATE
-            .item("iv_vanadium_battery", ComponentItem::new)
+            .item("iv_vanadium_battery", ComponentItem::create)
             .lang("Medium Vanadium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(40_960_000L, GTValues.IV)))
             .tag(CustomTags.IV_BATTERIES).register();
     public static ItemEntry<ComponentItem> BATTERY_LuV_VANADIUM = REGISTRATE
-            .item("luv_vanadium_battery", ComponentItem::new)
+            .item("luv_vanadium_battery", ComponentItem::create)
             .lang("Large Vanadium Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
@@ -648,14 +613,14 @@ public class GTItems {
             .tag(CustomTags.LuV_BATTERIES).register();
 
     public static ItemEntry<ComponentItem> BATTERY_ZPM_NAQUADRIA = REGISTRATE
-            .item("zpm_naquadria_battery", ComponentItem::new)
+            .item("zpm_naquadria_battery", ComponentItem::create)
             .lang("Medium Naquadria Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(655_360_000L, GTValues.ZPM)))
             .tag(CustomTags.ZPM_BATTERIES).register();
     public static ItemEntry<ComponentItem> BATTERY_UV_NAQUADRIA = REGISTRATE
-            .item("uv_naquadria_battery", ComponentItem::new)
+            .item("uv_naquadria_battery", ComponentItem::create)
             .lang("Large Naquadria Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
@@ -663,27 +628,27 @@ public class GTItems {
             .tag(CustomTags.UV_BATTERIES).register();
 
     public static ItemEntry<ComponentItem> ENERGY_LAPOTRONIC_ORB = REGISTRATE
-            .item("lapotronic_energy_orb", ComponentItem::new)
+            .item("lapotronic_energy_orb", ComponentItem::create)
             .lang("Lapotronic Energy Orb")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(250_000_000L, GTValues.IV)))
             .tag(CustomTags.IV_BATTERIES).register();
     public static ItemEntry<ComponentItem> ENERGY_LAPOTRONIC_ORB_CLUSTER = REGISTRATE
-            .item("lapotronic_energy_orb_cluster", ComponentItem::new)
+            .item("lapotronic_energy_orb_cluster", ComponentItem::create)
             .lang("Lapotronic Energy Orb Cluster")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(1_000_000_000L, GTValues.LuV)))
             .tag(CustomTags.LuV_BATTERIES).register();
 
-    public static ItemEntry<ComponentItem> ENERGY_MODULE = REGISTRATE.item("energy_module", ComponentItem::new)
+    public static ItemEntry<ComponentItem> ENERGY_MODULE = REGISTRATE.item("energy_module", ComponentItem::create)
             .lang("Energy Module")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(4_000_000_000L, GTValues.ZPM)))
             .tag(CustomTags.ZPM_BATTERIES).register();
-    public static ItemEntry<ComponentItem> ENERGY_CLUSTER = REGISTRATE.item("energy_cluster", ComponentItem::new)
+    public static ItemEntry<ComponentItem> ENERGY_CLUSTER = REGISTRATE.item("energy_cluster", ComponentItem::create)
             .lang("Energy Cluster")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
@@ -691,373 +656,820 @@ public class GTItems {
             .tag(CustomTags.UV_BATTERIES).register();
 
     public static ItemEntry<ComponentItem> ZERO_POINT_MODULE = REGISTRATE
-            .item("zero_point_module", ComponentItem::new)
+            .item("zero_point_module", ComponentItem::create)
             .lang("Zero Point Module")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createBattery(2000000000000L, GTValues.ZPM, true))).register();
-    public static ItemEntry<ComponentItem> ULTIMATE_BATTERY = REGISTRATE.item("max_battery", ComponentItem::new)
+    public static ItemEntry<ComponentItem> ULTIMATE_BATTERY = REGISTRATE.item("max_battery", ComponentItem::create)
             .lang("Ultimate Battery")
             .model(overrideModel(GTCEu.id("battery"), 8))
             .onRegister(modelPredicate(GTCEu.id("battery"), ElectricStats::getStoredPredicate))
             .onRegister(attach(ElectricStats.createRechargeableBattery(Long.MAX_VALUE, GTValues.UHV)))
             .tag(CustomTags.UHV_BATTERIES).register();
 
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_LV = registerElectricMotor(GTValues.LV);
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_MV = registerElectricMotor(GTValues.MV);
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_HV = registerElectricMotor(GTValues.HV);
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_EV = registerElectricMotor(GTValues.EV);
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_IV = registerElectricMotor(GTValues.IV);
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_LuV = registerElectricMotor(GTValues.LuV);
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_ZPM = registerElectricMotor(GTValues.ZPM);
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_UV = registerElectricMotor(GTValues.UV);
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_UHV = GTCEuAPI.isHighTier() ?
-            registerElectricMotor(GTValues.UHV) : null;
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_UEV = GTCEuAPI.isHighTier() ?
-            registerElectricMotor(GTValues.UEV) : null;
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_UIV = GTCEuAPI.isHighTier() ?
-            registerElectricMotor(GTValues.UIV) : null;
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_UXV = GTCEuAPI.isHighTier() ?
-            registerElectricMotor(GTValues.UXV) : null;
-    public static ItemEntry<ComponentItem> ELECTRIC_MOTOR_OpV = GTCEuAPI.isHighTier() ?
-            registerElectricMotor(GTValues.OpV) : null;
+    public static ItemEntry<Item> ELECTRIC_MOTOR_LV = REGISTRATE.item("lv_electric_motor", Item::new)
+            .lang("LV Electric Motor")
+            .tag(CustomTags.ELECTRIC_MOTORS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_MOTOR_MV = REGISTRATE.item("mv_electric_motor", Item::new)
+            .lang("MV Electric Motor")
+            .tag(CustomTags.ELECTRIC_MOTORS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_MOTOR_HV = REGISTRATE.item("hv_electric_motor", Item::new)
+            .lang("HV Electric Motor")
+            .tag(CustomTags.ELECTRIC_MOTORS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_MOTOR_EV = REGISTRATE.item("ev_electric_motor", Item::new)
+            .lang("EV Electric Motor")
+            .tag(CustomTags.ELECTRIC_MOTORS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_MOTOR_IV = REGISTRATE.item("iv_electric_motor", Item::new)
+            .lang("IV Electric Motor")
+            .tag(CustomTags.ELECTRIC_MOTORS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_MOTOR_LuV = REGISTRATE.item("luv_electric_motor", Item::new)
+            .lang("LuV Electric Motor")
+            .tag(CustomTags.ELECTRIC_MOTORS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_MOTOR_ZPM = REGISTRATE.item("zpm_electric_motor", Item::new)
+            .lang("ZPM Electric Motor")
+            .tag(CustomTags.ELECTRIC_MOTORS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_MOTOR_UV = REGISTRATE.item("uv_electric_motor", Item::new)
+            .lang("UV Electric Motor")
+            .tag(CustomTags.ELECTRIC_MOTORS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_MOTOR_UHV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uhv_electric_motor", Item::new).lang("UHV Electric Motor")
+                    .register() :
+            null;
+    public static ItemEntry<Item> ELECTRIC_MOTOR_UEV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uev_electric_motor", Item::new).lang("UEV Electric Motor")
+                    .register() :
+            null;
+    public static ItemEntry<Item> ELECTRIC_MOTOR_UIV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uiv_electric_motor", Item::new).lang("UIV Electric Motor")
+                    .register() :
+            null;
+    public static ItemEntry<Item> ELECTRIC_MOTOR_UXV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uxv_electric_motor", Item::new).lang("UXV Electric Motor")
+                    .register() :
+            null;
+    public static ItemEntry<Item> ELECTRIC_MOTOR_OpV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("opv_electric_motor", Item::new).lang("OpV Electric Motor")
+                    .register() :
+            null;
 
-    private static ItemEntry<ComponentItem> registerElectricMotor(int tier) {
-        var builder = REGISTRATE
-                .item("%s_electric_motor".formatted(GTValues.VNL[tier]), ComponentItem::new)
-                .lang("%s Electric Motor".formatted(GTValues.VN[tier]))
-                .onRegister(attach(new TieredBehaviour(tier)));
-        if (tier <= GTValues.UV) builder.tag(CustomTags.ELECTRIC_MOTORS);
-        return builder.register();
-    }
+    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_LV = REGISTRATE.item("lv_electric_pump", ComponentItem::create)
+            .lang("LV Electric Pump")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[0])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                        FormattingUtil.formatNumbers(1280 / 20)));
+            })))
+            .tag(CustomTags.ELECTRIC_PUMPS)
+            .register();
 
-    @SuppressWarnings("unchecked")
-    public static final ItemEntry<ComponentItem>[] ELECTRIC_MOTORS = (ItemEntry<ComponentItem>[]) new ItemEntry[] {
-            null, ELECTRIC_MOTOR_LV, ELECTRIC_MOTOR_MV, ELECTRIC_MOTOR_HV, ELECTRIC_MOTOR_EV, ELECTRIC_MOTOR_IV,
-            ELECTRIC_MOTOR_LuV,
-            ELECTRIC_MOTOR_ZPM, ELECTRIC_MOTOR_UV, ELECTRIC_MOTOR_UHV, ELECTRIC_MOTOR_UEV, ELECTRIC_MOTOR_UIV,
-            ELECTRIC_MOTOR_UXV, ELECTRIC_MOTOR_OpV, null
-    };
+    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_MV = REGISTRATE.item("mv_electric_pump", ComponentItem::create)
+            .lang("MV Electric Pump")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[1])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                        FormattingUtil.formatNumbers(1280 * 4 / 20)));
+            })))
+            .tag(CustomTags.ELECTRIC_PUMPS)
+            .register();
+    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_HV = REGISTRATE.item("hv_electric_pump", ComponentItem::create)
+            .lang("HV Electric Pump")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[2])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                        FormattingUtil.formatNumbers(1280 * 16 / 20)));
+            })))
+            .tag(CustomTags.ELECTRIC_PUMPS)
+            .register();
+    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_EV = REGISTRATE.item("ev_electric_pump", ComponentItem::create)
+            .lang("EV Electric Pump")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[3])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                        FormattingUtil.formatNumbers(1280 * 64 / 20)));
+            })))
+            .tag(CustomTags.ELECTRIC_PUMPS)
+            .register();
+    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_IV = REGISTRATE.item("iv_electric_pump", ComponentItem::create)
+            .lang("IV Electric Pump")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[4])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                        FormattingUtil.formatNumbers(1280 * 64 * 4 / 20)));
+            })))
+            .tag(CustomTags.ELECTRIC_PUMPS)
+            .register();
+    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_LuV = REGISTRATE
+            .item("luv_electric_pump", ComponentItem::create)
+            .lang("LuV Electric Pump")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[5])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                        FormattingUtil.formatNumbers(1280 * 64 * 16 / 20)));
+            })))
+            .tag(CustomTags.ELECTRIC_PUMPS)
+            .register();
+    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_ZPM = REGISTRATE
+            .item("zpm_electric_pump", ComponentItem::create)
+            .lang("ZPM Electric Pump")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[6])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                        FormattingUtil.formatNumbers(1280 * 64 * 64 / 20)));
+            })))
+            .tag(CustomTags.ELECTRIC_PUMPS)
+            .register();
+    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_UV = REGISTRATE.item("uv_electric_pump", ComponentItem::create)
+            .lang("UV Electric Pump")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[7])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                lines.add(
+                        Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                FormattingUtil.formatNumbers(1280 * 64 * 64 * 4 / 20)));
+            })))
+            .tag(CustomTags.ELECTRIC_PUMPS)
+            .register();
 
-    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_LV = registerElectricPump(GTValues.LV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_MV = registerElectricPump(GTValues.MV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_HV = registerElectricPump(GTValues.HV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_EV = registerElectricPump(GTValues.EV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_IV = registerElectricPump(GTValues.IV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_LuV = registerElectricPump(GTValues.LuV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_ZPM = registerElectricPump(GTValues.ZPM);
-    public static ItemEntry<ComponentItem> ELECTRIC_PUMP_UV = registerElectricPump(GTValues.UV);
     public static ItemEntry<ComponentItem> ELECTRIC_PUMP_UHV = GTCEuAPI.isHighTier() ?
-            registerElectricPump(GTValues.UHV) : null;
+            REGISTRATE.item("uhv_electric_pump", ComponentItem::create)
+                    .lang("UHV Electric Pump")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[8])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
+            null;
+
     public static ItemEntry<ComponentItem> ELECTRIC_PUMP_UEV = GTCEuAPI.isHighTier() ?
-            registerElectricPump(GTValues.UEV) : null;
+            REGISTRATE.item("uev_electric_pump", ComponentItem::create)
+                    .lang("UEV Electric Pump")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[9])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
+            null;
+
     public static ItemEntry<ComponentItem> ELECTRIC_PUMP_UIV = GTCEuAPI.isHighTier() ?
-            registerElectricPump(GTValues.UIV) : null;
+            REGISTRATE.item("uiv_electric_pump", ComponentItem::create)
+                    .lang("UIV Electric Pump")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[10])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
+            null;
+
     public static ItemEntry<ComponentItem> ELECTRIC_PUMP_UXV = GTCEuAPI.isHighTier() ?
-            registerElectricPump(GTValues.UXV) : null;
+            REGISTRATE.item("uxv_electric_pump", ComponentItem::create)
+                    .lang("UXV Electric Pump")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[11])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
+            null;
+
     public static ItemEntry<ComponentItem> ELECTRIC_PUMP_OpV = GTCEuAPI.isHighTier() ?
-            registerElectricPump(GTValues.OpV) : null;
+            REGISTRATE.item("opv_electric_pump", ComponentItem::create)
+                    .lang("OpV Electric Pump")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[12])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
+            null;
 
-    private static ItemEntry<ComponentItem> registerElectricPump(int tier) {
-        var builder = REGISTRATE
-                .item("%s_electric_pump".formatted(GTValues.VNL[tier]), ComponentItem::new)
-                .lang("%s Electric Pump".formatted(GTValues.VN[tier]))
-                .onRegister(attach(new TieredBehaviour(tier)))
-                .onRegister(attach(new CoverPlaceBehavior(GTCovers.PUMPS[tier])))
-                .onRegister(attach(new TooltipBehavior(lines -> {
-                    lines.add(Component.translatable("item.gtceu.electric.pump.tooltip"));
-                    lines.add(fluidRateTooltip(tier));
-                })));
-        if (tier <= GTValues.UV) builder.tag(CustomTags.ELECTRIC_PUMPS);
-        return builder.register();
-    }
-
-    @SuppressWarnings("unchecked")
-    public static final ItemEntry<ComponentItem>[] ELECTRIC_PUMPS = (ItemEntry<ComponentItem>[]) new ItemEntry[] {
-            null, ELECTRIC_PUMP_LV, ELECTRIC_PUMP_MV, ELECTRIC_PUMP_HV, ELECTRIC_PUMP_EV, ELECTRIC_PUMP_IV,
-            ELECTRIC_PUMP_LuV,
-            ELECTRIC_PUMP_ZPM, ELECTRIC_PUMP_UV, ELECTRIC_PUMP_UHV, ELECTRIC_PUMP_UEV, ELECTRIC_PUMP_UIV,
-            ELECTRIC_PUMP_UXV, ELECTRIC_PUMP_OpV, null
-    };
-
-    public static ItemEntry<ComponentItem> FLUID_REGULATOR_LV = registerFluidRegulator(GTValues.LV);
-    public static ItemEntry<ComponentItem> FLUID_REGULATOR_MV = registerFluidRegulator(GTValues.MV);
-    public static ItemEntry<ComponentItem> FLUID_REGULATOR_HV = registerFluidRegulator(GTValues.HV);
-    public static ItemEntry<ComponentItem> FLUID_REGULATOR_EV = registerFluidRegulator(GTValues.EV);
-    public static ItemEntry<ComponentItem> FLUID_REGULATOR_IV = registerFluidRegulator(GTValues.IV);
-    public static ItemEntry<ComponentItem> FLUID_REGULATOR_LuV = registerFluidRegulator(GTValues.LuV);
-    public static ItemEntry<ComponentItem> FLUID_REGULATOR_ZPM = registerFluidRegulator(GTValues.ZPM);
-    public static ItemEntry<ComponentItem> FLUID_REGULATOR_UV = registerFluidRegulator(GTValues.UV);
+    public static ItemEntry<ComponentItem> FLUID_REGULATOR_LV = REGISTRATE
+            .item("lv_fluid_regulator", ComponentItem::create)
+            .lang("LV Fluid Regulator")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[0])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate", 1280 / 20));
+            })))
+            .tag(CustomTags.FLUID_REGULATORS)
+            .register();
+    public static ItemEntry<ComponentItem> FLUID_REGULATOR_MV = REGISTRATE
+            .item("mv_fluid_regulator", ComponentItem::create)
+            .lang("MV Fluid Regulator")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[1])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate", 1280 * 4 / 20));
+            })))
+            .tag(CustomTags.FLUID_REGULATORS)
+            .register();
+    public static ItemEntry<ComponentItem> FLUID_REGULATOR_HV = REGISTRATE
+            .item("hv_fluid_regulator", ComponentItem::create)
+            .lang("HV Fluid Regulator")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[2])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate", 1280 * 16 / 20));
+            })))
+            .tag(CustomTags.FLUID_REGULATORS)
+            .register();
+    public static ItemEntry<ComponentItem> FLUID_REGULATOR_EV = REGISTRATE
+            .item("ev_fluid_regulator", ComponentItem::create)
+            .lang("EV Fluid Regulator")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[3])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate", 1280 * 64 / 20));
+            })))
+            .tag(CustomTags.FLUID_REGULATORS)
+            .register();
+    public static ItemEntry<ComponentItem> FLUID_REGULATOR_IV = REGISTRATE
+            .item("iv_fluid_regulator", ComponentItem::create)
+            .lang("IV Fluid Regulator")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[4])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate", 1280 * 64 * 4 / 20));
+            })))
+            .tag(CustomTags.FLUID_REGULATORS)
+            .register();
+    public static ItemEntry<ComponentItem> FLUID_REGULATOR_LuV = REGISTRATE
+            .item("luv_fluid_regulator", ComponentItem::create)
+            .lang("LuV Fluid Regulator")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[5])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate", 1280 * 64 * 16 / 20));
+            })))
+            .tag(CustomTags.FLUID_REGULATORS)
+            .register();
+    public static ItemEntry<ComponentItem> FLUID_REGULATOR_ZPM = REGISTRATE
+            .item("zpm_fluid_regulator", ComponentItem::create)
+            .lang("ZPM Fluid Regulator")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[6])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate", 1280 * 64 * 64 / 20));
+            })))
+            .tag(CustomTags.FLUID_REGULATORS)
+            .register();
+    public static ItemEntry<ComponentItem> FLUID_REGULATOR_UV = REGISTRATE
+            .item("uv_fluid_regulator", ComponentItem::create)
+            .lang("UV Fluid Regulator")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[7])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                lines.add(
+                        Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate", 1280 * 64 * 64 * 4 / 20));
+            })))
+            .tag(CustomTags.FLUID_REGULATORS)
+            .register();
     public static ItemEntry<ComponentItem> FLUID_REGULATOR_UHV = GTCEuAPI.isHighTier() ?
-            registerFluidRegulator(GTValues.UHV) : null;
+            REGISTRATE.item("uhv_fluid_regulator", ComponentItem::create)
+                    .lang("UHV Fluid Regulator")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[8])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
+            null;
     public static ItemEntry<ComponentItem> FLUID_REGULATOR_UEV = GTCEuAPI.isHighTier() ?
-            registerFluidRegulator(GTValues.UEV) : null;
+            REGISTRATE.item("uev_fluid_regulator", ComponentItem::create)
+                    .lang("UEV Fluid Regulator")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[9])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
+            null;
     public static ItemEntry<ComponentItem> FLUID_REGULATOR_UIV = GTCEuAPI.isHighTier() ?
-            registerFluidRegulator(GTValues.UIV) : null;
+            REGISTRATE.item("uiv_fluid_regulator", ComponentItem::create)
+                    .lang("UIV Fluid Regulator")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[10])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
+            null;
     public static ItemEntry<ComponentItem> FLUID_REGULATOR_UXV = GTCEuAPI.isHighTier() ?
-            registerFluidRegulator(GTValues.UXV) : null;
+            REGISTRATE.item("uxv_fluid_regulator", ComponentItem::create)
+                    .lang("UXV Fluid Regulator")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[11])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
+            null;
     public static ItemEntry<ComponentItem> FLUID_REGULATOR_OpV = GTCEuAPI.isHighTier() ?
-            registerFluidRegulator(GTValues.OpV) : null;
-
-    private static ItemEntry<ComponentItem> registerFluidRegulator(int tier) {
-        var builder = REGISTRATE
-                .item("%s_fluid_regulator".formatted(GTValues.VNL[tier]), ComponentItem::new)
-                .lang("%s Fluid Regulator".formatted(GTValues.VN[tier]))
-                .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[tier])))
-                .onRegister(attach(new TooltipBehavior(lines -> {
-                    lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
-                    lines.add(fluidRateTooltip(tier));
-                })));
-        if (tier <= GTValues.UV) builder.tag(CustomTags.FLUID_REGULATORS);
-        return builder.register();
-    }
-
-    @SuppressWarnings("unchecked")
-    public static final ItemEntry<ComponentItem>[] FLUID_REGULATORS = (ItemEntry<ComponentItem>[]) new ItemEntry[] {
-            null, FLUID_REGULATOR_LV, FLUID_REGULATOR_MV, FLUID_REGULATOR_HV, FLUID_REGULATOR_EV, FLUID_REGULATOR_IV,
-            FLUID_REGULATOR_LuV,
-            FLUID_REGULATOR_ZPM, FLUID_REGULATOR_UV, FLUID_REGULATOR_UHV, FLUID_REGULATOR_UEV, FLUID_REGULATOR_UIV,
-            FLUID_REGULATOR_UXV, FLUID_REGULATOR_OpV, null
-    };
-
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_LV = registerConveyorModule(GTValues.LV);
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_MV = registerConveyorModule(GTValues.MV);
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_HV = registerConveyorModule(GTValues.HV);
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_EV = registerConveyorModule(GTValues.EV);
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_IV = registerConveyorModule(GTValues.IV);
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_LuV = registerConveyorModule(GTValues.LuV);
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_ZPM = registerConveyorModule(GTValues.ZPM);
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UV = registerConveyorModule(GTValues.UV);
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UHV = GTCEuAPI.isHighTier() ?
-            registerConveyorModule(GTValues.UHV) : null;
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UEV = GTCEuAPI.isHighTier() ?
-            registerConveyorModule(GTValues.UEV) : null;
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UIV = GTCEuAPI.isHighTier() ?
-            registerConveyorModule(GTValues.UIV) : null;
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UXV = GTCEuAPI.isHighTier() ?
-            registerConveyorModule(GTValues.UXV) : null;
-    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_OpV = GTCEuAPI.isHighTier() ?
-            registerConveyorModule(GTValues.OpV) : null;
-
-    private static ItemEntry<ComponentItem> registerConveyorModule(int tier) {
-        var builder = REGISTRATE
-                .item("%s_conveyor_module".formatted(GTValues.VNL[tier]), ComponentItem::new)
-                .lang("%s Conveyor Module".formatted(GTValues.VN[tier]))
-                .onRegister(attach(new TieredBehaviour(tier)))
-                .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[tier])))
-                .onRegister(attach(new TooltipBehavior(lines -> {
-                    lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
-                    lines.add(itemRateTooltip(tier));
-                })));
-        if (tier <= GTValues.UV) builder.tag(CustomTags.CONVEYOR_MODULES);
-        return builder.register();
-    }
-
-    @SuppressWarnings("unchecked")
-    public static final ItemEntry<ComponentItem>[] CONVEYOR_MODULES = (ItemEntry<ComponentItem>[]) new ItemEntry[] {
-            null, CONVEYOR_MODULE_LV, CONVEYOR_MODULE_MV, CONVEYOR_MODULE_HV, CONVEYOR_MODULE_EV, CONVEYOR_MODULE_IV,
-            CONVEYOR_MODULE_LuV,
-            CONVEYOR_MODULE_ZPM, CONVEYOR_MODULE_UV, CONVEYOR_MODULE_UHV, CONVEYOR_MODULE_UEV, CONVEYOR_MODULE_UIV,
-            CONVEYOR_MODULE_UXV, CONVEYOR_MODULE_OpV, null
-    };
-
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_LV = registerElectricPiston(GTValues.LV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_MV = registerElectricPiston(GTValues.MV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_HV = registerElectricPiston(GTValues.HV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_EV = registerElectricPiston(GTValues.EV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_IV = registerElectricPiston(GTValues.IV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_LuV = registerElectricPiston(GTValues.LuV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_ZPM = registerElectricPiston(GTValues.ZPM);
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_UV = registerElectricPiston(GTValues.UV);
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_UHV = GTCEuAPI.isHighTier() ?
-            registerElectricPiston(GTValues.UHV) : null;
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_UEV = GTCEuAPI.isHighTier() ?
-            registerElectricPiston(GTValues.UEV) : null;
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_UIV = GTCEuAPI.isHighTier() ?
-            registerElectricPiston(GTValues.UIV) : null;
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_UXV = GTCEuAPI.isHighTier() ?
-            registerElectricPiston(GTValues.UXV) : null;
-    public static ItemEntry<ComponentItem> ELECTRIC_PISTON_OpV = GTCEuAPI.isHighTier() ?
-            registerElectricPiston(GTValues.OpV) : null;
-
-    private static ItemEntry<ComponentItem> registerElectricPiston(int tier) {
-        var builder = REGISTRATE
-                .item("%s_electric_piston".formatted(GTValues.VNL[tier]), ComponentItem::new)
-                .lang("%s Electric Piston".formatted(GTValues.VN[tier]))
-                .onRegister(attach(new TieredBehaviour(tier)));
-        if (tier <= GTValues.UV) builder.tag(CustomTags.ELECTRIC_PISTONS);
-        return builder.register();
-    }
-
-    @SuppressWarnings("unchecked")
-    public static final ItemEntry<ComponentItem>[] ELECTRIC_PISTONS = (ItemEntry<ComponentItem>[]) new ItemEntry[] {
-            null, ELECTRIC_PISTON_LV, ELECTRIC_PISTON_MV, ELECTRIC_PISTON_HV, ELECTRIC_PISTON_EV, ELECTRIC_PISTON_IV,
-            ELECTRIC_PISTON_LuV,
-            ELECTRIC_PISTON_ZPM, ELECTRIC_PISTON_UV, ELECTRIC_PISTON_UHV, ELECTRIC_PISTON_UEV, ELECTRIC_PISTON_UIV,
-            ELECTRIC_PISTON_UXV, ELECTRIC_PISTON_OpV, null
-    };
-
-    public static ItemEntry<ComponentItem> ROBOT_ARM_LV = registerRobotArm(GTValues.LV);
-    public static ItemEntry<ComponentItem> ROBOT_ARM_MV = registerRobotArm(GTValues.MV);
-    public static ItemEntry<ComponentItem> ROBOT_ARM_HV = registerRobotArm(GTValues.HV);
-    public static ItemEntry<ComponentItem> ROBOT_ARM_EV = registerRobotArm(GTValues.EV);
-    public static ItemEntry<ComponentItem> ROBOT_ARM_IV = registerRobotArm(GTValues.IV);
-    public static ItemEntry<ComponentItem> ROBOT_ARM_LuV = registerRobotArm(GTValues.LuV);
-    public static ItemEntry<ComponentItem> ROBOT_ARM_ZPM = registerRobotArm(GTValues.ZPM);
-    public static ItemEntry<ComponentItem> ROBOT_ARM_UV = registerRobotArm(GTValues.UV);
-    public static ItemEntry<ComponentItem> ROBOT_ARM_UHV = GTCEuAPI.isHighTier() ? registerRobotArm(GTValues.UHV) :
-            null;
-    public static ItemEntry<ComponentItem> ROBOT_ARM_UEV = GTCEuAPI.isHighTier() ? registerRobotArm(GTValues.UEV) :
-            null;
-    public static ItemEntry<ComponentItem> ROBOT_ARM_UIV = GTCEuAPI.isHighTier() ? registerRobotArm(GTValues.UIV) :
-            null;
-    public static ItemEntry<ComponentItem> ROBOT_ARM_UXV = GTCEuAPI.isHighTier() ? registerRobotArm(GTValues.UXV) :
-            null;
-    public static ItemEntry<ComponentItem> ROBOT_ARM_OpV = GTCEuAPI.isHighTier() ? registerRobotArm(GTValues.OpV) :
+            REGISTRATE.item("opv_fluid_regulator", ComponentItem::create)
+                    .lang("OpV Fluid Regulator")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_REGULATORS[12])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.fluid.regulator.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
+                                1280 * 64 * 64 * 4 / 20));
+                    })))
+                    .register() :
             null;
 
-    private static ItemEntry<ComponentItem> registerRobotArm(int tier) {
-        var builder = REGISTRATE.item("%s_robot_arm".formatted(GTValues.VNL[tier]), ComponentItem::new)
-                .lang("%s Robot Arm".formatted(GTValues.VN[tier]))
-                .onRegister(
-                        attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[tier]), new TieredBehaviour(tier)))
-                .onRegister(attach(new TooltipBehavior(lines -> {
-                    lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
-                    lines.add(itemRateTooltip(tier));
-                })));
-        if (tier <= GTValues.UV) builder.tag(CustomTags.ROBOT_ARMS);
-        return builder.register();
-    }
-
-    @SuppressWarnings("unchecked")
-    public static final ItemEntry<ComponentItem>[] ROBOT_ARMS = (ItemEntry<ComponentItem>[]) new ItemEntry[] {
-            null, ROBOT_ARM_LV, ROBOT_ARM_MV, ROBOT_ARM_HV, ROBOT_ARM_EV, ROBOT_ARM_IV, ROBOT_ARM_LuV,
-            ROBOT_ARM_ZPM, ROBOT_ARM_UV, ROBOT_ARM_UHV, ROBOT_ARM_UEV, ROBOT_ARM_UIV, ROBOT_ARM_UXV, ROBOT_ARM_OpV, null
-    };
-
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_LV = registerFieldGenerator(GTValues.LV);
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_MV = registerFieldGenerator(GTValues.MV);
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_HV = registerFieldGenerator(GTValues.HV);
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_EV = registerFieldGenerator(GTValues.EV);
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_IV = registerFieldGenerator(GTValues.IV);
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_LuV = registerFieldGenerator(GTValues.LuV);
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_ZPM = registerFieldGenerator(GTValues.ZPM);
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_UV = registerFieldGenerator(GTValues.UV);
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_UHV = GTCEuAPI.isHighTier() ?
-            registerFieldGenerator(GTValues.UHV) : null;
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_UEV = GTCEuAPI.isHighTier() ?
-            registerFieldGenerator(GTValues.UEV) : null;
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_UIV = GTCEuAPI.isHighTier() ?
-            registerFieldGenerator(GTValues.UIV) : null;
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_UXV = GTCEuAPI.isHighTier() ?
-            registerFieldGenerator(GTValues.UXV) : null;
-    public static ItemEntry<ComponentItem> FIELD_GENERATOR_OpV = GTCEuAPI.isHighTier() ?
-            registerFieldGenerator(GTValues.OpV) : null;
-
-    private static ItemEntry<ComponentItem> registerFieldGenerator(int tier) {
-        var builder = REGISTRATE
-                .item("%s_field_generator".formatted(GTValues.VNL[tier]), ComponentItem::new)
-                .lang("%s Field Generator".formatted(GTValues.VN[tier]))
-                .onRegister(attach(new TieredBehaviour(tier)));
-        if (tier <= GTValues.UV) builder.tag(CustomTags.FIELD_GENERATORS);
-        return builder.register();
-    }
-
-    @SuppressWarnings("unchecked")
-    public static final ItemEntry<ComponentItem>[] FIELD_GENERATORS = (ItemEntry<ComponentItem>[]) new ItemEntry[] {
-            null, FIELD_GENERATOR_LV, FIELD_GENERATOR_MV, FIELD_GENERATOR_HV, FIELD_GENERATOR_EV, FIELD_GENERATOR_IV,
-            FIELD_GENERATOR_LuV,
-            FIELD_GENERATOR_ZPM, FIELD_GENERATOR_UV, FIELD_GENERATOR_UHV, FIELD_GENERATOR_UEV, FIELD_GENERATOR_UIV,
-            FIELD_GENERATOR_UXV, FIELD_GENERATOR_OpV, null
-    };
-
-    public static ItemEntry<ComponentItem> EMITTER_LV = registerEmitter(GTValues.LV);
-    public static ItemEntry<ComponentItem> EMITTER_MV = registerEmitter(GTValues.MV);
-    public static ItemEntry<ComponentItem> EMITTER_HV = registerEmitter(GTValues.HV);
-    public static ItemEntry<ComponentItem> EMITTER_EV = registerEmitter(GTValues.EV);
-    public static ItemEntry<ComponentItem> EMITTER_IV = registerEmitter(GTValues.IV);
-    public static ItemEntry<ComponentItem> EMITTER_LuV = registerEmitter(GTValues.LuV);
-    public static ItemEntry<ComponentItem> EMITTER_ZPM = registerEmitter(GTValues.ZPM);
-    public static ItemEntry<ComponentItem> EMITTER_UV = registerEmitter(GTValues.UV);
-    public static ItemEntry<ComponentItem> EMITTER_UHV = GTCEuAPI.isHighTier() ? registerEmitter(GTValues.UHV) : null;
-    public static ItemEntry<ComponentItem> EMITTER_UEV = GTCEuAPI.isHighTier() ? registerEmitter(GTValues.UEV) : null;
-    public static ItemEntry<ComponentItem> EMITTER_UIV = GTCEuAPI.isHighTier() ? registerEmitter(GTValues.UIV) : null;
-    public static ItemEntry<ComponentItem> EMITTER_UXV = GTCEuAPI.isHighTier() ? registerEmitter(GTValues.UXV) : null;
-    public static ItemEntry<ComponentItem> EMITTER_OpV = GTCEuAPI.isHighTier() ? registerEmitter(GTValues.OpV) : null;
-
-    private static ItemEntry<ComponentItem> registerEmitter(int tier) {
-        var builder = REGISTRATE.item("%s_emitter".formatted(GTValues.VNL[tier]), ComponentItem::new)
-                .lang("%s Emitter".formatted(GTValues.VN[tier]))
-                .onRegister(attach(new TieredBehaviour(tier)));
-        if (tier <= GTValues.UV) builder.tag(CustomTags.EMITTERS);
-        return builder.register();
-    }
-
-    @SuppressWarnings("unchecked")
-    public static ItemEntry<ComponentItem>[] EMITTERS = (ItemEntry<ComponentItem>[]) new ItemEntry[] {
-            null, EMITTER_LV, EMITTER_MV, EMITTER_HV, EMITTER_EV, EMITTER_IV, EMITTER_LuV,
-            EMITTER_ZPM, EMITTER_UV, EMITTER_UHV, EMITTER_UEV, EMITTER_UIV, EMITTER_UXV, EMITTER_OpV, null
-    };
-
-    public static ItemEntry<ComponentItem> SENSOR_LV = registerSensor(GTValues.LV);
-    public static ItemEntry<ComponentItem> SENSOR_MV = registerSensor(GTValues.MV);
-    public static ItemEntry<ComponentItem> SENSOR_HV = registerSensor(GTValues.HV);
-    public static ItemEntry<ComponentItem> SENSOR_EV = registerSensor(GTValues.EV);
-    public static ItemEntry<ComponentItem> SENSOR_IV = registerSensor(GTValues.IV);
-    public static ItemEntry<ComponentItem> SENSOR_LuV = registerSensor(GTValues.LuV);
-    public static ItemEntry<ComponentItem> SENSOR_ZPM = registerSensor(GTValues.ZPM);
-    public static ItemEntry<ComponentItem> SENSOR_UV = registerSensor(GTValues.UV);
-    public static ItemEntry<ComponentItem> SENSOR_UHV = GTCEuAPI.isHighTier() ? registerSensor(GTValues.UHV) : null;
-    public static ItemEntry<ComponentItem> SENSOR_UEV = GTCEuAPI.isHighTier() ? registerSensor(GTValues.UEV) : null;
-    public static ItemEntry<ComponentItem> SENSOR_UIV = GTCEuAPI.isHighTier() ? registerSensor(GTValues.UIV) : null;
-    public static ItemEntry<ComponentItem> SENSOR_UXV = GTCEuAPI.isHighTier() ? registerSensor(GTValues.UXV) : null;
-    public static ItemEntry<ComponentItem> SENSOR_OpV = GTCEuAPI.isHighTier() ? registerSensor(GTValues.OpV) : null;
-
-    private static ItemEntry<ComponentItem> registerSensor(int tier) {
-        var builder = REGISTRATE.item("%s_sensor".formatted(GTValues.VNL[tier]), ComponentItem::new)
-                .lang("%s Sensor".formatted(GTValues.VN[tier]))
-                .onRegister(attach(new TieredBehaviour(tier)));
-        if (tier <= GTValues.UV) builder.tag(CustomTags.SENSORS);
-        return builder.register();
-    }
-
-    @SuppressWarnings("unchecked")
-    public static final ItemEntry<ComponentItem>[] SENSORS = (ItemEntry<ComponentItem>[]) new ItemEntry[] {
-            null, SENSOR_LV, SENSOR_MV, SENSOR_HV, SENSOR_EV, SENSOR_IV, SENSOR_LuV,
-            SENSOR_ZPM, SENSOR_UV, SENSOR_UHV, SENSOR_UEV, SENSOR_UIV, SENSOR_UXV, SENSOR_OpV, null
-    };
-
-    public static ItemEntry<ComponentItem> DYNAMITE = REGISTRATE.item("dynamite", ComponentItem::new)
+    public static ItemEntry<ComponentItem> DYNAMITE = REGISTRATE.item("dynamite", ComponentItem::create)
             .lang("Dynamite")
             .onRegister(attach(new DynamiteBehaviour()))
             .tab(TOOL.getKey())
             .register();
 
-    public static ItemEntry<ComponentItem> TOOL_DATA_STICK = REGISTRATE.item("data_stick", ComponentItem::new)
-            .lang("Data Stick").onRegister(attach(DataItemBehavior.INSTANCE))
-            .properties(p -> p.component(GTDataComponents.DATA_ITEM, new DataItem(false, 8)))
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_LV = REGISTRATE
+            .item("lv_conveyor_module", ComponentItem::create)
+            .lang("LV Conveyor Module")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[0])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate", 8));
+            })))
+            .tag(CustomTags.CONVEYOR_MODULES)
             .register();
-    public static ItemEntry<ComponentItem> TOOL_DATA_ORB = REGISTRATE.item("data_orb", ComponentItem::new)
-            .lang("Data Orb").onRegister(attach(DataItemBehavior.INSTANCE))
-            .properties(p -> p.component(GTDataComponents.DATA_ITEM, new DataItem(false, 64)))
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_MV = REGISTRATE
+            .item("mv_conveyor_module", ComponentItem::create)
+            .lang("MV Conveyor Module")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[1])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate", 32));
+            })))
+            .tag(CustomTags.CONVEYOR_MODULES)
             .register();
-    public static ItemEntry<ComponentItem> TOOL_DATA_MODULE = REGISTRATE.item("data_module", ComponentItem::new)
-            .lang("Data Module").onRegister(attach(DataItemBehavior.INSTANCE))
-            .properties(p -> p.component(GTDataComponents.DATA_ITEM, new DataItem(true, 256)))
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_HV = REGISTRATE
+            .item("hv_conveyor_module", ComponentItem::create)
+            .lang("HV Conveyor Module")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[2])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate", 64));
+            })))
+            .tag(CustomTags.CONVEYOR_MODULES)
+            .register();
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_EV = REGISTRATE
+            .item("ev_conveyor_module", ComponentItem::create)
+            .lang("EV Conveyor Module")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[3])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 3));
+            })))
+            .tag(CustomTags.CONVEYOR_MODULES)
+            .register();
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_IV = REGISTRATE
+            .item("iv_conveyor_module", ComponentItem::create)
+            .lang("IV Conveyor Module")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[4])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 8));
+            })))
+            .tag(CustomTags.CONVEYOR_MODULES)
+            .register();
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_LuV = REGISTRATE
+            .item("luv_conveyor_module", ComponentItem::create)
+            .lang("LuV Conveyor Module")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[5])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+            })))
+            .tag(CustomTags.CONVEYOR_MODULES)
+            .register();
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_ZPM = REGISTRATE
+            .item("zpm_conveyor_module", ComponentItem::create)
+            .lang("ZPM Conveyor Module")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[6])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+            })))
+            .tag(CustomTags.CONVEYOR_MODULES)
+            .register();
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UV = REGISTRATE
+            .item("uv_conveyor_module", ComponentItem::create)
+            .lang("UV Conveyor Module")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[7])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+            })))
+            .tag(CustomTags.CONVEYOR_MODULES)
+            .register();
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UHV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uhv_conveyor_module", ComponentItem::create)
+                    .lang("UHV Conveyor Module")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[8])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UEV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uev_conveyor_module", ComponentItem::create)
+                    .lang("UEV Conveyor Module")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[9])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UIV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uiv_conveyor_module", ComponentItem::create)
+                    .lang("UIV Conveyor Module")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[10])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_UXV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uxv_conveyor_module", ComponentItem::create)
+                    .lang("UXV Conveyor Module")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[11])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+    public static ItemEntry<ComponentItem> CONVEYOR_MODULE_OpV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("opv_conveyor_module", ComponentItem::create)
+                    .lang("OpV Conveyor Module")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.CONVEYORS[12])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.conveyor.module.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+
+    public static ItemEntry<Item> ELECTRIC_PISTON_LV = REGISTRATE.item("lv_electric_piston", Item::new)
+            .lang("LV Electric Piston")
+            .tag(CustomTags.ELECTRIC_PISTONS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_PISTON_MV = REGISTRATE.item("mv_electric_piston", Item::new)
+            .lang("MV Electric Piston")
+            .tag(CustomTags.ELECTRIC_PISTONS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_PISTON_HV = REGISTRATE.item("hv_electric_piston", Item::new)
+            .lang("HV Electric Piston")
+            .tag(CustomTags.ELECTRIC_PISTONS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_PISTON_EV = REGISTRATE.item("ev_electric_piston", Item::new)
+            .lang("EV Electric Piston")
+            .tag(CustomTags.ELECTRIC_PISTONS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_PISTON_IV = REGISTRATE.item("iv_electric_piston", Item::new)
+            .lang("IV Electric Piston")
+            .tag(CustomTags.ELECTRIC_PISTONS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_PISTON_LuV = REGISTRATE.item("luv_electric_piston", Item::new)
+            .lang("LuV Electric Piston")
+            .tag(CustomTags.ELECTRIC_PISTONS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_PISTON_ZPM = REGISTRATE.item("zpm_electric_piston", Item::new)
+            .lang("ZPM Electric Piston")
+            .tag(CustomTags.ELECTRIC_PISTONS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_PISTON_UV = REGISTRATE.item("uv_electric_piston", Item::new)
+            .lang("UV Electric Piston")
+            .tag(CustomTags.ELECTRIC_PISTONS)
+            .register();
+    public static ItemEntry<Item> ELECTRIC_PISTON_UHV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uhv_electric_piston", Item::new).lang("UHV Electric Piston")
+                    .register() :
+            null;
+    public static ItemEntry<Item> ELECTRIC_PISTON_UEV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uev_electric_piston", Item::new).lang("UEV Electric Piston")
+                    .register() :
+            null;
+    public static ItemEntry<Item> ELECTRIC_PISTON_UIV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uiv_electric_piston", Item::new).lang("UIV Electric Piston")
+                    .register() :
+            null;
+    public static ItemEntry<Item> ELECTRIC_PISTON_UXV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uxv_electric_piston", Item::new).lang("UXV Electric Piston")
+                    .register() :
+            null;
+    public static ItemEntry<Item> ELECTRIC_PISTON_OpV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("opv_electric_piston", Item::new).lang("OpV Electric Piston")
+                    .register() :
+            null;
+
+    public static ItemEntry<ComponentItem> ROBOT_ARM_LV = REGISTRATE.item("lv_robot_arm", ComponentItem::create)
+            .lang("LV Robot Arm")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[0])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate", 8));
+            })))
+            .tag(CustomTags.ROBOT_ARMS)
+            .register();
+    public static ItemEntry<ComponentItem> ROBOT_ARM_MV = REGISTRATE.item("mv_robot_arm", ComponentItem::create)
+            .lang("MV Robot Arm")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[1])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate", 32));
+            })))
+            .tag(CustomTags.ROBOT_ARMS)
+            .register();
+    public static ItemEntry<ComponentItem> ROBOT_ARM_HV = REGISTRATE.item("hv_robot_arm", ComponentItem::create)
+            .lang("HV Robot Arm")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[2])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate", 64));
+            })))
+            .tag(CustomTags.ROBOT_ARMS)
+            .register();
+    public static ItemEntry<ComponentItem> ROBOT_ARM_EV = REGISTRATE.item("ev_robot_arm", ComponentItem::create)
+            .lang("EV Robot Arm")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[3])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 3));
+            })))
+            .tag(CustomTags.ROBOT_ARMS)
+            .register();
+    public static ItemEntry<ComponentItem> ROBOT_ARM_IV = REGISTRATE.item("iv_robot_arm", ComponentItem::create)
+            .lang("IV Robot Arm")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[4])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 8));
+            })))
+            .tag(CustomTags.ROBOT_ARMS)
+            .register();
+    public static ItemEntry<ComponentItem> ROBOT_ARM_LuV = REGISTRATE.item("luv_robot_arm", ComponentItem::create)
+            .lang("LuV Robot Arm")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[5])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+            })))
+            .tag(CustomTags.ROBOT_ARMS)
+            .register();
+    public static ItemEntry<ComponentItem> ROBOT_ARM_ZPM = REGISTRATE.item("zpm_robot_arm", ComponentItem::create)
+            .lang("ZPM Robot Arm")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[6])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+            })))
+            .tag(CustomTags.ROBOT_ARMS)
+            .register();
+    public static ItemEntry<ComponentItem> ROBOT_ARM_UV = REGISTRATE.item("uv_robot_arm", ComponentItem::create)
+            .lang("UV Robot Arm")
+            .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[7])))
+            .onRegister(attach(new TooltipBehavior(lines -> {
+                lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+            })))
+            .tag(CustomTags.ROBOT_ARMS)
+            .register();
+    public static ItemEntry<ComponentItem> ROBOT_ARM_UHV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uhv_robot_arm", ComponentItem::create)
+                    .lang("UHV Robot Arm")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[8])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+    public static ItemEntry<ComponentItem> ROBOT_ARM_UEV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uev_robot_arm", ComponentItem::create)
+                    .lang("UEV Robot Arm")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[9])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+    public static ItemEntry<ComponentItem> ROBOT_ARM_UIV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uiv_robot_arm", ComponentItem::create)
+                    .lang("UIV Robot Arm")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[10])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+    public static ItemEntry<ComponentItem> ROBOT_ARM_UXV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uxv_robot_arm", ComponentItem::create)
+                    .lang("UXV Robot Arm")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[11])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+    public static ItemEntry<ComponentItem> ROBOT_ARM_OpV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("opv_robot_arm", ComponentItem::create)
+                    .lang("OpV Robot Arm")
+                    .onRegister(attach(new CoverPlaceBehavior(GTCovers.ROBOT_ARMS[12])))
+                    .onRegister(attach(new TooltipBehavior(lines -> {
+                        lines.add(Component.translatable("item.gtceu.robot.arm.tooltip"));
+                        lines.add(Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", 16));
+                    })))
+                    .register() :
+            null;
+
+    public static ItemEntry<Item> FIELD_GENERATOR_LV = REGISTRATE.item("lv_field_generator", Item::new)
+            .lang("LV Field Generator")
+            .tag(CustomTags.FIELD_GENERATORS)
+            .register();
+    public static ItemEntry<Item> FIELD_GENERATOR_MV = REGISTRATE.item("mv_field_generator", Item::new)
+            .lang("MV Field Generator")
+            .tag(CustomTags.FIELD_GENERATORS)
+            .register();
+    public static ItemEntry<Item> FIELD_GENERATOR_HV = REGISTRATE.item("hv_field_generator", Item::new)
+            .lang("HV Field Generator")
+            .tag(CustomTags.FIELD_GENERATORS)
+            .register();
+    public static ItemEntry<Item> FIELD_GENERATOR_EV = REGISTRATE.item("ev_field_generator", Item::new)
+            .lang("EV Field Generator")
+            .tag(CustomTags.FIELD_GENERATORS)
+            .register();
+    public static ItemEntry<Item> FIELD_GENERATOR_IV = REGISTRATE.item("iv_field_generator", Item::new)
+            .lang("IV Field Generator")
+            .tag(CustomTags.FIELD_GENERATORS)
+            .register();
+    public static ItemEntry<Item> FIELD_GENERATOR_LuV = REGISTRATE.item("luv_field_generator", Item::new)
+            .lang("LuV Field Generator")
+            .tag(CustomTags.FIELD_GENERATORS)
+            .register();
+    public static ItemEntry<Item> FIELD_GENERATOR_ZPM = REGISTRATE.item("zpm_field_generator", Item::new)
+            .lang("ZPM Field Generator")
+            .tag(CustomTags.FIELD_GENERATORS)
+            .register();
+    public static ItemEntry<Item> FIELD_GENERATOR_UV = REGISTRATE.item("uv_field_generator", Item::new)
+            .lang("UV Field Generator")
+            .tag(CustomTags.FIELD_GENERATORS)
+            .register();
+    public static ItemEntry<Item> FIELD_GENERATOR_UHV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uhv_field_generator", Item::new).lang("UHV Field Generator")
+                    .register() :
+            null;
+    public static ItemEntry<Item> FIELD_GENERATOR_UEV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uev_field_generator", Item::new).lang("UEV Field Generator")
+                    .register() :
+            null;
+    public static ItemEntry<Item> FIELD_GENERATOR_UIV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uiv_field_generator", Item::new).lang("UIV Field Generator")
+                    .register() :
+            null;
+    public static ItemEntry<Item> FIELD_GENERATOR_UXV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("uxv_field_generator", Item::new).lang("UXV Field Generator")
+                    .register() :
+            null;
+    public static ItemEntry<Item> FIELD_GENERATOR_OpV = GTCEuAPI.isHighTier() ?
+            REGISTRATE.item("opv_field_generator", Item::new).lang("OpV Field Generator")
+                    .register() :
+            null;
+
+    public static ItemEntry<Item> EMITTER_LV = REGISTRATE.item("lv_emitter", Item::new).lang("LV Emitter")
+            .tag(CustomTags.EMITTERS)
+            .register();
+    public static ItemEntry<Item> EMITTER_MV = REGISTRATE.item("mv_emitter", Item::new).lang("MV Emitter")
+            .tag(CustomTags.EMITTERS)
+            .register();
+    public static ItemEntry<Item> EMITTER_HV = REGISTRATE.item("hv_emitter", Item::new).lang("HV Emitter")
+            .tag(CustomTags.EMITTERS)
+            .register();
+    public static ItemEntry<Item> EMITTER_EV = REGISTRATE.item("ev_emitter", Item::new).lang("EV Emitter")
+            .tag(CustomTags.EMITTERS)
+            .register();
+    public static ItemEntry<Item> EMITTER_IV = REGISTRATE.item("iv_emitter", Item::new).lang("IV Emitter")
+            .tag(CustomTags.EMITTERS)
+            .register();
+    public static ItemEntry<Item> EMITTER_LuV = REGISTRATE.item("luv_emitter", Item::new).lang("LuV Emitter")
+            .tag(CustomTags.EMITTERS)
+            .register();
+    public static ItemEntry<Item> EMITTER_ZPM = REGISTRATE.item("zpm_emitter", Item::new).lang("ZPM Emitter")
+            .tag(CustomTags.EMITTERS)
+            .register();
+    public static ItemEntry<Item> EMITTER_UV = REGISTRATE.item("uv_emitter", Item::new).lang("UV Emitter")
+            .tag(CustomTags.EMITTERS)
+            .register();
+    public static ItemEntry<Item> EMITTER_UHV = GTCEuAPI.isHighTier() ? REGISTRATE.item("uhv_emitter", Item::new)
+            .lang("UHV Emitter")
+            .register() : null;
+    public static ItemEntry<Item> EMITTER_UEV = GTCEuAPI.isHighTier() ? REGISTRATE.item("uev_emitter", Item::new)
+            .lang("UEV Emitter")
+            .register() : null;
+    public static ItemEntry<Item> EMITTER_UIV = GTCEuAPI.isHighTier() ? REGISTRATE.item("uiv_emitter", Item::new)
+            .lang("UIV Emitter")
+            .register() : null;
+    public static ItemEntry<Item> EMITTER_UXV = GTCEuAPI.isHighTier() ? REGISTRATE.item("uxv_emitter", Item::new)
+            .lang("UXV Emitter")
+            .register() : null;
+    public static ItemEntry<Item> EMITTER_OpV = GTCEuAPI.isHighTier() ? REGISTRATE.item("opv_emitter", Item::new)
+            .lang("OpV Emitter")
+            .register() : null;
+
+    public static ItemEntry<Item> SENSOR_LV = REGISTRATE.item("lv_sensor", Item::new).lang("LV Sensor")
+            .tag(CustomTags.SENSORS)
+            .register();
+    public static ItemEntry<Item> SENSOR_MV = REGISTRATE.item("mv_sensor", Item::new).lang("MV Sensor")
+            .tag(CustomTags.SENSORS)
+            .register();
+    public static ItemEntry<Item> SENSOR_HV = REGISTRATE.item("hv_sensor", Item::new).lang("HV Sensor")
+            .tag(CustomTags.SENSORS)
+            .register();
+    public static ItemEntry<Item> SENSOR_EV = REGISTRATE.item("ev_sensor", Item::new).lang("EV Sensor")
+            .tag(CustomTags.SENSORS)
+            .register();
+    public static ItemEntry<Item> SENSOR_IV = REGISTRATE.item("iv_sensor", Item::new).lang("IV Sensor")
+            .tag(CustomTags.SENSORS)
+            .register();
+    public static ItemEntry<Item> SENSOR_LuV = REGISTRATE.item("luv_sensor", Item::new).lang("LuV Sensor")
+            .tag(CustomTags.SENSORS)
+            .register();
+    public static ItemEntry<Item> SENSOR_ZPM = REGISTRATE.item("zpm_sensor", Item::new).lang("ZPM Sensor")
+            .tag(CustomTags.SENSORS)
+            .register();
+    public static ItemEntry<Item> SENSOR_UV = REGISTRATE.item("uv_sensor", Item::new).lang("UV Sensor")
+            .tag(CustomTags.SENSORS)
+            .register();
+    public static ItemEntry<Item> SENSOR_UHV = GTCEuAPI.isHighTier() ? REGISTRATE.item("uhv_sensor", Item::new)
+            .lang("UHV Sensor")
+            .register() : null;
+    public static ItemEntry<Item> SENSOR_UEV = GTCEuAPI.isHighTier() ? REGISTRATE.item("uev_sensor", Item::new)
+            .lang("UEV Sensor")
+            .register() : null;
+    public static ItemEntry<Item> SENSOR_UIV = GTCEuAPI.isHighTier() ? REGISTRATE.item("uiv_sensor", Item::new)
+            .lang("UIV Sensor")
+            .register() : null;
+    public static ItemEntry<Item> SENSOR_UXV = GTCEuAPI.isHighTier() ? REGISTRATE.item("uxv_sensor", Item::new)
+            .lang("UXV Sensor")
+            .register() : null;
+    public static ItemEntry<Item> SENSOR_OpV = GTCEuAPI.isHighTier() ? REGISTRATE.item("opv_sensor", Item::new)
+            .lang("OpV Sensor")
+            .register() : null;
+
+    public static ItemEntry<ComponentItem> TOOL_DATA_STICK = REGISTRATE.item("data_stick", ComponentItem::create)
+            .lang("Data Stick").onRegister(attach(new DataItemBehavior(false, 8)))
+            .register();
+    public static ItemEntry<ComponentItem> TOOL_DATA_ORB = REGISTRATE.item("data_orb", ComponentItem::create)
+            .lang("Data Orb").onRegister(attach(new DataItemBehavior(false, 64)))
+            .register();
+    public static ItemEntry<ComponentItem> TOOL_DATA_MODULE = REGISTRATE.item("data_module", ComponentItem::create)
+            .lang("Data Module").onRegister(attach(new DataItemBehavior(true, 256)))
             .register();
 
-    public static final Map<DyeColor, ItemEntry<Item>> GLASS_LENSES = new HashMap<>();
+    public static final Map<MarkerMaterial, ItemEntry<Item>> GLASS_LENSES = new HashMap<>();
 
     static {
-
-        for (DyeColor color : DyeColor.values()) {
-            if (color == DyeColor.WHITE) continue;
-            GLASS_LENSES.put(color,
-                    REGISTRATE.item(String.format("%s_glass_lens", color.getName()), Item::new)
-                            .lang("Glass Lens (%s)".formatted(toEnglishName(color.getName())))
-                            .tag(CustomTags.LENSES, CustomTags.GLASS_LENS)
-                            .tag(TagUtil.createItemTag("lenses/" + color.getName()))
-                            .register());
+        for (int i = 0; i < MarkerMaterials.Color.VALUES.length; i++) {
+            MarkerMaterial color = MarkerMaterials.Color.VALUES[i];
+            if (color != MarkerMaterials.Color.White) {
+                GLASS_LENSES.put(color, REGISTRATE.item(String.format("%s_glass_lens", color.getName()), Item::new)
+                        .lang("Glass Lens (%s)".formatted(toEnglishName(color.getName())))
+                        .transform(unificationItem(TagPrefix.lens, color))
+                        .register());
+            }
         }
     }
 
@@ -1214,7 +1626,7 @@ public class GTItems {
     public static ItemEntry<Item> VACUUM_TUBE = REGISTRATE.item("vacuum_tube", Item::new).lang("Vacuum Tube")
             .tag(CustomTags.ULV_CIRCUITS).register();
     public static ItemEntry<Item> GLASS_TUBE = REGISTRATE.item("glass_tube", Item::new).lang("Glass Tube")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Glass, GTValues.M))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Glass, GTValues.M))))
             .register();
     public static ItemEntry<Item> TRANSISTOR = REGISTRATE.item("transistor", Item::new).lang("Transistor")
             .tag(CustomTags.TRANSISTORS)
@@ -1347,21 +1759,21 @@ public class GTItems {
 
     public static ItemEntry<Item> COMPONENT_GRINDER_DIAMOND = REGISTRATE.item("diamond_grinding_head", Item::new)
             .lang("Diamond Grinding Head")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 8),
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 8),
                     new MaterialStack(GTMaterials.Diamond, GTValues.M * 5))))
             .register();
     public static ItemEntry<Item> COMPONENT_GRINDER_TUNGSTEN = REGISTRATE.item("tungsten_grinding_head", Item::new)
             .lang("Tungsten Grinding Head")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Tungsten, GTValues.M * 4),
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Tungsten, GTValues.M * 4),
                     new MaterialStack(GTMaterials.VanadiumSteel, GTValues.M * 8),
                     new MaterialStack(GTMaterials.Diamond, GTValues.M))))
             .register();
 
     public static ItemEntry<Item> IRON_MINECART_WHEELS = REGISTRATE.item("iron_minecart_wheels", Item::new)
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Iron, GTValues.M))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Iron, GTValues.M))))
             .register();
     public static ItemEntry<Item> STEEL_MINECART_WHEELS = REGISTRATE.item("steel_minecart_wheels", Item::new)
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M))))
             .register();
 
     public static ItemEntry<Item> QUANTUM_EYE = REGISTRATE.item("quantum_eye", Item::new).lang("Quantum Eye")
@@ -1375,203 +1787,170 @@ public class GTItems {
     // *********** COVERS ***********//
     /////////////////////////////////////////
 
-    public static ItemEntry<ComponentItem> ITEM_FILTER = REGISTRATE.item("item_filter", ComponentItem::new)
-            .onRegister(attach(
-                    new FilterBehaviour<>(ItemStack.class, SimpleItemFilter::new,
-                            GTDataComponents.SIMPLE_ITEM_FILTER),
+    public static ItemEntry<ComponentItem> ITEM_FILTER = REGISTRATE.item("item_filter", ComponentItem::create)
+            .onRegister(attach(new ItemFilterBehaviour(SimpleItemFilter::loadFilter),
                     new CoverPlaceBehavior(GTCovers.ITEM_FILTER)))
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 2),
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 2),
                     new MaterialStack(GTMaterials.Steel, GTValues.M))))
             .register();
     public static ItemEntry<ComponentItem> TAG_FILTER = REGISTRATE
-            .item("item_tag_filter", ComponentItem::new)
+            .item("item_tag_filter", ComponentItem::create)
             .lang("Item Tag Filter")
-            .onRegister(attach(
-                    new FilterBehaviour<>(ItemStack.class,
-                            () -> new TagFilter<>(ItemStack::getItem, ItemStack::getTags),
-                            GTDataComponents.ITEM_TAG_FILTER),
+            .onRegister(attach(new ItemFilterBehaviour(TagItemFilter::loadFilter),
                     new CoverPlaceBehavior(GTCovers.ITEM_FILTER)))
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 2))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 2))))
             .register();
     public static ItemEntry<ComponentItem> SMART_ITEM_FILTER = REGISTRATE
-            .item("smart_item_filter", ComponentItem::new)
+            .item("item_smart_filter", ComponentItem::create)
             .lang("Smart Item Filter")
-            .onRegister(attach(
-                    new FilterBehaviour<>(ItemStack.class, SmartItemFilter::new,
-                            GTDataComponents.SMART_ITEM_FILTER),
+            .onRegister(attach(new ItemFilterBehaviour(SmartItemFilter::loadFilter),
                     new CoverPlaceBehavior(GTCovers.ITEM_FILTER)))
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 3 / 2))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 3 / 2))))
             .register();
-    public static ItemEntry<ComponentItem> FLUID_FILTER = REGISTRATE.item("fluid_filter", ComponentItem::new)
-            .onRegister(attach(
-                    new FilterBehaviour<>(FluidStack.class, SimpleFluidFilter::new,
-                            GTDataComponents.SIMPLE_FLUID_FILTER),
+    public static ItemEntry<ComponentItem> FLUID_FILTER = REGISTRATE.item("fluid_filter", ComponentItem::create)
+            .onRegister(attach(new FluidFilterBehaviour(SimpleFluidFilter::loadFilter),
                     new CoverPlaceBehavior(GTCovers.FLUID_FILTER)))
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 2))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 2))))
             .register();
-    public static ItemEntry<ComponentItem> TAG_FLUID_FILTER = REGISTRATE
-            .item("fluid_tag_filter", ComponentItem::new)
+    public static ItemEntry<ComponentItem> TAG_FLUID_FILTER = REGISTRATE.item("fluid_tag_filter", ComponentItem::create)
             .lang("Fluid Tag Filter")
-            .onRegister(attach(
-                    new FilterBehaviour<>(FluidStack.class, () -> new TagFilter<>(FluidStack::getFluid,
-                            f -> f.getFluid().defaultFluidState().getTags()), GTDataComponents.FLUID_TAG_FILTER),
+            .onRegister(attach(new FluidFilterBehaviour(TagFluidFilter::loadFilter),
                     new CoverPlaceBehavior(GTCovers.FLUID_FILTER)))
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 3 / 2))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Zinc, GTValues.M * 3 / 2))))
             .register();
-
-    public static ItemEntry<ComponentItem> COMPOSITE_ITEM_FILTER = REGISTRATE
-            .item("composite_item_filter", ComponentItem::new)
-            .lang("Composite Item Filter")
-            .onRegister(attach(
-                    new FilterBehaviour<>(ItemStack.class, () -> new CompositeFilter<>(ItemStack.class),
-                            GTDataComponents.COMPOSITE_ITEM_FILTER),
-                    new CoverPlaceBehavior(GTCovers.ITEM_FILTER)))
-            .register();
-
-    public static ItemEntry<ComponentItem> COMPOSITE_FLUID_FILTER = REGISTRATE
-            .item("composite_fluid_filter", ComponentItem::new)
-            .lang("Composite Fluid Filter")
-            .onRegister(attach(
-                    new FilterBehaviour<>(FluidStack.class, () -> new CompositeFilter<>(FluidStack.class),
-                            GTDataComponents.COMPOSITE_FLUID_FILTER),
-                    new CoverPlaceBehavior(GTCovers.ITEM_FILTER)))
-            .register();
-
     public static ItemEntry<ComponentItem> COVER_WIRELESS_TRANSMITTER = REGISTRATE
-            .item("wireless_transmitter_cover", ComponentItem::new)
+            .item("wireless_transmitter_cover", ComponentItem::create)
             .lang("Wireless Transmitter")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.WIRELESS_TRANSMITTER)))
             .register();
 
     public static ItemEntry<ComponentItem> COVER_MACHINE_CONTROLLER = REGISTRATE
-            .item("machine_controller_cover", ComponentItem::new)
+            .item("machine_controller_cover", ComponentItem::create)
             .lang("Machine Controller")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.MACHINE_CONTROLLER)))
             .register();
 
     public static ItemEntry<ComponentItem> COVER_ACTIVITY_DETECTOR = REGISTRATE
-            .item("activity_detector_cover", ComponentItem::new)
+            .item("activity_detector_cover", ComponentItem::create)
             .lang("Activity Detector")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ACTIVITY_DETECTOR)))
             .register();
     public static ItemEntry<ComponentItem> COVER_ACTIVITY_DETECTOR_ADVANCED = REGISTRATE
-            .item("advanced_activity_detector_cover", ComponentItem::new)
+            .item("advanced_activity_detector_cover", ComponentItem::create)
             .lang("Advanced Activity Detector")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ACTIVITY_DETECTOR_ADVANCED)))
             .register();
     public static ItemEntry<ComponentItem> COVER_FLUID_DETECTOR = REGISTRATE
-            .item("fluid_detector_cover", ComponentItem::new)
+            .item("fluid_detector_cover", ComponentItem::create)
             .lang("Fluid Detector")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_DETECTOR)))
             .register();
     public static ItemEntry<ComponentItem> COVER_FLUID_DETECTOR_ADVANCED = REGISTRATE
-            .item("advanced_fluid_detector_cover", ComponentItem::new)
+            .item("advanced_fluid_detector_cover", ComponentItem::create)
             .lang("Advanced Fluid Detector")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_DETECTOR_ADVANCED)))
             .register();
     public static ItemEntry<ComponentItem> COVER_ITEM_DETECTOR = REGISTRATE
-            .item("item_detector_cover", ComponentItem::new)
+            .item("item_detector_cover", ComponentItem::create)
             .lang("Item Detector")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ITEM_DETECTOR)))
             .register();
     public static ItemEntry<ComponentItem> COVER_ITEM_DETECTOR_ADVANCED = REGISTRATE
-            .item("advanced_item_detector_cover", ComponentItem::new)
+            .item("advanced_item_detector_cover", ComponentItem::create)
             .lang("Advanced Item Detector")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ITEM_DETECTOR_ADVANCED)))
             .register();
     public static ItemEntry<ComponentItem> COVER_ENERGY_DETECTOR = REGISTRATE
-            .item("energy_detector_cover", ComponentItem::new)
+            .item("energy_detector_cover", ComponentItem::create)
             .lang("Energy Detector")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ENERGY_DETECTOR)))
             .register();
     public static ItemEntry<ComponentItem> COVER_ENERGY_DETECTOR_ADVANCED = REGISTRATE
-            .item("advanced_energy_detector_cover", ComponentItem::new)
+            .item("advanced_energy_detector_cover", ComponentItem::create)
             .lang("Advanced Energy Detector")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ENERGY_DETECTOR_ADVANCED)))
             .register();
     public static ItemEntry<ComponentItem> COVER_MAINTENANCE_DETECTOR = REGISTRATE
-            .item("maintenance_detector_cover", ComponentItem::new)
+            .item("maintenance_detector_cover", ComponentItem::create)
             .lang("Maintenance Detector")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.MAINTENANCE_DETECTOR)))
             .register();
 
     public static ItemEntry<ComponentItem> COVER_SCREEN = REGISTRATE
-            .item("computer_monitor_cover", ComponentItem::new)
+            .item("computer_monitor_cover", ComponentItem::create)
             .lang("Computer Monitor")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.COMPUTER_MONITOR)))
             .register();
     public static ItemEntry<ComponentItem> COVER_STORAGE = REGISTRATE
-            .item("storage_cover", ComponentItem::new)
+            .item("storage_cover", ComponentItem::create)
             .lang("Storage Cover")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.COVER_STORAGE)))
             .register();
     public static ItemEntry<ComponentItem> COVER_SHUTTER = REGISTRATE
-            .item("shutter_module_cover", ComponentItem::new)
+            .item("shutter_module_cover", ComponentItem::create)
             .lang("Shutter Module")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.SHUTTER)))
             .register();
 
     public static ItemEntry<ComponentItem> COVER_INFINITE_WATER = REGISTRATE
-            .item("infinite_water_cover", ComponentItem::new)
+            .item("infinite_water_cover", ComponentItem::create)
             .lang("Infinite Water Cover")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.add(Component.translatable("gtceu.universal.tooltip.produces_fluid", 16_000 / 20));
             }), new CoverPlaceBehavior(GTCovers.INFINITE_WATER))).register();
 
     public static ItemEntry<ComponentItem> COVER_ENDER_FLUID_LINK = REGISTRATE
-            .item("ender_fluid_link_cover", ComponentItem::new)
+            .item("ender_fluid_link_cover", ComponentItem::create)
             .lang("Ender Fluid Link")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ENDER_FLUID_LINK)))
             .register();
 
     public static ItemEntry<ComponentItem> COVER_ENDER_ITEM_LINK = REGISTRATE
-            .item("ender_item_link_cover", ComponentItem::new)
+            .item("ender_item_link_cover", ComponentItem::create)
             .lang("Ender Item Link")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ENDER_ITEM_LINK)))
             .register();
     public static ItemEntry<ComponentItem> COVER_ENDER_REDSTONE_LINK = REGISTRATE
-            .item("ender_redstone_link_cover", ComponentItem::new)
+            .item("ender_redstone_link_cover", ComponentItem::create)
             .lang("Ender Redstone Link")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ENDER_REDSTONE_LINK)))
             .register();
 
     public static ItemEntry<ComponentItem> COVER_FLUID_VOIDING = REGISTRATE
-            .item("fluid_voiding_cover", ComponentItem::new)
+            .item("fluid_voiding_cover", ComponentItem::create)
             .lang("Fluid Voiding Cover")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_VOIDING)))
             .register();
     public static ItemEntry<ComponentItem> COVER_FLUID_VOIDING_ADVANCED = REGISTRATE
-            .item("advanced_fluid_voiding_cover", ComponentItem::new)
+            .item("advanced_fluid_voiding_cover", ComponentItem::create)
             .lang("Advanced Fluid Voiding Cover")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.FLUID_VOIDING_ADVANCED)))
             .register();
     public static ItemEntry<ComponentItem> COVER_ITEM_VOIDING = REGISTRATE
-            .item("item_voiding_cover", ComponentItem::new)
+            .item("item_voiding_cover", ComponentItem::create)
             .lang("Item Voiding Cover")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ITEM_VOIDING)))
             .register();
     public static ItemEntry<ComponentItem> COVER_ITEM_VOIDING_ADVANCED = REGISTRATE
-            .item("advanced_item_voiding_cover", ComponentItem::new)
+            .item("advanced_item_voiding_cover", ComponentItem::create)
             .lang("Advanced Item Voiding Cover")
             .onRegister(attach(new CoverPlaceBehavior(GTCovers.ITEM_VOIDING_ADVANCED)))
             .register();
 
-    public static ItemEntry<ComponentItem> COVER_FACADE = REGISTRATE.item("facade_cover", ComponentItem::new)
+    public static ItemEntry<ComponentItem> COVER_FACADE = REGISTRATE.item("facade_cover", ComponentItem::create)
             .lang("%s Cover Facade")
             .onRegister(attach(new FacadeItemBehaviour(), new CoverPlaceBehavior(GTCovers.FACADE)))
             .model(NonNullBiConsumer.noop())
             .register();
 
     // Solar Panels: ID 331-346
-    public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL = REGISTRATE.item("solar_panel", ComponentItem::new)
+    public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL = REGISTRATE.item("solar_panel", ComponentItem::create)
             .lang("Solar Panel").onRegister(attach(new TooltipBehavior(lines -> {
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", 1, GTValues.VNF[GTValues.ULV]));
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL_BASIC)))
             .register();
     public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL_ULV = REGISTRATE
-            .item("ulv_solar_panel", ComponentItem::new).lang("Ultra Low Voltage Solar Panel")
+            .item("ulv_solar_panel", ComponentItem::create).lang("Ultra Low Voltage Solar Panel")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.addAll(LangHandler.getMultiLang("item.gtceu.solar_panel.tooltip"));
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", GTValues.V[GTValues.ULV],
@@ -1579,7 +1958,7 @@ public class GTItems {
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL[0])))
             .register();
     public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL_LV = REGISTRATE
-            .item("lv_solar_panel", ComponentItem::new).lang("Low Voltage Solar Panel")
+            .item("lv_solar_panel", ComponentItem::create).lang("Low Voltage Solar Panel")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.addAll(LangHandler.getMultiLang("item.gtceu.solar_panel.tooltip"));
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", GTValues.V[GTValues.LV],
@@ -1587,7 +1966,7 @@ public class GTItems {
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL[1])))
             .register();
     public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL_MV = REGISTRATE
-            .item("mv_solar_panel", ComponentItem::new).lang("Medium Voltage Solar Panel")
+            .item("mv_solar_panel", ComponentItem::create).lang("Medium Voltage Solar Panel")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.addAll(LangHandler.getMultiLang("item.gtceu.solar_panel.tooltip"));
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", GTValues.V[GTValues.MV],
@@ -1595,7 +1974,7 @@ public class GTItems {
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL[2])))
             .register();
     public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL_HV = REGISTRATE
-            .item("hv_solar_panel", ComponentItem::new).lang("High Voltage Solar Panel")
+            .item("hv_solar_panel", ComponentItem::create).lang("High Voltage Solar Panel")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.addAll(LangHandler.getMultiLang("item.gtceu.solar_panel.tooltip"));
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", GTValues.V[GTValues.HV],
@@ -1603,7 +1982,7 @@ public class GTItems {
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL[3])))
             .register();
     public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL_EV = REGISTRATE
-            .item("ev_solar_panel", ComponentItem::new).lang("Extreme Voltage Solar Panel")
+            .item("ev_solar_panel", ComponentItem::create).lang("Extreme Voltage Solar Panel")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.addAll(LangHandler.getMultiLang("item.gtceu.solar_panel.tooltip"));
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", GTValues.V[GTValues.EV],
@@ -1611,7 +1990,7 @@ public class GTItems {
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL[4])))
             .register();
     public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL_IV = REGISTRATE
-            .item("iv_solar_panel", ComponentItem::new).lang("Insane Voltage Solar Panel")
+            .item("iv_solar_panel", ComponentItem::create).lang("Insane Voltage Solar Panel")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.addAll(LangHandler.getMultiLang("item.gtceu.solar_panel.tooltip"));
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", GTValues.V[GTValues.IV],
@@ -1619,7 +1998,7 @@ public class GTItems {
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL[5])))
             .register();
     public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL_LuV = REGISTRATE
-            .item("luv_solar_panel", ComponentItem::new).lang("Ludicrous Voltage Solar Panel")
+            .item("luv_solar_panel", ComponentItem::create).lang("Ludicrous Voltage Solar Panel")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.addAll(LangHandler.getMultiLang("item.gtceu.solar_panel.tooltip"));
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", GTValues.V[GTValues.LuV],
@@ -1627,7 +2006,7 @@ public class GTItems {
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL[6])))
             .register();
     public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL_ZPM = REGISTRATE
-            .item("zpm_solar_panel", ComponentItem::new).lang("Zero Point Module Solar Panel")
+            .item("zpm_solar_panel", ComponentItem::create).lang("Zero Point Module Solar Panel")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.addAll(LangHandler.getMultiLang("item.gtceu.solar_panel.tooltip"));
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", GTValues.V[GTValues.ZPM],
@@ -1635,7 +2014,7 @@ public class GTItems {
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL[7])))
             .register();
     public static ItemEntry<ComponentItem> COVER_SOLAR_PANEL_UV = REGISTRATE
-            .item("uv_solar_panel", ComponentItem::new).lang("Ultimate Voltage Solar Panel")
+            .item("uv_solar_panel", ComponentItem::create).lang("Ultimate Voltage Solar Panel")
             .onRegister(attach(new TooltipBehavior(lines -> {
                 lines.addAll(LangHandler.getMultiLang("item.gtceu.solar_panel.tooltip"));
                 lines.add(Component.translatable("gtceu.universal.tooltip.voltage_out", GTValues.V[GTValues.UV],
@@ -1643,26 +2022,31 @@ public class GTItems {
             }))).onRegister(attach(new CoverPlaceBehavior(GTCovers.SOLAR_PANEL[8])))
             .register();
 
+    // Plugin
+    public static ItemEntry<Item> PLUGIN_TEXT;
+    public static ItemEntry<Item> PLUGIN_ONLINE_PIC;
+    public static ItemEntry<Item> PLUGIN_FAKE_GUI;
+    public static ItemEntry<Item> PLUGIN_ADVANCED_MONITOR;
+
     public static ItemEntry<ComponentItem> PROGRAMMED_CIRCUIT = REGISTRATE
-            .item("programmed_circuit", ComponentItem::new)
+            .item("programmed_circuit", ComponentItem::create)
             .lang("Programmed Circuit")
             .model(overrideModel(GTCEu.id("circuit"), 33))
             .onRegister(modelPredicate(GTCEu.id("circuit"),
                     (itemStack) -> IntCircuitBehaviour.getCircuitConfiguration(itemStack) / 100f))
             .onRegister(attach(new IntCircuitBehaviour()))
-            .tag(CustomTags.SKIP_ITEM_DETECTOR)
             .register();
 
     // public static ItemEntry<ComponentItem> FOAM_SPRAYER = REGISTRATE.item("foam_sprayer",
-    // ComponentItem::new).onRegister(attach(new FoamSprayerBehavior()).setMaxStackSize(1);
+    // ComponentItem::create).onRegister(attach(new FoamSprayerBehavior()).setMaxStackSize(1);
     public static ItemEntry<Item> GELLED_TOLUENE = REGISTRATE.item("gelled_toluene", Item::new)
             .register();
 
-    public static ItemEntry<ComponentItem> BOTTLE_PURPLE_DRINK = REGISTRATE.item("purple_drink", ComponentItem::new)
+    public static ItemEntry<ComponentItem> BOTTLE_PURPLE_DRINK = REGISTRATE.item("purple_drink", ComponentItem::create)
             .lang("Purple Drink")
             .onRegister(attach(new FoodStats(GTFoods.DRINK, true, Items.GLASS_BOTTLE::getDefaultInstance)))
             .register();
-    public static ItemEntry<ComponentItem> DOUGH = REGISTRATE.item("dough", ComponentItem::new)
+    public static ItemEntry<ComponentItem> DOUGH = REGISTRATE.item("dough", ComponentItem::create)
             .lang("Dough")
             .onRegister(attach(new FoodStats(
                     new FoodProperties.Builder().nutrition(1)
@@ -1671,40 +2055,40 @@ public class GTItems {
                             .build())))
             .tag(CustomTags.WHEAT_DOUGHS)
             .register();
-    public static ItemEntry<ComponentItem> PLANT_BALL = REGISTRATE.item("plant_ball", ComponentItem::new)
-            .dataMap(NeoForgeDataMaps.FURNACE_FUELS, new FurnaceFuel(75)).register();
-    public static ItemEntry<ComponentItem> STICKY_RESIN = REGISTRATE.item("sticky_resin", ComponentItem::new)
-            .lang("Sticky Resin").dataMap(NeoForgeDataMaps.FURNACE_FUELS, new FurnaceFuel(200)).register();
-    public static ItemEntry<ComponentItem> BIO_CHAFF = REGISTRATE.item("bio_chaff", ComponentItem::new)
-            .dataMap(NeoForgeDataMaps.FURNACE_FUELS, new FurnaceFuel(200)).register();
+    public static ItemEntry<ComponentItem> PLANT_BALL = REGISTRATE.item("plant_ball", ComponentItem::create)
+            .onRegister(burnTime(75)).register();
+    public static ItemEntry<ComponentItem> STICKY_RESIN = REGISTRATE.item("sticky_resin", ComponentItem::create)
+            .lang("Sticky Resin").onRegister(burnTime(200)).register();
+    public static ItemEntry<ComponentItem> BIO_CHAFF = REGISTRATE.item("bio_chaff", ComponentItem::create)
+            .onRegister(burnTime(200)).register();
     public static ItemEntry<Item> ENERGIUM_DUST = REGISTRATE.item("energium_dust", Item::new)
             .register();
 
-    public static ItemEntry<ComponentItem> POWER_UNIT_LV = REGISTRATE.item("lv_power_unit", ComponentItem::new)
+    public static ItemEntry<ComponentItem> POWER_UNIT_LV = REGISTRATE.item("lv_power_unit", ComponentItem::create)
             .lang("LV Power Unit")
             .properties(p -> p.stacksTo(8))
             .model((ctx, prov) -> prov.generated(ctx, prov.modLoc("item/tools/power_unit_lv")))
             .onRegister(attach(ElectricStats.createElectricItem(100000L, GTValues.LV)))
             .register();
-    public static ItemEntry<ComponentItem> POWER_UNIT_MV = REGISTRATE.item("mv_power_unit", ComponentItem::new)
+    public static ItemEntry<ComponentItem> POWER_UNIT_MV = REGISTRATE.item("mv_power_unit", ComponentItem::create)
             .lang("MV Power Unit")
             .properties(p -> p.stacksTo(8))
             .model((ctx, prov) -> prov.generated(ctx, prov.modLoc("item/tools/power_unit_mv")))
             .onRegister(attach(ElectricStats.createElectricItem(400000L, GTValues.MV)))
             .register();
-    public static ItemEntry<ComponentItem> POWER_UNIT_HV = REGISTRATE.item("hv_power_unit", ComponentItem::new)
+    public static ItemEntry<ComponentItem> POWER_UNIT_HV = REGISTRATE.item("hv_power_unit", ComponentItem::create)
             .lang("HV Power Unit")
             .properties(p -> p.stacksTo(8))
             .model((ctx, prov) -> prov.generated(ctx, prov.modLoc("item/tools/power_unit_hv")))
             .onRegister(attach(ElectricStats.createElectricItem(1600000L, GTValues.HV)))
             .register();
-    public static ItemEntry<ComponentItem> POWER_UNIT_EV = REGISTRATE.item("ev_power_unit", ComponentItem::new)
+    public static ItemEntry<ComponentItem> POWER_UNIT_EV = REGISTRATE.item("ev_power_unit", ComponentItem::create)
             .lang("EV Power Unit")
             .properties(p -> p.stacksTo(8))
             .model((ctx, prov) -> prov.generated(ctx, prov.modLoc("item/tools/power_unit_ev")))
             .onRegister(attach(ElectricStats.createElectricItem(6400000L, GTValues.EV)))
             .register();
-    public static ItemEntry<ComponentItem> POWER_UNIT_IV = REGISTRATE.item("iv_power_unit", ComponentItem::new)
+    public static ItemEntry<ComponentItem> POWER_UNIT_IV = REGISTRATE.item("iv_power_unit", ComponentItem::create)
             .lang("IV Power Unit")
             .properties(p -> p.stacksTo(8))
             .model((ctx, prov) -> prov.generated(ctx, prov.modLoc("item/tools/power_unit_iv")))
@@ -1716,7 +2100,7 @@ public class GTItems {
             .properties(p -> p.stacksTo(1))
             .register();
     // TODO add more medications for specific conditions & then remove them from paracetamol
-    public static ItemEntry<ComponentItem> PARACETAMOL_PILL = REGISTRATE.item("paracetamol_pill", ComponentItem::new)
+    public static ItemEntry<ComponentItem> PARACETAMOL_PILL = REGISTRATE.item("paracetamol_pill", ComponentItem::create)
             .lang("Paracetamol Pill")
             .properties(p -> p.food(GTFoods.ANTIDOTE))
             .onRegister(attach(new AntidoteBehavior(10,
@@ -1727,13 +2111,13 @@ public class GTItems {
                     GTMedicalConditions.METHANOL_POISONING,
                     GTMedicalConditions.CARBON_MONOXIDE_POISONING)))
             .register();
-    public static ItemEntry<ComponentItem> RAD_AWAY_PILL = REGISTRATE.item("rad_away_pill", ComponentItem::new)
+    public static ItemEntry<ComponentItem> RAD_AWAY_PILL = REGISTRATE.item("rad_away_pill", ComponentItem::create)
             .lang("RadAway™ Pill")
             .properties(p -> p.food(GTFoods.ANTIDOTE))
             .onRegister(attach(new AntidoteBehavior(50, GTMedicalConditions.CARCINOGEN)))
             .register();
 
-    public static ItemEntry<ComponentItem> NANO_SABER = REGISTRATE.item("nano_saber", ComponentItem::new)
+    public static ItemEntry<ComponentItem> NANO_SABER = REGISTRATE.item("nano_saber", ComponentItem::create)
             .lang("Nano Saber")
             .properties(p -> p.stacksTo(1))
             .onRegister(attach(new NanoSaberBehavior(), ElectricStats.createElectricItem(4_000_000L, GTValues.HV)))
@@ -1750,13 +2134,13 @@ public class GTItems {
             .onRegister(modelPredicate(NanoSaberBehavior.OVERRIDE_KEY_LOCATION,
                     () -> () -> (stack, level, entity, layer) -> NanoSaberBehavior.isItemActive(stack) ? 1.0f : 0.0f))
             .register();
-    public static ItemEntry<ComponentItem> PROSPECTOR_LV = REGISTRATE.item("prospector.lv", ComponentItem::new)
+    public static ItemEntry<ComponentItem> PROSPECTOR_LV = REGISTRATE.item("prospector.lv", ComponentItem::create)
             .lang("Ore Prospector (LV)")
             .properties(p -> p.stacksTo(1))
             .onRegister(attach(ElectricStats.createElectricItem(100_000L, GTValues.LV),
                     new ProspectorScannerBehavior(2, GTValues.V[GTValues.LV] / 16L, ProspectorMode.ORE)))
             .register();
-    public static ItemEntry<ComponentItem> PROSPECTOR_HV = REGISTRATE.item("prospector.hv", ComponentItem::new)
+    public static ItemEntry<ComponentItem> PROSPECTOR_HV = REGISTRATE.item("prospector.hv", ComponentItem::create)
             .lang("Advanced Prospector (HV)")
             .properties(p -> p.stacksTo(1))
             .onRegister(attach(ElectricStats.createElectricItem(1_600_000L, GTValues.HV),
@@ -1764,7 +2148,7 @@ public class GTItems {
                             ProspectorMode.FLUID,
                             ConfigHolder.INSTANCE.machines.doBedrockOres ? ProspectorMode.BEDROCK_ORE : null)))
             .register();
-    public static ItemEntry<ComponentItem> PROSPECTOR_LuV = REGISTRATE.item("prospector.luv", ComponentItem::new)
+    public static ItemEntry<ComponentItem> PROSPECTOR_LuV = REGISTRATE.item("prospector.luv", ComponentItem::create)
             .lang("Super Prospector (LuV)")
             .properties(p -> p.stacksTo(1))
             .onRegister(attach(ElectricStats.createElectricItem(1_000_000_000L, GTValues.LuV),
@@ -1773,62 +2157,56 @@ public class GTItems {
                             ConfigHolder.INSTANCE.machines.doBedrockOres ? ProspectorMode.BEDROCK_ORE : null)))
             .register();
 
-    public static ItemEntry<ComponentItem> ITEM_MAGNET_LV = REGISTRATE.item("lv_item_magnet", ComponentItem::new)
+    public static ItemEntry<ComponentItem> ITEM_MAGNET_LV = REGISTRATE.item("lv_item_magnet", ComponentItem::create)
             .lang("LV Item Magnet")
-            .properties(p -> p.stacksTo(1)
-                    .component(GTDataComponents.MAGNET,
-                            new ItemMagnetBehavior.MagnetComponent(true, ItemMagnetBehavior.FilterMode.SIMPLE))
-                    .component(GTDataComponents.SIMPLE_ITEM_FILTER,
-                            new SimpleItemFilter(true, true, Collections.emptyList())))
+            .properties(p -> p.stacksTo(1))
             .onRegister(attach(ElectricStats.createElectricItem(100_000L, GTValues.LV), new ItemMagnetBehavior(8)))
             .register();
-    public static ItemEntry<ComponentItem> ITEM_MAGNET_HV = REGISTRATE.item("hv_item_magnet", ComponentItem::new)
+    public static ItemEntry<ComponentItem> ITEM_MAGNET_HV = REGISTRATE.item("hv_item_magnet", ComponentItem::create)
             .lang("HV Item Magnet")
-            .properties(p -> p.stacksTo(1)
-                    .component(GTDataComponents.MAGNET,
-                            new ItemMagnetBehavior.MagnetComponent(true, ItemMagnetBehavior.FilterMode.SIMPLE))
-                    .component(GTDataComponents.SIMPLE_ITEM_FILTER,
-                            new SimpleItemFilter(true, true, Collections.emptyList())))
+            .properties(p -> p.stacksTo(1))
             .onRegister(attach(ElectricStats.createElectricItem(1_600_000L, GTValues.HV), new ItemMagnetBehavior(32)))
             .register();
 
-    public static ItemEntry<ComponentItem> TERMINAL = REGISTRATE.item("terminal", ComponentItem::new)
+    public static ItemEntry<Item> WIRELESS;
+    public static ItemEntry<Item> CAMERA;
+    public static ItemEntry<ComponentItem> TERMINAL = REGISTRATE.item("terminal", ComponentItem::create)
             .lang("Terminal")
             .properties(p -> p.stacksTo(1))
             .onRegister(attach(new TerminalBehavior()))
             .register();
     public static ItemEntry<ComponentItem> MACHINE_MEMORY_CARD = REGISTRATE
-            .item("machine_memory_card", ComponentItem::new)
+            .item("machine_memory_card", ComponentItem::create)
             .lang("Machine Memory Card")
             .properties(p -> p.stacksTo(1))
-            .onRegister(attach(new MachineConfigCopyBehaviour()))
+            .onRegister(attach(new MetaMachineConfigCopyBehaviour()))
             .register();
 
-    public static final Map<DyeColor, ItemEntry<DyeItem>> CHEMICAL_DYES = new Object2ObjectOpenHashMap<>();
+    public static final ItemEntry<DyeItem>[] DYE_ONLY_ITEMS = new ItemEntry[DyeColor.values().length];
     static {
-        for (DyeColor color : DyeColor.values()) {
-            CHEMICAL_DYES.put(color, REGISTRATE
-                    .item("chemical_%s_dye".formatted(color.getName()), (props) -> new DyeItem(color, props))
-                    .lang("Chemical %s Dye".formatted(toEnglishName(color.getName())))
-                    .tag(Tags.Items.DYES)
-                    .tag(color.getTag())
-                    .register());
+        DyeColor[] colors = DyeColor.values();
+        for (int i = 0; i < colors.length; i++) {
+            var dyeColor = colors[i];
+            DYE_ONLY_ITEMS[i] = REGISTRATE
+                    .item("chemical_%s_dye".formatted(dyeColor.getName()), (props) -> new DyeItem(dyeColor, props))
+                    .lang("Chemical %s Dye".formatted(toEnglishName(dyeColor.getName())))
+                    .tag(TagUtil.createItemTag("dyes/" + dyeColor.getName()))
+                    .register();
         }
     }
-    @SuppressWarnings("unchecked")
-    public static final ItemEntry<ComponentItem>[] SPRAY_CAN_DYES = new ItemEntry[DyeColor.values().length];
 
+    public static final ItemEntry<ComponentItem>[] SPRAY_CAN_DYES = new ItemEntry[DyeColor.values().length];
     static {
         for (int i = 0; i < DyeColor.values().length; i++) {
             var dyeColor = DyeColor.values()[i];
-            SPRAY_CAN_DYES[i] = REGISTRATE.item("%s_dye_spray_can".formatted(dyeColor.getName()), ComponentItem::new)
+            SPRAY_CAN_DYES[i] = REGISTRATE.item("%s_dye_spray_can".formatted(dyeColor.getName()), ComponentItem::create)
                     .lang("Spray Can (%s)".formatted(toEnglishName(dyeColor.getName())))
                     .properties(p -> p.stacksTo(1))
                     .onRegister(attach(new ColorSprayBehaviour(() -> SPRAY_EMPTY.asStack(), 512, i))).register();
         }
     }
 
-    public static ItemEntry<ComponentItem> TURBINE_ROTOR = REGISTRATE.item("turbine_rotor", ComponentItem::new)
+    public static ItemEntry<ComponentItem> TURBINE_ROTOR = REGISTRATE.item("turbine_rotor", ComponentItem::create)
             .lang("%s Turbine Rotor")
             .properties(p -> p.stacksTo(1))
             .model((ctx, prov) -> createTextureModel(ctx, prov, GTCEu.id("item/tools/turbine")))
@@ -1842,55 +2220,53 @@ public class GTItems {
     public static ItemEntry<Item> PETRI_DISH = REGISTRATE.item("petri_dish", Item::new)
             .register();
 
-    public static ItemEntry<ComponentItem> VOLTAGE_COIL_ULV = REGISTRATE.item("ulv_voltage_coil", ComponentItem::new)
+    public static ItemEntry<ComponentItem> VOLTAGE_COIL_ULV = REGISTRATE.item("ulv_voltage_coil", ComponentItem::create)
             .lang("Ultra Low Voltage Coil")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Lead, GTValues.M * 2),
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Lead, GTValues.M * 2),
                     new MaterialStack(GTMaterials.IronMagnetic, GTValues.M / 2))))
             .register();
-    public static ItemEntry<ComponentItem> VOLTAGE_COIL_LV = REGISTRATE.item("lv_voltage_coil", ComponentItem::new)
+    public static ItemEntry<ComponentItem> VOLTAGE_COIL_LV = REGISTRATE.item("lv_voltage_coil", ComponentItem::create)
             .lang("Low Voltage Coil")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 2),
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Steel, GTValues.M * 2),
                     new MaterialStack(GTMaterials.IronMagnetic, GTValues.M / 2))))
             .register();
-    public static ItemEntry<ComponentItem> VOLTAGE_COIL_MV = REGISTRATE.item("mv_voltage_coil", ComponentItem::new)
+    public static ItemEntry<ComponentItem> VOLTAGE_COIL_MV = REGISTRATE.item("mv_voltage_coil", ComponentItem::create)
             .lang("Medium Voltage Coil")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Aluminium, GTValues.M * 2),
-                            new MaterialStack(GTMaterials.SteelMagnetic, GTValues.M / 2))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Aluminium, GTValues.M * 2),
+                    new MaterialStack(GTMaterials.SteelMagnetic, GTValues.M / 2))))
             .register();
-    public static ItemEntry<ComponentItem> VOLTAGE_COIL_HV = REGISTRATE.item("hv_voltage_coil", ComponentItem::new)
+    public static ItemEntry<ComponentItem> VOLTAGE_COIL_HV = REGISTRATE.item("hv_voltage_coil", ComponentItem::create)
             .lang("High Voltage Coil")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.BlackSteel, GTValues.M * 2),
-                            new MaterialStack(GTMaterials.SteelMagnetic, GTValues.M / 2))))
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.BlackSteel, GTValues.M * 2),
+                    new MaterialStack(GTMaterials.SteelMagnetic, GTValues.M / 2))))
             .register();
-    public static ItemEntry<ComponentItem> VOLTAGE_COIL_EV = REGISTRATE.item("ev_voltage_coil", ComponentItem::new)
+    public static ItemEntry<ComponentItem> VOLTAGE_COIL_EV = REGISTRATE.item("ev_voltage_coil", ComponentItem::create)
             .lang("Extreme Voltage Coil")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Platinum, GTValues.M * 2),
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Platinum, GTValues.M * 2),
                     new MaterialStack(GTMaterials.NeodymiumMagnetic, GTValues.M / 2))))
             .register();
-    public static ItemEntry<ComponentItem> VOLTAGE_COIL_IV = REGISTRATE.item("iv_voltage_coil", ComponentItem::new)
+    public static ItemEntry<ComponentItem> VOLTAGE_COIL_IV = REGISTRATE.item("iv_voltage_coil", ComponentItem::create)
             .lang("Insane Voltage Coil")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Iridium, GTValues.M * 2),
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Iridium, GTValues.M * 2),
                     new MaterialStack(GTMaterials.NeodymiumMagnetic, GTValues.M / 2))))
             .register();
-    public static ItemEntry<ComponentItem> VOLTAGE_COIL_LuV = REGISTRATE.item("luv_voltage_coil", ComponentItem::new)
+    public static ItemEntry<ComponentItem> VOLTAGE_COIL_LuV = REGISTRATE.item("luv_voltage_coil", ComponentItem::create)
             .lang("Ludicrous Voltage Coil")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Osmiridium, GTValues.M * 2),
-                            new MaterialStack(GTMaterials.SamariumMagnetic, GTValues.M / 2))))
-            .register();
-    public static ItemEntry<ComponentItem> VOLTAGE_COIL_ZPM = REGISTRATE.item("zpm_voltage_coil", ComponentItem::new)
-            .lang("Zero Point Module Voltage Coil")
-            .onRegister(materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Europium, GTValues.M * 2),
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Osmiridium, GTValues.M * 2),
                     new MaterialStack(GTMaterials.SamariumMagnetic, GTValues.M / 2))))
             .register();
-    public static ItemEntry<ComponentItem> VOLTAGE_COIL_UV = REGISTRATE.item("uv_voltage_coil", ComponentItem::new)
-            .lang("Ultimate Voltage Coil")
-            .onRegister(
-                    materialInfo(() -> new ItemMaterialInfo(new MaterialStack(GTMaterials.Tritanium, GTValues.M * 2),
-                            new MaterialStack(GTMaterials.SamariumMagnetic, GTValues.M / 2))))
+    public static ItemEntry<ComponentItem> VOLTAGE_COIL_ZPM = REGISTRATE.item("zpm_voltage_coil", ComponentItem::create)
+            .lang("Zero Point Module Voltage Coil")
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Europium, GTValues.M * 2),
+                    new MaterialStack(GTMaterials.SamariumMagnetic, GTValues.M / 2))))
             .register();
+    public static ItemEntry<ComponentItem> VOLTAGE_COIL_UV = REGISTRATE.item("uv_voltage_coil", ComponentItem::create)
+            .lang("Ultimate Voltage Coil")
+            .onRegister(materialInfo(new ItemMaterialInfo(new MaterialStack(GTMaterials.Tritanium, GTValues.M * 2),
+                    new MaterialStack(GTMaterials.SamariumMagnetic, GTValues.M / 2))))
+            .register();
+
+    public static ItemEntry<Item> CLIPBOARD;
 
     public static ItemEntry<ArmorComponentItem> NIGHTVISION_GOGGLES = REGISTRATE
             .item("nightvision_goggles",
@@ -1900,81 +2276,55 @@ public class GTItems {
                                             Math.pow(1, ConfigHolder.INSTANCE.tools.voltageTierNightVision - 1)),
                                     ConfigHolder.INSTANCE.tools.voltageTierNightVision, ArmorItem.Type.HELMET)))
             .lang("Nightvision Goggles")
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.HEAD_ARMOR)
+            .tag(Tags.Items.ARMORS_HELMETS)
             .register();
 
-    public static ItemEntry<HydraulicArmorItem> HYDRAULIC_HELMET = REGISTRATE.item("hydraulic_helmet",
-            p -> new HydraulicArmorItem(GTArmorMaterials.HYDRAULIC, ArmorItem.Type.HELMET, p))
-            .lang("Hydraulic Suite Helmet")
+    public static ItemEntry<ArmorComponentItem> NANO_CHESTPLATE = REGISTRATE
+            .item("nanomuscle_chestplate",
+                    (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR, ArmorItem.Type.CHESTPLATE, p)
+                            .setArmorLogic(new NanoMuscleSuite(ArmorItem.Type.CHESTPLATE,
+                                    512,
+                                    6_400_000L * (long) Math.max(1,
+                                            Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierNanoSuit - 3)),
+                                    ConfigHolder.INSTANCE.tools.voltageTierNanoSuit)))
+            .lang("NanoMuscle™ Suite Chestplate")
             .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.HEAD_ARMOR)
-            .onRegister(attach(new ModularItemComponent(3, GTValues.MV)))
+            .tag(Tags.Items.ARMORS_CHESTPLATES)
             .register();
-
-    public static ItemEntry<HydraulicArmorItem> HYDRAULIC_CHESTPLATE = REGISTRATE.item("hydraulic_chestplate",
-            p -> new HydraulicArmorItem(GTArmorMaterials.HYDRAULIC, ArmorItem.Type.CHESTPLATE, p))
-            .lang("Hydraulic Chestplate")
+    public static ItemEntry<ArmorComponentItem> NANO_LEGGINGS = REGISTRATE
+            .item("nanomuscle_leggings",
+                    (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR, ArmorItem.Type.LEGGINGS, p)
+                            .setArmorLogic(new NanoMuscleSuite(ArmorItem.Type.LEGGINGS,
+                                    512,
+                                    6_400_000L * (long) Math.max(1,
+                                            Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierNanoSuit - 3)),
+                                    ConfigHolder.INSTANCE.tools.voltageTierNanoSuit)))
+            .lang("NanoMuscle™ Suite Leggings")
             .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.CHEST_ARMOR)
-            .onRegister(attach(new ModularItemComponent(3, GTValues.MV)))
+            .tag(Tags.Items.ARMORS_LEGGINGS)
             .register();
-
-    public static ItemEntry<HydraulicArmorItem> HYDRAULIC_LEGGINGS = REGISTRATE.item("hydraulic_leggings",
-            p -> new HydraulicArmorItem(GTArmorMaterials.HYDRAULIC, ArmorItem.Type.LEGGINGS, p))
-            .lang("Hydraulic Leggings")
+    public static ItemEntry<ArmorComponentItem> NANO_BOOTS = REGISTRATE
+            .item("nanomuscle_boots", (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR, ArmorItem.Type.BOOTS, p)
+                    .setArmorLogic(new NanoMuscleSuite(ArmorItem.Type.BOOTS,
+                            512,
+                            6_400_000L * (long) Math.max(1,
+                                    Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierNanoSuit - 3)),
+                            ConfigHolder.INSTANCE.tools.voltageTierNanoSuit)))
+            .lang("NanoMuscle™ Suite Boots")
             .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.LEG_ARMOR)
-            .onRegister(attach(new ModularItemComponent(3, GTValues.MV)))
+            .tag(Tags.Items.ARMORS_BOOTS)
+            .tag(CustomTags.STEP_BOOTS)
             .register();
-
-    public static ItemEntry<HydraulicArmorItem> HYDRAULIC_BOOTS = REGISTRATE.item("hydraulic_boots",
-            p -> new HydraulicArmorItem(GTArmorMaterials.HYDRAULIC, ArmorItem.Type.BOOTS, p))
-            .lang("Hydraulic Boots")
+    public static ItemEntry<ArmorComponentItem> NANO_HELMET = REGISTRATE
+            .item("nanomuscle_helmet", (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR, ArmorItem.Type.HELMET, p)
+                    .setArmorLogic(new NanoMuscleSuite(ArmorItem.Type.HELMET,
+                            512,
+                            6_400_000L * (long) Math.max(1,
+                                    Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierNanoSuit - 3)),
+                            ConfigHolder.INSTANCE.tools.voltageTierNanoSuit)))
+            .lang("NanoMuscle™ Suite Helmet")
+            .tag(Tags.Items.ARMORS_HELMETS)
             .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.FOOT_ARMOR)
-            .onRegister(attach(new ModularItemComponent(3, GTValues.MV)))
-            .register();
-
-    public static ItemEntry<NanoMuscleArmorItem> NANO_CHESTPLATE = REGISTRATE
-            .item("nano_fiber_chestplate",
-                    (p) -> new NanoMuscleArmorItem(GTArmorMaterials.NANO_MUSCLE, ArmorItem.Type.CHESTPLATE, p))
-            .lang("Nano-Fiber Suit Chestplate")
-            .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.CHEST_ARMOR)
-            .onRegister(attach(new ModularItemComponent(4, GTValues.EV)))
-            .register();
-    public static ItemEntry<NanoMuscleArmorItem> NANO_LEGGINGS = REGISTRATE
-            .item("nano_fiber_leggings",
-                    (p) -> new NanoMuscleArmorItem(GTArmorMaterials.NANO_MUSCLE, ArmorItem.Type.LEGGINGS, p))
-            .lang("Nano-Fiber Suit Leggings")
-            .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.LEG_ARMOR)
-            .onRegister(attach(new ModularItemComponent(4, GTValues.EV)))
-            .register();
-    public static ItemEntry<NanoMuscleArmorItem> NANO_BOOTS = REGISTRATE
-            .item("nano_fiber_boots",
-                    (p) -> new NanoMuscleArmorItem(GTArmorMaterials.NANO_MUSCLE, ArmorItem.Type.BOOTS, p))
-            .lang("Nano-Fiber Suit Boots")
-            .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.FOOT_ARMOR, CustomTags.FALL_IMMUNE_WEARABLES)
-            .onRegister(attach(new ModularItemComponent(4, GTValues.EV)))
-            .register();
-    public static ItemEntry<NanoMuscleArmorItem> NANO_HELMET = REGISTRATE
-            .item("nano_fiber_helmet",
-                    (p) -> new NanoMuscleArmorItem(GTArmorMaterials.NANO_MUSCLE, ArmorItem.Type.HELMET, p))
-            .lang("Nano-Fiber Suit Helmet")
-            .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.HEAD_ARMOR)
-            .onRegister(attach(new ModularItemComponent(4, GTValues.EV)))
             .register();
 
     public static ItemEntry<ArmorComponentItem> FACE_MASK = REGISTRATE
@@ -1982,12 +2332,11 @@ public class GTItems {
                     (p) -> new ArmorComponentItem(GTArmorMaterials.BAD_PPE_EQUIPMENT, ArmorItem.Type.HELMET, p)
                             .setArmorLogic(new HazmatSuit(ArmorItem.Type.HELMET, "bad_hazmat")))
             .lang("Face Mask")
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.HEAD_ARMOR)
+            .tag(Tags.Items.ARMORS_HELMETS)
             .tag(CustomTags.PPE_ARMOR)
             .onRegister(attach(new TooltipBehavior(tooltips -> {
-                tooltips.add(Component.translatable("tooltip.gtceu.hazard_trigger.protection"));
-                tooltips.add(Component.translatable("tooltip.gtceu.hazard_trigger.inhalation"));
+                tooltips.add(Component.translatable("gtceu.hazard_trigger.protection.description"));
+                tooltips.add(Component.translatable("gtceu.hazard_trigger.inhalation"));
             })))
             .register();
     public static ItemEntry<ArmorComponentItem> RUBBER_GLOVES = REGISTRATE
@@ -1995,12 +2344,11 @@ public class GTItems {
                     (p) -> new ArmorComponentItem(GTArmorMaterials.BAD_PPE_EQUIPMENT, ArmorItem.Type.HELMET, p)
                             .setArmorLogic(new HazmatSuit(ArmorItem.Type.CHESTPLATE, "bad_hazmat")))
             .lang("Rubber Gloves")
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.CHEST_ARMOR)
+            .tag(Tags.Items.ARMORS_CHESTPLATES)
             .tag(CustomTags.PPE_ARMOR)
             .onRegister(attach(new TooltipBehavior(tooltips -> {
-                tooltips.add(Component.translatable("tooltip.gtceu.hazard_trigger.protection"));
-                tooltips.add(Component.translatable("tooltip.gtceu.hazard_trigger.skin_contact"));
+                tooltips.add(Component.translatable("gtceu.hazard_trigger.protection.description"));
+                tooltips.add(Component.translatable("gtceu.hazard_trigger.skin_contact"));
             })))
             .register();
     public static ItemEntry<ArmorComponentItem> HAZMAT_CHESTPLATE = REGISTRATE
@@ -2009,8 +2357,7 @@ public class GTItems {
                             .setArmorLogic(new HazmatSuit(ArmorItem.Type.CHESTPLATE, "hazmat")))
             .lang("Hazardous Materials Suit Chestpiece")
             .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.CHEST_ARMOR)
+            .tag(Tags.Items.ARMORS_CHESTPLATES)
             .tag(CustomTags.PPE_ARMOR)
             .register();
     public static ItemEntry<ArmorComponentItem> HAZMAT_LEGGINGS = REGISTRATE
@@ -2019,8 +2366,7 @@ public class GTItems {
                             .setArmorLogic(new HazmatSuit(ArmorItem.Type.LEGGINGS, "hazmat")))
             .lang("Hazardous Materials Suit Leggings")
             .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.LEG_ARMOR)
+            .tag(Tags.Items.ARMORS_LEGGINGS)
             .tag(CustomTags.PPE_ARMOR)
             .register();
     public static ItemEntry<ArmorComponentItem> HAZMAT_BOOTS = REGISTRATE
@@ -2029,8 +2375,7 @@ public class GTItems {
                             .setArmorLogic(new HazmatSuit(ArmorItem.Type.BOOTS, "hazmat")))
             .lang("Hazardous Materials Suit Boots")
             .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.FOOT_ARMOR)
+            .tag(Tags.Items.ARMORS_BOOTS)
             .tag(CustomTags.PPE_ARMOR)
             .register();
     public static ItemEntry<ArmorComponentItem> HAZMAT_HELMET = REGISTRATE
@@ -2039,54 +2384,122 @@ public class GTItems {
                             .setArmorLogic(new HazmatSuit(ArmorItem.Type.HELMET, "hazmat")))
             .lang("Hazardous Materials Suit Headpiece")
             .properties(p -> p.rarity(Rarity.UNCOMMON))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.HEAD_ARMOR)
+            .tag(Tags.Items.ARMORS_HELMETS)
             .tag(CustomTags.PPE_ARMOR)
             .register();
 
-    public static ItemEntry<QuarkTechArmorItem> QUANTUM_CHESTPLATE = REGISTRATE
-            .item("quark_matter_chestplate",
-                    (p) -> new QuarkTechArmorItem(GTArmorMaterials.QUARK_TECH, ArmorItem.Type.CHESTPLATE, p))
-            .lang("Quark-Matter Suit Chestplate")
+    public static ItemEntry<ArmorComponentItem> QUANTUM_CHESTPLATE = REGISTRATE
+            .item("quarktech_chestplate",
+                    (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR, ArmorItem.Type.CHESTPLATE, p)
+                            .setArmorLogic(new QuarkTechSuite(ArmorItem.Type.CHESTPLATE,
+                                    8192,
+                                    100_000_000L * (long) Math.max(1,
+                                            Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierQuarkTech - 5)),
+                                    ConfigHolder.INSTANCE.tools.voltageTierQuarkTech)))
+            .lang("QuarkTech™ Suite Chestplate")
             .properties(p -> p.rarity(Rarity.RARE))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.CHEST_ARMOR)
-            .tag(ItemTags.FREEZE_IMMUNE_WEARABLES, CustomTags.FIRE_IMMUNE_WEARABLES, CustomTags.PPE_ARMOR)
-            .onRegister(attach(new ModularItemComponent(8, GTValues.MAX)))
-            .register();
-    public static ItemEntry<QuarkTechArmorItem> QUANTUM_LEGGINGS = REGISTRATE
-            .item("quark_matter_leggings",
-                    (p) -> new QuarkTechArmorItem(GTArmorMaterials.QUARK_TECH, ArmorItem.Type.LEGGINGS, p))
-            .lang("Quark-Matter Suit Leggings")
-            .properties(p -> p.rarity(Rarity.RARE))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.LEG_ARMOR)
+            .tag(Tags.Items.ARMORS_CHESTPLATES)
+            .tag(ItemTags.FREEZE_IMMUNE_WEARABLES)
             .tag(CustomTags.PPE_ARMOR)
-            .onRegister(attach(new ModularItemComponent(8, GTValues.MAX)))
             .register();
-    public static ItemEntry<QuarkTechArmorItem> QUANTUM_BOOTS = REGISTRATE
-            .item("quark_matter_boots",
-                    (p) -> new QuarkTechArmorItem(GTArmorMaterials.QUARK_TECH, ArmorItem.Type.BOOTS, p))
-            .lang("Quark-Matter Suit Boots")
+    public static ItemEntry<ArmorComponentItem> QUANTUM_LEGGINGS = REGISTRATE
+            .item("quarktech_leggings",
+                    (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR, ArmorItem.Type.LEGGINGS, p)
+                            .setArmorLogic(new QuarkTechSuite(ArmorItem.Type.LEGGINGS,
+                                    8192,
+                                    100_000_000L * (long) Math.max(1,
+                                            Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierQuarkTech - 5)),
+                                    ConfigHolder.INSTANCE.tools.voltageTierQuarkTech)))
+            .lang("QuarkTech™ Suite Leggings")
             .properties(p -> p.rarity(Rarity.RARE))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.FOOT_ARMOR)
-            .tag(CustomTags.PPE_ARMOR, CustomTags.FALL_IMMUNE_WEARABLES)
-            .onRegister(attach(new ModularItemComponent(8, GTValues.MAX)))
-            .register();
-    public static ItemEntry<QuarkTechArmorItem> QUANTUM_HELMET = REGISTRATE
-            .item("quark_matter_helmet",
-                    (p) -> new QuarkTechArmorItem(GTArmorMaterials.QUARK_TECH, ArmorItem.Type.HELMET, p))
-            .lang("Quark-Matter Suit Helmet")
-            .properties(p -> p.rarity(Rarity.RARE))
-            .transform(addArmorClientExtensions())
-            .tag(ItemTags.HEAD_ARMOR)
+            .tag(Tags.Items.ARMORS_LEGGINGS)
             .tag(CustomTags.PPE_ARMOR)
-            .onRegister(attach(new ModularItemComponent(8, GTValues.MAX)))
+            .register();
+    public static ItemEntry<ArmorComponentItem> QUANTUM_BOOTS = REGISTRATE
+            .item("quarktech_boots", (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR, ArmorItem.Type.BOOTS, p)
+                    .setArmorLogic(new QuarkTechSuite(ArmorItem.Type.BOOTS,
+                            8192,
+                            100_000_000L * (long) Math.max(1,
+                                    Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierQuarkTech - 5)),
+                            ConfigHolder.INSTANCE.tools.voltageTierQuarkTech)))
+            .lang("QuarkTech™ Suite Boots")
+            .properties(p -> p.rarity(Rarity.RARE))
+            .tag(Tags.Items.ARMORS_BOOTS)
+            .tag(CustomTags.PPE_ARMOR)
+            .tag(CustomTags.STEP_BOOTS)
+            .register();
+    public static ItemEntry<ArmorComponentItem> QUANTUM_HELMET = REGISTRATE
+            .item("quarktech_helmet", (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR, ArmorItem.Type.HELMET, p)
+                    .setArmorLogic(new QuarkTechSuite(ArmorItem.Type.HELMET,
+                            8192,
+                            100_000_000L * (long) Math.max(1,
+                                    Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierQuarkTech - 5)),
+                            ConfigHolder.INSTANCE.tools.voltageTierQuarkTech)))
+            .lang("QuarkTech™ Suite Helmet")
+            .properties(p -> p.rarity(Rarity.RARE))
+            .tag(Tags.Items.ARMORS_HELMETS)
+            .tag(CustomTags.PPE_ARMOR)
             .register();
 
-    public static ItemEntry<Item> LIQUID_FUEL_THRUSTER = REGISTRATE.item("liquid_fuel_thruster", Item::new)
-            .lang("Liquid-Fueled Thruster").register();
+    public static ItemEntry<ArmorComponentItem> LIQUID_FUEL_JETPACK = REGISTRATE
+            .item("liquid_fuel_jetpack",
+                    (p) -> new ArmorComponentItem(GTArmorMaterials.JETPACK, ArmorItem.Type.CHESTPLATE, p)
+                            .setArmorLogic(new PowerlessJetpack()))
+            .lang("Liquid Fuel Jetpack")
+            .tag(Tags.Items.ARMORS_CHESTPLATES)
+            .setData(ProviderType.ITEM_MODEL, NonNullBiConsumer.noop())
+            .register();
+    public static ItemEntry<ArmorComponentItem> ELECTRIC_JETPACK = REGISTRATE
+            .item("electric_jetpack",
+                    (p) -> new ArmorComponentItem(GTArmorMaterials.JETPACK, ArmorItem.Type.CHESTPLATE, p)
+                            .setArmorLogic(new Jetpack(15,
+                                    1_000_000L * (long) Math.max(1,
+                                            Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierImpeller - 2)),
+                                    ConfigHolder.INSTANCE.tools.voltageTierImpeller)))
+            .lang("Electric Jetpack")
+            .properties(p -> p.rarity(Rarity.UNCOMMON))
+            .tag(Tags.Items.ARMORS_CHESTPLATES)
+            .model(overrideModel(GTCEu.id("electric_jetpack"), 8))
+            .onRegister(modelPredicate(GTCEu.id("electric_jetpack"), ElectricStats::getStoredPredicate))
+            .register();
+
+    public static ItemEntry<ArmorComponentItem> ELECTRIC_JETPACK_ADVANCED = REGISTRATE
+            .item("advanced_electric_jetpack",
+                    (p) -> new ArmorComponentItem(GTArmorMaterials.JETPACK, ArmorItem.Type.CHESTPLATE, p)
+                            .setArmorLogic(new AdvancedJetpack(256,
+                                    6_400_000L * (long) Math.max(1,
+                                            Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierAdvImpeller - 4)),
+                                    ConfigHolder.INSTANCE.tools.voltageTierAdvImpeller)))
+            .lang("Advanced Electric Jetpack")
+            .properties(p -> p.rarity(Rarity.RARE))
+            .tag(Tags.Items.ARMORS_CHESTPLATES)
+            .register();
+    public static ItemEntry<ArmorComponentItem> NANO_CHESTPLATE_ADVANCED = REGISTRATE
+            .item("advanced_nanomuscle_chestplate",
+                    (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR, ArmorItem.Type.CHESTPLATE, p)
+                            .setArmorLogic(new AdvancedNanoMuscleSuite(512,
+                                    12_800_000L * (long) Math.max(1,
+                                            Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierAdvNanoSuit - 3)),
+                                    ConfigHolder.INSTANCE.tools.voltageTierAdvNanoSuit)))
+            .lang("Advanced NanoMuscle™ Suite Chestplate")
+            .properties(p -> p.rarity(Rarity.RARE))
+            .tag(Tags.Items.ARMORS_CHESTPLATES)
+            .tag(CustomTags.PPE_ARMOR)
+            .register();
+    public static ItemEntry<ArmorComponentItem> QUANTUM_CHESTPLATE_ADVANCED = REGISTRATE
+            .item("advanced_quarktech_chestplate", (p) -> new ArmorComponentItem(GTArmorMaterials.ARMOR,
+                    ArmorItem.Type.CHESTPLATE, p)
+                    .setArmorLogic(new AdvancedQuarkTechSuite(8192,
+                            1_000_000_000L *
+                                    (long) Math.max(1,
+                                            Math.pow(4, ConfigHolder.INSTANCE.tools.voltageTierAdvQuarkTech - 6)),
+                            ConfigHolder.INSTANCE.tools.voltageTierAdvQuarkTech)))
+            .lang("Advanced QuarkTech™ Suite Chestplate")
+            .properties(p -> p.rarity(Rarity.EPIC))
+            .tag(Tags.Items.ARMORS_CHESTPLATES)
+            .tag(ItemTags.FREEZE_IMMUNE_WEARABLES)
+            .tag(CustomTags.PPE_ARMOR)
+            .register();
 
     public static ItemEntry<Item> POWER_THRUSTER = REGISTRATE.item("power_thruster", Item::new)
             .properties(p -> p.rarity(Rarity.UNCOMMON)).register();
@@ -2097,103 +2510,61 @@ public class GTItems {
             .lang("Gravitation Engine Unit").properties(p -> p.rarity(Rarity.EPIC))
             .register();
 
-    public static ItemEntry<Item> SUS_RECORD = REGISTRATE
-            .item("sus_record", Item::new)
+    public static ItemEntry<RecordItem> SUS_RECORD = REGISTRATE
+            .item("sus_record", p -> new RecordItem(15, GTSoundEntries.SUS_RECORD::getMainEvent, p, 820))
             .lang("Music Disc")
-            .properties(p -> p.jukeboxPlayable(GTJukeboxSongs.SUS).stacksTo(1).rarity(Rarity.RARE))
             .register();
     public static ItemEntry<Item> NAN_CERTIFICATE = REGISTRATE.item("nan_certificate", Item::new)
             .lang("Certificate of Not Being a Noob Anymore").properties(p -> p.rarity(Rarity.EPIC))
             .register();
 
-    public static ItemEntry<ComponentItem> FERTILIZER = REGISTRATE.item("fertilizer", ComponentItem::new)
+    public static ItemEntry<ComponentItem> FERTILIZER = REGISTRATE.item("fertilizer", ComponentItem::create)
             .onRegister(attach(new FertilizerBehavior())).register();
-    public static ItemEntry<Item> BLACKLIGHT = REGISTRATE.item("blacklight", Item::new).register();
+    public static ItemEntry<Item> BLACKLIGHT = REGISTRATE.item("blacklight", Item::new)
+            .register();
 
-    public static ItemEntry<BoatItem> RUBBER_BOAT = REGISTRATE
-            .item("rubber_boat", p -> new BoatItem(false, GTEnumProxies.RUBBER_BOAT_PROXY.getValue(), p))
+    public static ItemEntry<GTBoatItem> RUBBER_BOAT = REGISTRATE
+            .item("rubber_boat", p -> new GTBoatItem(false, GTBoat.BoatType.RUBBER, new Item.Properties()))
             .lang("Rubber Boat")
             .register();
 
-    public static ItemEntry<BoatItem> TREATED_WOOD_BOAT = REGISTRATE
-            .item("treated_wood_boat", p -> new BoatItem(false, GTEnumProxies.TREATED_WOOD_BOAT_PROXY.getValue(), p))
+    public static ItemEntry<GTBoatItem> TREATED_WOOD_BOAT = REGISTRATE
+            .item("treated_wood_boat", p -> new GTBoatItem(false, GTBoat.BoatType.TREATED_WOOD, new Item.Properties()))
             .lang("Treated Wood Boat")
             .register();
 
-    public static ItemEntry<BoatItem> RUBBER_CHEST_BOAT = REGISTRATE
-            .item("rubber_chest_boat", p -> new BoatItem(true, GTEnumProxies.RUBBER_BOAT_PROXY.getValue(), p))
+    public static ItemEntry<GTBoatItem> RUBBER_CHEST_BOAT = REGISTRATE
+            .item("rubber_chest_boat", p -> new GTBoatItem(true, GTBoat.BoatType.RUBBER, new Item.Properties()))
             .lang("Rubber Boat with Chest")
             .register();
 
-    public static ItemEntry<BoatItem> TREATED_WOOD_CHEST_BOAT = REGISTRATE
+    public static ItemEntry<GTBoatItem> TREATED_WOOD_CHEST_BOAT = REGISTRATE
             .item("treated_wood_chest_boat",
-                    p -> new BoatItem(true, GTEnumProxies.TREATED_WOOD_BOAT_PROXY.getValue(), p))
+                    p -> new GTBoatItem(true, GTBoat.BoatType.TREATED_WOOD, new Item.Properties()))
             .lang("Treated Wood Boat with Chest")
             .register();
 
-    public static ItemEntry<ComponentItem> TEXT_MODULE = REGISTRATE.item("text_module", ComponentItem::new)
+    public static ItemEntry<ComponentItem> TEXT_MODULE = REGISTRATE.item("text_module", ComponentItem::create)
             .onRegister(attach(new TextModuleBehaviour()))
             .register();
 
-    public static ItemEntry<ComponentItem> IMAGE_MODULE = REGISTRATE.item("image_module", ComponentItem::new)
+    public static ItemEntry<ComponentItem> IMAGE_MODULE = REGISTRATE.item("image_module", ComponentItem::create)
             .onRegister(attach(new ImageModuleBehaviour()))
             .register();
 
-    public static ItemEntry<ComponentItem> GUI_MODULE = REGISTRATE.item("gui_module", ComponentItem::new)
-            .onRegister(attach(new GuiModuleBehaviour()))
-            .register();
-
-    public static @Nullable ItemEntry<Item> SPOILABLE_1;
-    public static @Nullable ItemEntry<Item> SPOILABLE_2;
-    public static @Nullable ItemEntry<Item> SPOILABLE_3;
-    public static @Nullable ItemEntry<Item> SPOILABLE_4;
-    public static @Nullable ItemEntry<Item> SPOILABLE_5;
-    public static @Nullable ItemEntry<Item> ENTITY_SPOILABLE;
-
-    static {
-        if (GTCEu.isDev()) {
-            SPOILABLE_1 = REGISTRATE.item("spoilable_1", Item::new)
-                    .lang("Spoilable 1")
-                    .register();
-            SPOILABLE_2 = REGISTRATE.item("spoilable_2", Item::new)
-                    .lang("Spoilable 2")
-                    .register();
-            SPOILABLE_3 = REGISTRATE.item("spoilable_3", Item::new)
-                    .lang("Spoilable 3")
-                    .register();
-            SPOILABLE_4 = REGISTRATE.item("spoilable_4", Item::new)
-                    .lang("Spoilable 4")
-                    .register();
-            SPOILABLE_5 = REGISTRATE.item("spoilable_5", Item::new)
-                    .lang("Spoilable 5")
-                    .register();
-            ENTITY_SPOILABLE = REGISTRATE.item("entity_spoilable", Item::new)
-                    .lang("Entity Spoilable")
-                    .register();
-        }
+    public static void init() {
+        GTMaterialItems.generateMaterialItems();
+        GTMaterialItems.generateTools();
+        GTMaterialItems.generateArmors();
     }
 
-    public static ItemEntry<ComponentItem> MAGNETIC_GOLDEN_CARROT = REGISTRATE
-            .item("magnetic_golden_carrot", ComponentItem::new)
-            .lang("Magnetic Golden Carrot")
-            .onRegister(attach(new FoodStats(new FoodProperties.Builder()
-                    .nutrition(Foods.GOLDEN_CARROT.nutrition())
-                    .saturationModifier(Foods.GOLDEN_CARROT.saturation())
-                    .effect(() -> new MobEffectInstance(MobEffects.DIG_SPEED, 20 * 60 * 10, 1), 1)
-                    .fast()
-                    .alwaysEdible()
-                    .build())))
-            .register();
-
-    public static void init() {}
-
-    public static <T extends ItemLike> NonNullConsumer<T> materialInfo(Supplier<ItemMaterialInfo> materialInfo) {
-        return item -> ItemMaterialData.registerMaterialInfo(item, materialInfo.get());
+    public static <T extends ItemLike> NonNullConsumer<T> materialInfo(ItemMaterialInfo materialInfo) {
+        return item -> ItemMaterialData.registerMaterialInfo(item, materialInfo);
     }
 
     public static <P, T extends Item,
-            S2 extends ItemBuilder<T, P>> NonNullFunction<S2, S2> unificationItem(TagPrefix tagPrefix,
-                                                                                  Material mat) {
+            S2 extends ItemBuilder<T, P>> NonNullFunction<S2, S2> unificationItem(@NotNull TagPrefix tagPrefix,
+                                                                                  @NotNull Material mat) {
         return builder -> {
             builder.onRegister(item -> {
                 Supplier<ItemLike> supplier = GTMemoizer.memoize(() -> item);
@@ -2207,24 +2578,23 @@ public class GTItems {
 
     public static <T extends Item> void cauldronInteraction(T item) {
         if (item instanceof TagPrefixItem tagPrefixItem &&
-                GTMaterialItems.purifyMap.containsKey(tagPrefixItem.tagPrefix.getRegistryHolder())) {
-            CauldronInteraction.WATER.map().put(item, (state, world, pos, player, hand, stack) -> {
+                GTMaterialItems.purifyMap.containsKey(tagPrefixItem.tagPrefix)) {
+            CauldronInteraction.WATER.put(item, (state, world, pos, player, hand, stack) -> {
                 if (!world.isClientSide) {
                     Item stackItem = stack.getItem();
                     if (stackItem instanceof TagPrefixItem prefixItem) {
-                        if (!GTMaterialItems.purifyMap.containsKey(prefixItem.tagPrefix.getRegistryHolder()))
-                            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+                        if (!GTMaterialItems.purifyMap.containsKey(prefixItem.tagPrefix))
+                            return InteractionResult.PASS;
                         if (!state.hasProperty(LayeredCauldronBlock.LEVEL)) {
-                            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+                            return InteractionResult.PASS;
                         }
 
                         int level = state.getValue(LayeredCauldronBlock.LEVEL);
                         if (level == 0)
-                            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+                            return InteractionResult.PASS;
 
                         player.setItemInHand(hand,
-                                ChemicalHelper.get(
-                                        GTMaterialItems.purifyMap.get(prefixItem.tagPrefix.getRegistryHolder()),
+                                ChemicalHelper.get(GTMaterialItems.purifyMap.get(prefixItem.tagPrefix),
                                         prefixItem.material, stack.getCount()));
                         player.awardStat(Stats.USE_CAULDRON);
                         player.awardStat(Stats.ITEM_USED.get(stackItem));
@@ -2233,10 +2603,14 @@ public class GTItems {
                     }
                 }
 
-                return ItemInteractionResult.sidedSuccess(world.isClientSide);
+                return InteractionResult.sidedSuccess(world.isClientSide);
             });
 
         }
+    }
+
+    public static <T extends ComponentItem> NonNullConsumer<T> burnTime(int burnTime) {
+        return item -> item.burnTime(burnTime);
     }
 
     public static <T extends IComponentItem> NonNullConsumer<T> attach(IItemComponent components) {
@@ -2266,38 +2640,24 @@ public class GTItems {
         };
     }
 
-    @SuppressWarnings("removal")
-    public static <I extends Item,
-            S2 extends ItemBuilder<I, GTRegistrate>> NonNullFunction<S2, S2> addArmorClientExtensions() {
-        return builder -> {
-            builder.clientExtension(item -> () -> () -> new IClientItemExtensions() {
+    public static void registerToolTier(MaterialToolTier tier, ResourceLocation id, Collection<ResourceLocation> before,
+                                        Collection<ResourceLocation> after) {
+        TierSortingRegistry.registerTier(tier, id, Arrays.asList((Object[]) before.toArray(ResourceLocation[]::new)),
+                Arrays.asList((Object[]) after.toArray(ResourceLocation[]::new)));
+    }
 
-                @Override
-                public HumanoidModel<?> getHumanoidArmorModel(LivingEntity livingEntity, ItemStack itemStack,
-                                                              EquipmentSlot equipmentSlot,
-                                                              HumanoidModel<?> original) {
-                    if (!(item instanceof ArmorComponentItem armorComponentItem) ||
-                            armorComponentItem.getArmorLogic() == null)
-                        return original;
-                    return armorComponentItem.getArmorLogic().getArmorModel(livingEntity, itemStack, equipmentSlot,
-                            original);
-                }
-            });
-            return builder;
+    public static ResourceLocation getTierName(Tier tier) {
+        return TierSortingRegistry.getName(tier);
+    }
+
+    @NotNull
+    private static <
+            T extends Item> NonNullBiConsumer<DataGenContext<Item, T>, RegistrateLangProvider> reverseLangValue() {
+        return (ctx, prov) -> {
+            var names = Arrays.stream(ctx.getName().split("/.")).collect(Collectors.toList());
+            Collections.reverse(names);
+            prov.add(ctx.get(), names.stream().map(StringUtils::capitalize).collect(Collectors.joining(" ")));
         };
-    }
-
-    private static Component itemRateTooltip(int tier) {
-        var itemsPerSecond = ConveyorCover.CONVEYOR_SCALING.applyAsInt(tier);
-        return itemsPerSecond > 64 ?
-                Component.translatable("gtceu.universal.tooltip.item_transfer_rate_stacks", itemsPerSecond / 64) :
-                Component.translatable("gtceu.universal.tooltip.item_transfer_rate", itemsPerSecond);
-    }
-
-    private static Component fluidRateTooltip(int tier) {
-        var mbPerTick = PumpCover.PUMP_SCALING.applyAsInt(tier);
-        return Component.translatable("gtceu.universal.tooltip.fluid_transfer_rate",
-                FormattingUtil.formatNumbers(mbPerTick));
     }
 
     @FunctionalInterface

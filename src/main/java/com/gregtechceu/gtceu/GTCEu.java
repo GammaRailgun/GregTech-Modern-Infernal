@@ -2,29 +2,25 @@ package com.gregtechceu.gtceu;
 
 import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.GTValues;
+import com.gregtechceu.gtceu.client.ClientProxy;
 import com.gregtechceu.gtceu.common.CommonProxy;
-import com.gregtechceu.gtceu.common.network.GTNetwork;
-import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.utils.FormattingUtil;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.javafmlmod.FMLModContainer;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.fml.loading.FMLLoader;
-import net.neoforged.fml.loading.FMLPaths;
-import net.neoforged.neoforge.data.loading.DatagenModLoader;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.loading.FMLLoader;
+import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.server.ServerLifecycleHooks;
 
-import com.mojang.serialization.Codec;
 import dev.emi.emi.config.EmiConfig;
+import me.shedaniel.rei.api.client.REIRuntime;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.jetbrains.annotations.ApiStatus;
 
 import java.nio.file.Path;
 
@@ -32,33 +28,18 @@ import java.nio.file.Path;
 public class GTCEu {
 
     public static final String MOD_ID = "gtceu";
-    private static final ResourceLocation TEMPLATE_LOCATION = ResourceLocation.fromNamespaceAndPath(MOD_ID, "");
-    public static final Codec<ResourceLocation> GTCEU_ID = Codec.STRING.comapFlatMap(
-            str -> ResourceLocation.read(appendIdString(str)),
-            s -> s.getNamespace().equals(MOD_ID) ? s.getPath() : s.toString());
-
-    public static final String NAME = "GTCEu";
+    private static final ResourceLocation TEMPLATE_LOCATION = new ResourceLocation(MOD_ID, "");
+    public static final String NAME = "GregTechCEu";
     public static final Logger LOGGER = LogManager.getLogger(NAME);
-    public static final Path GTCEU_FOLDER = getGameDir().resolve("gtceu");
 
-    @ApiStatus.Internal
-    public static IEventBus gtModBus;
-
-    public GTCEu(IEventBus modBus, FMLModContainer container) {
+    public GTCEu() {
+        GTCEu.init();
         GTCEuAPI.instance = this;
-        GTCEu.gtModBus = modBus;
-        ConfigHolder.init();
+        DistExecutor.unsafeRunForDist(() -> ClientProxy::new, () -> CommonProxy::new);
+    }
 
-        // must be set here because of KubeJS compat
-        // trying to read this before the pre-init stage
-        GTCEuAPI.initializeHighTier();
-        if (GTCEu.isDev()) {
-            ConfigHolder.INSTANCE.recipes.generateLowQualityGems = true;
-            ConfigHolder.INSTANCE.compat.energy.enableFEConverters = true;
-        }
-        CommonProxy.init(modBus);
-
-        modBus.addListener(GTNetwork::registerPayloads);
+    public static void init() {
+        LOGGER.info("{} is initializing...", NAME);
     }
 
     public static ResourceLocation id(String path) {
@@ -68,15 +49,12 @@ public class GTCEu {
 
         int i = path.indexOf(':');
         if (i > 0) {
-            return ResourceLocation.tryParse(path);
+            return new ResourceLocation(path);
         } else if (i == 0) {
             path = path.substring(i + 1);
         }
         // only convert it to camel_case if it has any uppercase to begin with
         if (FormattingUtil.hasUpperCase(path)) {
-            GTCEu.LOGGER.warn(
-                    "Resource location {} has uppercase characters, which are not allowed. Renaming resource location to {}",
-                    path, FormattingUtil.toLowerCaseUnderscore(path));
             path = FormattingUtil.toLowerCaseUnderscore(path);
         }
         return TEMPLATE_LOCATION.withPath(path);
@@ -111,12 +89,12 @@ public class GTCEu {
      * @return if we're running data generation
      */
     public static boolean isDataGen() {
-        return DatagenModLoader.isRunningDataGen();
+        return FMLLoader.getLaunchHandler().isData();
     }
 
     /**
      * A friendly reminder that the server instance is populated on the server side only, so null/side check it!
-     *
+     * 
      * @return the current minecraft server instance
      */
     public static MinecraftServer getMinecraftServer() {
@@ -133,12 +111,11 @@ public class GTCEu {
 
     /**
      * For async stuff use this, otherwise use {@link GTCEu isClientSide}
-     *
+     * 
      * @return if the current thread is the client thread
      */
-    @SuppressWarnings("ConstantValue")
     public static boolean isClientThread() {
-        return isClientSide() && Minecraft.getInstance() != null && Minecraft.getInstance().isSameThread();
+        return isClientSide() && Minecraft.getInstance().isSameThread();
     }
 
     /**
@@ -153,7 +130,7 @@ public class GTCEu {
 
     /**
      * This check isn't the same for client and server!
-     *
+     * 
      * @return if it's safe to access the current instance {@link net.minecraft.world.level.Level Level} on client or if
      *         it's safe to access any level on server.
      */
@@ -175,14 +152,13 @@ public class GTCEu {
 
     public static class Mods {
 
-        public static boolean isAnyRecipeViewerLoaded() {
-            return isModLoaded(GTValues.MODID_EMI) || isModLoaded(GTValues.MODID_JEI) ||
-                    isModLoaded(GTValues.MODID_REI);
-        }
-
         public static boolean isJEILoaded() {
             return !(isModLoaded(GTValues.MODID_EMI) || isModLoaded(GTValues.MODID_REI)) &&
                     isModLoaded(GTValues.MODID_JEI);
+        }
+
+        public static boolean isREILoaded() {
+            return isModLoaded(GTValues.MODID_REI) && (!isClientSide() || REIRuntime.getInstance().isOverlayVisible());
         }
 
         public static boolean isEMILoaded() {
@@ -197,8 +173,9 @@ public class GTCEu {
             return isModLoaded(GTValues.MODID_IRIS) || isModLoaded(GTValues.MODID_OCULUS);
         }
 
-        public static boolean isSodiumEmbeddiumLoaded() {
-            return isModLoaded(GTValues.MODID_SODIUM) || isModLoaded(GTValues.MODID_EMBEDDIUM);
+        public static boolean isSodiumRubidiumEmbeddiumLoaded() {
+            return isModLoaded(GTValues.MODID_SODIUM) || isModLoaded(GTValues.MODID_RUBIDIUM) ||
+                    isModLoaded(GTValues.MODID_EMBEDDIUM);
         }
 
         public static boolean isAE2Loaded() {
@@ -209,8 +186,16 @@ public class GTCEu {
             return isModLoaded(GTValues.MODID_CURIOS);
         }
 
+        public static boolean isShimmerLoaded() {
+            return isModLoaded(GTValues.MODID_SHIMMER);
+        }
+
         public static boolean isModernFixLoaded() {
             return isModLoaded(GTValues.MODID_MODERNFIX);
+        }
+
+        public static boolean isJAVDLoaded() {
+            return isModLoaded(GTValues.MODID_JAVD);
         }
 
         public static boolean isFTBTeamsLoaded() {
@@ -239,10 +224,6 @@ public class GTCEu {
 
         public static boolean isCreateLoaded() {
             return isModLoaded(GTValues.MODID_CREATE);
-        }
-
-        public static boolean isSableLoaded() {
-            return isModLoaded(GTValues.MODID_SABLE);
         }
     }
 }

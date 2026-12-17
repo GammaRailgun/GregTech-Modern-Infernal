@@ -1,56 +1,66 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.part.monitor;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.utils.ExtendedUseOnContext;
+import com.gregtechceu.gtceu.api.machine.feature.IInteractedMachine;
+import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
+import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection;
+
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
 import lombok.Getter;
-import lombok.Setter;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector2d;
-
-import javax.annotation.ParametersAreNonnullByDefault;
 
 @MethodsReturnNonnullByDefault
-@ParametersAreNonnullByDefault
-public class AdvancedMonitorPartMachine extends MonitorPartMachine {
+public class AdvancedMonitorPartMachine extends MonitorPartMachine implements IInteractedMachine {
+
+    private static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
+            AdvancedMonitorPartMachine.class, MultiblockPartMachine.MANAGED_FIELD_HOLDER);
 
     @Getter
-    @SaveField
+    @Persisted
     private double clickPosX;
     @Getter
-    @SaveField
+    @Persisted
     private double clickPosY;
     @Getter
-    @SaveField
+    @Persisted
     private boolean clicked;
-    @SaveField
+    @Persisted
     private boolean resetClickedNextTick = false;
-
-    @Getter
-    @Setter
-    private boolean clickedThisFrame = false;
 
     @Nullable
     private TickableSubscription clickResetSubscription;
 
-    public AdvancedMonitorPartMachine(BlockEntityCreationInfo info) {
-        super(info);
+    public AdvancedMonitorPartMachine(IMachineBlockEntity holder) {
+        super(holder);
     }
 
     @Override
-    public InteractionResult onUse(ExtendedUseOnContext context) {
-        if (context.getClickedFace() != getFrontFacing()) return super.onUse(context);
-        var hitLocation = context.getHitResult().getLocation();
+    public InteractionResult onUse(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand,
+                                   BlockHitResult hit) {
+        if (hit.getDirection() != getFrontFacing())
+            return IInteractedMachine.super.onUse(state, world, pos, player, hand, hit);
         clicked = true;
-        clickedThisFrame = true;
-        Vector2d clickPos = getMousePos(context.getHitResult());
-        clickPosX = clickPos.x();
-        clickPosY = clickPos.y();
+        clickPosX = hit.getLocation()
+                .get(RelativeDirection.RIGHT.getRelative(getFrontFacing(), getUpwardsFacing(), false).getAxis());
+        clickPosY = hit.getLocation()
+                .get(getFrontFacing().getAxis().isVertical() ? Direction.Axis.X : Direction.Axis.Y);
+        clickPosX -= Math.floor(clickPosX);
+        if (clickPosX < 0) clickPosX++;
+        clickPosY -= Math.floor(clickPosY);
+        if (clickPosY < 0) clickPosY++;
         return InteractionResult.SUCCESS;
     }
 
@@ -63,6 +73,11 @@ public class AdvancedMonitorPartMachine extends MonitorPartMachine {
             clicked = false;
         }
         resetClickedNextTick = false;
+    }
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     @Override

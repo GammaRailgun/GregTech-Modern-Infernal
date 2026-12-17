@@ -1,135 +1,152 @@
 package com.gregtechceu.gtceu.common.machine.storage;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
+import com.gregtechceu.gtceu.api.gui.GuiTextures;
+import com.gregtechceu.gtceu.api.gui.UITemplate;
+import com.gregtechceu.gtceu.api.gui.widget.SlotWidget;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.feature.*;
-import com.gregtechceu.gtceu.api.machine.mui.MachineUIPanelBuilder;
 import com.gregtechceu.gtceu.api.machine.property.GTMachineModelProperties;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableItemStackHandler;
-import com.gregtechceu.gtceu.api.sync_system.annotations.RerenderOnChanged;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableItemStackHandler;
 import com.gregtechceu.gtceu.common.data.GTItems;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
-import com.gregtechceu.gtceu.utils.ExtendedUseOnContext;
 
-import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.util.Unit;
+import com.lowdragmc.lowdraglib.gui.modular.ModularUI;
+import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.annotation.RequireRerender;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
+import net.minecraft.MethodsReturnNonnullByDefault;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.BlockHitResult;
 
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.value.sync.SyncHandlers;
-import brachy.modularui.widget.ParentWidget;
-import brachy.modularui.widgets.layout.Flow;
-import brachy.modularui.widgets.slot.ItemSlot;
 import lombok.Getter;
+import org.jetbrains.annotations.Nullable;
 
-public class CrateMachine extends MetaMachine implements IMuiMachine {
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
+public class CrateMachine extends MetaMachine implements IUIMachine, IMachineLife,
+                          IDropSaveMachine, IInteractedMachine {
+
+    public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(CrateMachine.class,
+            MetaMachine.MANAGED_FIELD_HOLDER);
+
+    public static final BooleanProperty TAPED_PROPERTY = GTMachineModelProperties.IS_TAPED;
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
 
     @Getter
     private final Material material;
     @Getter
     private final int inventorySize;
     @Getter
-    private final int rowLength;
-    @Getter
-    @RerenderOnChanged
-    @SaveField
-    @SyncToClient
+    @RequireRerender
+    @Persisted
+    @DescSynced
     private boolean isTaped;
 
-    @SaveField
+    @Persisted
     public final NotifiableItemStackHandler inventory;
 
-    public CrateMachine(BlockEntityCreationInfo info, Material material, int inventorySize, int rowLength) {
-        super(info);
+    public CrateMachine(IMachineBlockEntity holder, Material material, int inventorySize) {
+        super(holder);
         this.material = material;
         this.inventorySize = inventorySize;
-        this.rowLength = rowLength;
-        this.inventory = attachTrait(new NotifiableItemStackHandler(inventorySize, IO.BOTH));
+        this.inventory = new NotifiableItemStackHandler(this, inventorySize, IO.BOTH);
     }
 
     @Override
-    public void onLoad() {
-        super.onLoad();
-        inventory.shouldDropInventoryInWorld(!isTaped);
-    }
-
-    @Override
-    public MachineUIPanelBuilder getPanelBuilder(PosGuiData data, PanelSyncManager syncManager, UISettings settings) {
-        return MachineUIPanelBuilder.panelBuilder(this).addTitleBar(false);
-    }
-
-    @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        syncManager.registerSlotGroup("item_inv", inventorySize);
-
-        int rows = inventorySize / rowLength;
-        ParentWidget<?> slots = new ParentWidget<>();
-        slots.coverChildren();
-        for (int i = 0; i < rows; i++) {
-            for (int j = 0; j < this.rowLength; j++) {
-                int index = i * rowLength + j;
-                slots.child(new ItemSlot()
-                        .slot(SyncHandlers.itemSlot(inventory, index).slotGroup("item_inv"))
-                        .left(18 * j)
-                        .top(18 * i));
+    public ModularUI createUI(Player entityPlayer) {
+        int xOffset = inventorySize >= 90 ? 162 : 0;
+        int yOverflow = xOffset > 0 ? 18 : 9;
+        int yOffset = inventorySize > 3 * yOverflow ?
+                (inventorySize - 3 * yOverflow - (inventorySize - 3 * yOverflow) % yOverflow) / yOverflow * 18 : 0;
+        var modularUI = new ModularUI(176 + xOffset, 166 + yOffset, this, entityPlayer)
+                .background(GuiTextures.BACKGROUND)
+                .widget(new LabelWidget(5, 5, getBlockState().getBlock().getDescriptionId()))
+                .widget(UITemplate.bindPlayerInventory(entityPlayer.getInventory(), GuiTextures.SLOT, 7 + xOffset / 2,
+                        82 + yOffset, true));
+        int x = 0;
+        int y = 0;
+        for (int slot = 0; slot < inventorySize; slot++) {
+            modularUI.widget(new SlotWidget(inventory, slot, x * 18 + 7, y * 18 + 17)
+                    .setBackgroundTexture(GuiTextures.SLOT));
+            x++;
+            if (x == yOverflow) {
+                x = 0;
+                y++;
             }
         }
-
-        var col = Flow.col()
-                .margin(5, 5, 0, 5)
-                .coverChildren();
-        col.child(
-                Text.of(getBlockState().getBlock().getName()).asWidget().leftRel(0).margin(0, 0, 3, 3))
-                .child(slots.height(rows * 18));
-        mainWidget.child(col);
+        return modularUI;
     }
 
     @Override
-    public InteractionResult onUseWithItem(ExtendedUseOnContext context) {
-        var stack = context.getItemInHand();
-        var player = context.getPlayer();
-        if (stack.is(GTItems.DUCT_TAPE.asItem()) || stack.is(GTItems.BASIC_TAPE.asItem())) {
-            if (player != null && player.isCrouching() && !isTaped) {
+    public InteractionResult onUse(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand,
+                                   BlockHitResult hit) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (player.isCrouching() && !isTaped) {
+            if (stack.is(GTItems.DUCT_TAPE.asItem()) || stack.is(GTItems.BASIC_TAPE.asItem())) {
                 if (!player.isCreative()) {
                     stack.shrink(1);
                 }
                 isTaped = true;
-                inventory.shouldDropInventoryInWorld(false);
                 setRenderState(getRenderState().setValue(GTMachineModelProperties.IS_TAPED, isTaped));
-                syncDataHolder.markClientSyncFieldDirty("isTaped");
-                return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
+                return InteractionResult.sidedSuccess(world.isClientSide);
             }
         }
-        return super.onUseWithItem(context);
+        return IInteractedMachine.super.onUse(state, world, pos, player, hand, hit);
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentInput componentInput) {
-        super.applyImplicitComponents(componentInput);
-        if (componentInput.get(GTDataComponents.TAPED) != null &&
-                componentInput.get(DataComponents.CONTAINER) != null) {
-            var contents = componentInput.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
-            contents.copyInto(inventory.storage.getStacks());
-            setRenderState(getRenderState().setValue(GTMachineModelProperties.IS_TAPED, false));
+    public void onMachinePlaced(@Nullable LivingEntity player, ItemStack stack) {
+        IMachineLife.super.onMachinePlaced(player, stack);
+        CompoundTag tag = stack.getTag();
+        if (tag != null) {
+            this.isTaped = tag.contains("taped") && tag.getBoolean("taped");
+            if (isTaped) {
+                this.inventory.storage.deserializeNBT(tag.getCompound("inventory"));
+            }
+
+            tag.remove("taped");
+            this.isTaped = false;
+            setRenderState(getRenderState().setValue(GTMachineModelProperties.IS_TAPED, isTaped));
         }
+        stack.setTag(null);
     }
 
     @Override
-    public void collectImplicitComponents(DataComponentMap.Builder components) {
-        super.collectImplicitComponents(components);
+    public void saveToItem(CompoundTag tag) {
         if (isTaped) {
-            components.set(GTDataComponents.TAPED, Unit.INSTANCE);
-            components.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(inventory.storage.getStacks()));
+            IDropSaveMachine.super.saveToItem(tag);
+            tag.putBoolean("taped", isTaped);
+            tag.put("inventory", inventory.storage.serializeNBT());
         }
+    }
+
+    @Override
+    public boolean saveBreak() {
+        return isTaped;
+    }
+
+    @Override
+    public void onMachineRemoved() {
+        if (!isTaped) clearInventory(inventory.storage);
     }
 }

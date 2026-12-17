@@ -1,99 +1,105 @@
 package com.gregtechceu.gtceu.api.data.chemical.material.info;
 
-import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
+import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.integration.kjs.GTRegistryInfo;
 
+import com.google.common.base.Preconditions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import static com.gregtechceu.gtceu.common.registry.GTRegistration.REGISTRATE;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 
 public class MaterialIconSet {
 
-    public static final Holder<MaterialIconSet> DULL = REGISTRATE.materialIconSet("dull", null);
-    public static final Holder<MaterialIconSet> METALLIC = REGISTRATE.materialIconSet("metallic");
-    public static final Holder<MaterialIconSet> MAGNETIC = REGISTRATE.materialIconSet("magnetic", METALLIC);
-    public static final Holder<MaterialIconSet> SHINY = REGISTRATE.materialIconSet("shiny", METALLIC);
-    public static final Holder<MaterialIconSet> BRIGHT = REGISTRATE.materialIconSet("bright", SHINY);
-    public static final Holder<MaterialIconSet> DIAMOND = REGISTRATE.materialIconSet("diamond", SHINY);
-    public static final Holder<MaterialIconSet> EMERALD = REGISTRATE.materialIconSet("emerald", DIAMOND);
-    public static final Holder<MaterialIconSet> GEM_HORIZONTAL = REGISTRATE.materialIconSet("gem_horizontal", EMERALD);
-    public static final Holder<MaterialIconSet> GEM_VERTICAL = REGISTRATE.materialIconSet("gem_vertical", EMERALD);
-    public static final Holder<MaterialIconSet> RUBY = REGISTRATE.materialIconSet("ruby", EMERALD);
-    public static final Holder<MaterialIconSet> OPAL = REGISTRATE.materialIconSet("opal", RUBY);
-    public static final Holder<MaterialIconSet> GLASS = REGISTRATE.materialIconSet("glass", RUBY);
-    public static final Holder<MaterialIconSet> NETHERSTAR = REGISTRATE.materialIconSet("netherstar", GLASS);
-    public static final Holder<MaterialIconSet> FINE = REGISTRATE.materialIconSet("fine");
-    public static final Holder<MaterialIconSet> SAND = REGISTRATE.materialIconSet("sand", FINE);
-    public static final Holder<MaterialIconSet> WOOD = REGISTRATE.materialIconSet("wood", FINE);
-    public static final Holder<MaterialIconSet> ROUGH = REGISTRATE.materialIconSet("rough", FINE);
-    public static final Holder<MaterialIconSet> FLINT = REGISTRATE.materialIconSet("flint", ROUGH);
-    public static final Holder<MaterialIconSet> LIGNITE = REGISTRATE.materialIconSet("lignite", ROUGH);
-    public static final Holder<MaterialIconSet> QUARTZ = REGISTRATE.materialIconSet("quartz", ROUGH);
-    public static final Holder<MaterialIconSet> CERTUS = REGISTRATE.materialIconSet("certus", QUARTZ);
-    public static final Holder<MaterialIconSet> LAPIS = REGISTRATE.materialIconSet("lapis", QUARTZ);
-    public static final Holder<MaterialIconSet> FLUID = REGISTRATE.materialIconSet("fluid");
-    public static final Holder<MaterialIconSet> RADIOACTIVE = REGISTRATE.materialIconSet("radioactive", METALLIC);
+    public static final Map<String, MaterialIconSet> ICON_SETS = new HashMap<>();
+    public static final MaterialIconSet DULL = new MaterialIconSet("dull", null, true);
+    public static final MaterialIconSet METALLIC = new MaterialIconSet("metallic");
+    public static final MaterialIconSet MAGNETIC = new MaterialIconSet("magnetic", METALLIC);
+    public static final MaterialIconSet SHINY = new MaterialIconSet("shiny", METALLIC);
+    public static final MaterialIconSet BRIGHT = new MaterialIconSet("bright", SHINY);
+    public static final MaterialIconSet DIAMOND = new MaterialIconSet("diamond", SHINY);
+    public static final MaterialIconSet EMERALD = new MaterialIconSet("emerald", DIAMOND);
+    public static final MaterialIconSet GEM_HORIZONTAL = new MaterialIconSet("gem_horizontal", EMERALD);
+    public static final MaterialIconSet GEM_VERTICAL = new MaterialIconSet("gem_vertical", EMERALD);
+    public static final MaterialIconSet RUBY = new MaterialIconSet("ruby", EMERALD);
+    public static final MaterialIconSet OPAL = new MaterialIconSet("opal", RUBY);
+    public static final MaterialIconSet GLASS = new MaterialIconSet("glass", RUBY);
+    public static final MaterialIconSet NETHERSTAR = new MaterialIconSet("netherstar", GLASS);
+    public static final MaterialIconSet FINE = new MaterialIconSet("fine");
+    public static final MaterialIconSet SAND = new MaterialIconSet("sand", FINE);
+    public static final MaterialIconSet WOOD = new MaterialIconSet("wood", FINE);
+    public static final MaterialIconSet ROUGH = new MaterialIconSet("rough", FINE);
+    public static final MaterialIconSet FLINT = new MaterialIconSet("flint", ROUGH);
+    public static final MaterialIconSet LIGNITE = new MaterialIconSet("lignite", ROUGH);
+    public static final MaterialIconSet QUARTZ = new MaterialIconSet("quartz", ROUGH);
+    public static final MaterialIconSet CERTUS = new MaterialIconSet("certus", QUARTZ);
+    public static final MaterialIconSet LAPIS = new MaterialIconSet("lapis", QUARTZ);
+    public static final MaterialIconSet FLUID = new MaterialIconSet("fluid");
+    public static final MaterialIconSet RADIOACTIVE = new MaterialIconSet("radioactive", METALLIC);
 
     // Implementation -----------------------------------------------------------------------------------------------
 
-    public final ResourceLocation id;
+    private static int idCounter = 0;
     public final String name;
+    public final int id;
     public final boolean isRootIconset;
 
     /**
      * This can be null if {@link MaterialIconSet#isRootIconset} is true,
      * otherwise it will be Nonnull
      */
-    @Nullable
-    public final Holder<MaterialIconSet> parentIconset;
+    public final MaterialIconSet parentIconset;
 
     /**
      * Create a new MaterialIconSet whose parent is {@link MaterialIconSet#DULL}
      *
-     * @param id the id of the iconset
+     * @param name the name of the iconset
      */
-    public MaterialIconSet(@NotNull ResourceLocation id) {
-        this(id, MaterialIconSet.DULL);
+    public MaterialIconSet(@NotNull String name) {
+        this(name, MaterialIconSet.DULL);
     }
 
     /**
      * Create a new MaterialIconSet whose parent is one of your choosing
      *
-     * @param id            the id of the iconset
+     * @param name          the name of the iconset
      * @param parentIconset the parent iconset
      */
-    public MaterialIconSet(@NotNull ResourceLocation id, @NotNull Holder<MaterialIconSet> parentIconset) {
-        this(id, parentIconset, false);
+    public MaterialIconSet(@NotNull String name, @NotNull MaterialIconSet parentIconset) {
+        this(name, parentIconset, false);
     }
 
     /**
      * Create a new MaterialIconSet which is a root
-     *
-     * @param id            the id of the iconset
+     * 
+     * @param name          the name of the iconset
      * @param parentIconset the parent iconset, should be null if this should be a root iconset
      * @param isRootIconset true if this should be a root iconset, otherwise false
      */
-    public MaterialIconSet(@NotNull ResourceLocation id, @Nullable Holder<MaterialIconSet> parentIconset,
-                           boolean isRootIconset) {
-        this.id = id;
-
-        if (id.getPath().contains("/"))
-            throw new IllegalArgumentException("MaterialIconSet id cannot have '/' %s".formatted(id));
-
-        this.name = id.getPath();
+    public MaterialIconSet(@NotNull String name, @Nullable MaterialIconSet parentIconset, boolean isRootIconset) {
+        this.name = name.toLowerCase(Locale.ENGLISH);
+        Preconditions.checkArgument(!ICON_SETS.containsKey(this.name),
+                "MaterialIconSet " + this.name + " already registered!");
+        this.id = idCounter++;
         this.isRootIconset = isRootIconset;
         this.parentIconset = parentIconset;
+        ICON_SETS.put(this.name, this);
     }
 
-    public String getName() {
-        return id.getPath();
+    public static MaterialIconSet getByName(@NotNull String name) {
+        return ICON_SETS.get(name.toLowerCase(Locale.ENGLISH));
     }
 
     @Override
     public String toString() {
-        return id.toString();
+        return name;
     }
 
-    public static void init() {}
+    public static void init() {
+        if (GTCEu.Mods.isKubeJSLoaded()) {
+            GTRegistryInfo.registerFor(GTRegistryInfo.MATERIAL_ICON_SET.registryKey);
+        }
+    }
 }

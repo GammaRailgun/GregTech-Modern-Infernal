@@ -1,9 +1,10 @@
 package com.gregtechceu.gtceu.integration.jade.provider;
 
 import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
-import com.gregtechceu.gtceu.common.machine.multiblock.part.MaintenanceHatchPartMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMaintenanceMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.utils.GTUtil;
 
 import net.minecraft.ChatFormatting;
@@ -22,7 +23,7 @@ import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
 import snownee.jade.api.ui.IElementHelper;
 
-public class MaintenanceBlockProvider extends CapabilityBlockProvider<MaintenanceHatchPartMachine> {
+public class MaintenanceBlockProvider extends CapabilityBlockProvider<IMaintenanceMachine> {
 
     public MaintenanceBlockProvider() {
         super(GTCEu.id("maintenance_info"));
@@ -30,12 +31,14 @@ public class MaintenanceBlockProvider extends CapabilityBlockProvider<Maintenanc
 
     @Nullable
     @Override
-    protected MaintenanceHatchPartMachine getCapability(Level level, BlockPos blockPos, @Nullable Direction direction) {
-        if (level.getBlockEntity(blockPos) instanceof MaintenanceHatchPartMachine maintenanceHatchPartMachine)
-            return maintenanceHatchPartMachine;
-        if (MetaMachine.getMachine(level, blockPos) instanceof MultiblockControllerMachine controller) {
+    protected IMaintenanceMachine getCapability(Level level, BlockPos blockPos, @Nullable Direction direction) {
+        var cap = GTCapabilityHelper.getMaintenanceMachine(level, blockPos, direction);
+        if (cap != null) {
+            return cap;
+        }
+        if (MetaMachine.getMachine(level, blockPos) instanceof IMultiController controller) {
             for (var part : controller.getParts()) {
-                if (part instanceof MaintenanceHatchPartMachine maintenanceMachine) {
+                if (part instanceof IMaintenanceMachine maintenanceMachine) {
                     return maintenanceMachine;
                 }
             }
@@ -44,7 +47,7 @@ public class MaintenanceBlockProvider extends CapabilityBlockProvider<Maintenanc
     }
 
     @Override
-    protected void write(CompoundTag compoundTag, MaintenanceHatchPartMachine maintenanceMachine) {
+    protected void write(CompoundTag compoundTag, IMaintenanceMachine maintenanceMachine) {
         compoundTag.putBoolean("hasProblems", maintenanceMachine.hasMaintenanceProblems());
         if (maintenanceMachine.hasMaintenanceProblems()) {
             compoundTag.putInt("maintenanceProblems", maintenanceMachine.getMaintenanceProblems());
@@ -61,8 +64,9 @@ public class MaintenanceBlockProvider extends CapabilityBlockProvider<Maintenanc
                     for (byte i = 0; i < 6; i++) {
                         if (((problems >> i) & 1) == 0) {
                             var tuple = GTUtil.getMaintenanceText(i);
-                            iTooltip.add(IElementHelper.get().smallItem(tuple.getFirst()));
-                            iTooltip.append(tuple.getSecond());
+                            IElementHelper helper = iTooltip.getElementHelper();
+                            iTooltip.add(helper.smallItem(tuple.getA()));
+                            iTooltip.append(tuple.getB());
                         }
                     }
                 } else {

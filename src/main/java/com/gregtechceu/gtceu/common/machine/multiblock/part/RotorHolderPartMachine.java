@@ -1,43 +1,42 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.part;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
+import com.gregtechceu.gtceu.api.gui.GuiTextures;
+import com.gregtechceu.gtceu.api.gui.widget.BlockableSlotWidget;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
-import com.gregtechceu.gtceu.api.machine.feature.IMuiMachine;
+import com.gregtechceu.gtceu.api.machine.feature.IInteractedMachine;
+import com.gregtechceu.gtceu.api.machine.feature.IMachineLife;
 import com.gregtechceu.gtceu.api.machine.feature.ITieredMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.WorkableMultiblockMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.*;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.TieredPartMachine;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableItemStackHandler;
-import com.gregtechceu.gtceu.api.multiblock.util.RelativeDirection;
-import com.gregtechceu.gtceu.api.recipe.GTRecipe;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableItemStackHandler;
 import com.gregtechceu.gtceu.common.data.GTDamageTypes;
-import com.gregtechceu.gtceu.common.item.behavior.TurbineRotorBehaviour;
-import com.gregtechceu.gtceu.common.mui.GTGuiTextures;
-import com.gregtechceu.gtceu.utils.ExtendedUseOnContext;
-import com.gregtechceu.gtceu.utils.ISubscription;
+import com.gregtechceu.gtceu.common.data.GTMaterials;
+import com.gregtechceu.gtceu.common.item.TurbineRotorBehaviour;
+
+import com.lowdragmc.lowdraglib.gui.widget.Widget;
+import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
+import com.lowdragmc.lowdraglib.syncdata.ISubscription;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
-import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.IntSyncValue;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.widget.ParentWidget;
-import brachy.modularui.widgets.slot.ItemSlot;
-import brachy.modularui.widgets.slot.ModularSlot;
-import brachy.modularui.widgets.slot.SlotGroup;
 import lombok.Getter;
+import lombok.Setter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -46,51 +45,54 @@ import static com.gregtechceu.gtceu.api.machine.property.GTMachineModelPropertie
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public class RotorHolderPartMachine extends TieredPartMachine implements IMuiMachine {
+public class RotorHolderPartMachine extends TieredPartMachine
+                                    implements IMachineLife, IRotorHolderMachine, IInteractedMachine {
 
-    public static final int SPEED_INCREMENT = 1;
-    public static final int SPEED_DECREMENT = 3;
-    @SaveField
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
+            RotorHolderPartMachine.class, TieredPartMachine.MANAGED_FIELD_HOLDER);
+
+    @Persisted
     public final NotifiableItemStackHandler inventory;
     @Getter
     public final int maxRotorHolderSpeed;
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
+    @DescSynced
     public int rotorSpeed;
-    @SaveField
-    @SyncToClient
-    public @Nullable Material rotorMaterial = null; // 0 - no rotor
+    @Setter
+    @Persisted
+    @DescSynced
+    @NotNull
+    public Material rotorMaterial = GTMaterials.NULL; // 0 - no rotor
     @Nullable
     protected TickableSubscription rotorSpeedSubs;
     @Nullable
     protected ISubscription rotorInvSubs;
 
-    public RotorHolderPartMachine(BlockEntityCreationInfo info, int tier) {
-        super(info, tier);
-        this.inventory = attachTrait(new NotifiableItemStackHandler(1, IO.NONE, IO.NONE));
+    public RotorHolderPartMachine(IMachineBlockEntity holder, int tier) {
+        super(holder, tier);
+        this.inventory = new NotifiableItemStackHandler(this, 1, IO.NONE, IO.BOTH);
         this.maxRotorHolderSpeed = 2000 + 1000 * tier;
-    }
-
-    @Override
-    public void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        // Because the null material sentinel value was removed in favour of just using null directly,
-        // remove occurences where a null material was serialised as the null sentinel value in old saves.
-        if (tag.contains("rotorMaterial") && tag.getString("rotorMaterial").equals("gtceu:null")) {
-            tag.remove("rotorMaterial");
-        }
-        super.loadAdditional(tag, registries);
     }
 
     //////////////////////////////////////
     // ***** Initialization ******//
     //////////////////////////////////////
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    @Override
+    public void onMachineRemoved() {
+        clearInventory(inventory.storage);
+    }
 
     @Override
     public int tintColor(int index) {
-        if (index >= 2 && getRotorMaterial() != null) {
+        if (index >= 2) {
             return getRotorMaterial().getLayerARGB(index - 2);
-        } else if (index <= -103 && getRotorMaterial() != null) {
+        } else if (index <= -103) {
             return getRotorMaterial().getLayerARGB(index + 2);
         }
         return super.tintColor(index);
@@ -114,22 +116,21 @@ public class RotorHolderPartMachine extends TieredPartMachine implements IMuiMac
     }
 
     @Override
-    public boolean canShared(MultiblockControllerMachine controller, String substructureName) {
+    public boolean canShared() {
         return false;
-    }
-
-    /**
-     * @return the base efficiency of the rotor holder in %
-     */
-    static int getBaseEfficiency() {
-        return 100;
     }
 
     //////////////////////////////////////
     // ****** Rotor Holder ******//
     //////////////////////////////////////
 
-    public @Nullable Material getRotorMaterial() {
+    @Override
+    public @NotNull Material getRotorMaterial() {
+        // handles clients trying to get the material before server data sync
+        // noinspection ConstantValue
+        if (rotorMaterial == null) {
+            return GTMaterials.NULL;
+        }
         return rotorMaterial;
     }
 
@@ -145,14 +146,14 @@ public class RotorHolderPartMachine extends TieredPartMachine implements IMuiMac
                     .setValue(HAS_ROTOR, true)
                     .setValue(IS_EMISSIVE_ROTOR, emissive));
         } else {
-            this.rotorMaterial = null;
+            this.rotorMaterial = GTMaterials.NULL;
             setRenderState(getRenderState()
                     .setValue(HAS_ROTOR, false)
                     .setValue(IS_EMISSIVE_ROTOR, false));
         }
-        syncDataHolder.markClientSyncFieldDirty("rotorMaterial");
     }
 
+    @Override
     public boolean hasRotor() {
         return inventory.getStackInSlot(0) != ItemStack.EMPTY;
     }
@@ -167,7 +168,7 @@ public class RotorHolderPartMachine extends TieredPartMachine implements IMuiMac
     }
 
     private void updateRotorSpeed() {
-        if (isFormed() && getControllers().first() instanceof WorkableMultiblockMachine workable) {
+        if (isFormed() && getControllers().first() instanceof IWorkableMultiController workable) {
             if (workable.getRecipeLogic().isWorking()) return;
         }
         if (!hasRotor()) {
@@ -183,23 +184,18 @@ public class RotorHolderPartMachine extends TieredPartMachine implements IMuiMac
             setRenderState(getRenderState().setValue(IS_ROTOR_SPINNING, rotorSpeed > 0));
         }
         this.rotorSpeed = rotorSpeed;
-        syncDataHolder.markClientSyncFieldDirty("rotorSpeed");
     }
 
     @Override
-    public boolean onWorking(WorkableMultiblockMachine controller) {
+    public boolean onWorking(IWorkableMultiController controller) {
         if (getRotorSpeed() < getMaxRotorHolderSpeed()) {
             setRotorSpeed(getRotorSpeed() + SPEED_INCREMENT);
             updateRotorSubscription();
         }
-        if (getOffsetTimer() % 20 == 0) {
+        if (self().getOffsetTimer() % 20 == 0) {
             var numMaintenanceProblems = 0;
-
-            for (var part : getControllers().first().getParts()) {
-                if (part instanceof MaintenanceHatchPartMachine maintenance) {
-                    numMaintenanceProblems = maintenance.getNumMaintenanceProblems();
-                    break;
-                }
+            if (isFormed() && getControllers().first() instanceof IMaintenanceMachine maintenance) {
+                numMaintenanceProblems = maintenance.getNumMaintenanceProblems();
             }
             damageRotor(1 + numMaintenanceProblems);
         }
@@ -213,25 +209,22 @@ public class RotorHolderPartMachine extends TieredPartMachine implements IMuiMac
         return -1;
     }
 
+    @Override
     public ItemStack getRotorStack() {
         return inventory.getStackInSlot(0);
     }
 
+    @Override
     public void setRotorStack(ItemStack rotorStack) {
         inventory.setStackInSlot(0, rotorStack);
         inventory.onContentsChanged();
     }
 
-    @Override
-    public InteractionResult onUse(ExtendedUseOnContext context) {
-        var superResult = super.onUse(context);
-        if (superResult != InteractionResult.PASS) return superResult;
-        if (!isRemote() && getRotorSpeed() > 0 && !context.getPlayer().isCreative()) {
-            TurbineRotorBehaviour behaviour = TurbineRotorBehaviour.getBehaviour(getRotorStack());
-            if (behaviour != null) {
-                context.getPlayer().hurt(level.damageSources().source(GTDamageTypes.TURBINE),
-                        behaviour.getDamage(getRotorStack()));
-            }
+    public InteractionResult onUse(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+                                   BlockHitResult hit) {
+        if (!isRemote() && getRotorSpeed() > 0 && !player.isCreative()) {
+            player.hurt(GTDamageTypes.TURBINE.source(level),
+                    TurbineRotorBehaviour.getBehaviour(getRotorStack()).getDamage(getRotorStack()));
             return InteractionResult.FAIL;
         }
         return InteractionResult.PASS;
@@ -240,155 +233,15 @@ public class RotorHolderPartMachine extends TieredPartMachine implements IMuiMac
     //////////////////////////////////////
     // ********** GUI ***********//
     //////////////////////////////////////
-
-    // TODO MUI: Might need EIO widget? Not sure
     @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        var slot = new ItemSlot()
-                .slot(new ModularSlot(inventory.storage, 0).slotGroup(new SlotGroup("rotor", 1)))
-                .background(GTGuiTextures.SLOT, GTGuiTextures.TURBINE_OVERLAY).center();
-
-        var rotorSync = new IntSyncValue(this::getRotorSpeed);
-        rotorSync.setChangeListener(() -> {
-            boolean canEdit = rotorSync.getIntValue() == 0;
-            slot.getSlot().accessibility(canEdit, canEdit);
-        });
-        syncManager.syncValue("rotor_speed", rotorSync);
-
-        mainWidget.child(slot);
-    }
-
-    //////////////////////////////////////
-    // ****** RECIPE LOGIC *******//
-    //////////////////////////////////////
-    @Override
-    public @Nullable GTRecipe modifyRecipe(GTRecipe recipe) {
-        if (!isFrontFaceFree() || !hasRotor()) {
-            return null;
-        }
-        return super.modifyRecipe(recipe);
-    }
-
-    /**
-     *
-     * @return the total power boost to output and consumption the rotor holder and rotor provide in %
-     */
-    public int getTotalPower() {
-        return getHolderPowerMultiplier() * getRotorPower();
-    }
-
-    public boolean isRotorSpinning() {
-        return getRotorSpeed() > 0;
-    }
-
-    /**
-     * @return the total efficiency the rotor holder and rotor provide in %
-     */
-    public int getTotalEfficiency() {
-        int rotorEfficiency = getRotorEfficiency();
-        if (rotorEfficiency == -1)
-            return -1;
-
-        int holderEfficiency = getHolderEfficiency();
-        if (holderEfficiency == -1)
-            return -1;
-
-        return Math.max(getBaseEfficiency(), rotorEfficiency * holderEfficiency / 100);
-    }
-
-    /**
-     * @return the efficiency provided by the rotor holder in %
-     */
-    public int getHolderEfficiency() {
-        int tierDifference = getTierDifference();
-        if (tierDifference == -1)
-            return -1;
-
-        return 100 + 10 * tierDifference;
-    }
-
-    /**
-     * @return the power multiplier provided by the rotor holder
-     */
-    public int getHolderPowerMultiplier() {
-        int tierDifference = getTierDifference();
-        if (tierDifference == -1) return -1;
-
-        return (int) Math.pow(2, getTierDifference());
-    }
-
-    /**
-     * @return the rotor's efficiency in %
-     */
-    public int getRotorEfficiency() {
-        var stack = getRotorStack();
-        var behavior = TurbineRotorBehaviour.getBehaviour(stack);
-        if (behavior != null) {
-            return behavior.getRotorEfficiency(stack);
-        }
-        return -1;
-    }
-
-    /**
-     * @return the rotor's power in %
-     */
-    public int getRotorPower() {
-        var stack = getRotorStack();
-        var behavior = TurbineRotorBehaviour.getBehaviour(stack);
-        if (behavior != null) {
-            return behavior.getRotorPower(stack);
-        }
-        return -1;
-    }
-
-    /**
-     * @return the rotor's durability as %
-     */
-    public int getRotorDurabilityPercent() {
-        var stack = getRotorStack();
-        var behavior = TurbineRotorBehaviour.getBehaviour(stack);
-        if (behavior != null) {
-            return behavior.getRotorDurabilityPercent(stack);
-        }
-        return -1;
-    }
-
-    /**
-     * damages the rotor
-     *
-     * @param damageAmount to damage
-     */
-    public void damageRotor(int damageAmount) {
-        var stack = getRotorStack();
-        var behavior = TurbineRotorBehaviour.getBehaviour(stack);
-        if (behavior != null) {
-            behavior.applyRotorDamage(stack, damageAmount);
-            setRotorStack(stack);
-        }
-    }
-
-    /**
-     * @return true if the front face is unobstructed
-     */
-    public boolean isFrontFaceFree() {
-        final var facing = getFrontFacing();
-        final var up = facing.getAxis() == Direction.Axis.Y ? Direction.NORTH : Direction.UP;
-        final var pos = getBlockPos();
-        final var level = getLevel();
-        for (int dLeft = -1; dLeft < 2; dLeft++) {
-            for (int dUp = -1; dUp < 2; dUp++) {
-                final var checkPos = RelativeDirection.offsetPos(pos, facing, up, false, dUp, dLeft, 1);
-                if (!level.getBlockState(checkPos).isAir()) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    @Override
-    public Component getFailReason() {
-        return Component.translatable("gtceu.multiblock.turbine.no_rotor");
+    public Widget createUIWidget() {
+        var group = new WidgetGroup(0, 0, 18 + 16, 18 + 16);
+        var container = new WidgetGroup(4, 4, 18 + 8, 18 + 8);
+        container.addWidget(new BlockableSlotWidget(inventory.storage, 0, 4, 4)
+                .setIsBlocked(() -> rotorSpeed != 0)
+                .setBackground(GuiTextures.SLOT, GuiTextures.TURBINE_OVERLAY));
+        container.setBackground(GuiTextures.BACKGROUND_INVERSE);
+        group.addWidget(container);
+        return group;
     }
 }

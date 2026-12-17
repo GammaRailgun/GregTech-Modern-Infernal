@@ -1,14 +1,15 @@
 package com.gregtechceu.gtceu.common.data.models;
 
 import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.block.*;
 import com.gregtechceu.gtceu.api.block.property.GTBlockStateProperties;
+import com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialIconSet;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.fluids.GTFluid;
 import com.gregtechceu.gtceu.api.fluids.store.FluidStorage;
 import com.gregtechceu.gtceu.api.fluids.store.FluidStorageKey;
 import com.gregtechceu.gtceu.api.machine.multiblock.IBatteryData;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.api.registry.registrate.provider.GTBlockstateProvider;
 import com.gregtechceu.gtceu.common.block.*;
 import com.gregtechceu.gtceu.core.MixinHelpers;
@@ -23,9 +24,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
-import net.neoforged.neoforge.client.model.generators.ModelFile;
-import net.neoforged.neoforge.client.model.generators.ModelProvider;
+import net.minecraftforge.client.model.generators.*;
 
 import com.google.gson.JsonObject;
 import com.tterrag.registrate.providers.DataGenContext;
@@ -40,8 +39,6 @@ public class GTModels {
 
     public static final ResourceLocation BLANK_TEXTURE = GTCEu.id("block/void");
 
-    public static final String ACTIVE_SUFFIX = "_active";
-
     // region BLOCK MODELS
 
     public static NonNullBiConsumer<DataGenContext<Block, ? extends Block>, GTBlockstateProvider> createModelBlockState(ResourceLocation modelLocation) {
@@ -53,28 +50,6 @@ public class GTModels {
     public static void createCrossBlockState(DataGenContext<Block, ? extends Block> ctx,
                                              RegistrateBlockstateProvider prov) {
         prov.simpleBlock(ctx.getEntry(), prov.models().cross(ctx.getName(), prov.blockTexture(ctx.getEntry())));
-    }
-
-    public static void cellModel(DataGenContext<Item, ? extends Item> ctx, RegistrateItemModelProvider prov) {
-        // empty model
-        prov.getBuilder("item/" + prov.name(ctx::getEntry) + "_empty")
-                .parent(new ModelFile.UncheckedModelFile("item/generated"))
-                .texture("layer0", prov.modLoc("item/%s/base".formatted(prov.name(ctx))));
-
-        // filled model
-        prov.getBuilder("item/" + prov.name(ctx::getEntry) + "_filled")
-                .parent(new ModelFile.UncheckedModelFile("item/generated"))
-                .texture("layer0", prov.modLoc("item/%s/base".formatted(prov.name(ctx))))
-                .texture("layer1", prov.modLoc("item/%s/overlay".formatted(prov.name(ctx))));
-
-        // root model
-        prov.generated(ctx::getEntry, prov.modLoc("item/%s/base".formatted(prov.name(ctx))))
-                .override().predicate(GTCEu.id("fluid_cell"), 0)
-                .model(new ModelFile.UncheckedModelFile(prov.modLoc("item/%s_empty".formatted(prov.name(ctx)))))
-                .end()
-                .override().predicate(GTCEu.id("fluid_cell"), 1)
-                .model(new ModelFile.UncheckedModelFile(prov.modLoc("item/%s_filled".formatted(prov.name(ctx)))))
-                .end();
     }
 
     public static <
@@ -105,57 +80,49 @@ public class GTModels {
         provider.generated(context, provider.modLoc("block/" + provider.name(context)));
     }
 
-    public static final ResourceLocation CUBE_ALL_EMISSIVE = GTCEu.id("block/cube/emissive/all");
-
     public static NonNullBiConsumer<DataGenContext<Block, LampBlock>, RegistrateBlockstateProvider> lampModel(DyeColor color,
                                                                                                               boolean border) {
         return (ctx, prov) -> {
-            final String textureBase = "block/lamps/" + color.getSerializedName() + (border ? "" : "_borderless");
-
-            var onModel = prov.models().withExistingParent(ctx.getName() + "_on", CUBE_ALL_EMISSIVE)
-                    .texture("all", prov.modLoc(textureBase + "_on"));
-            var offModel = prov.models().cubeAll(ctx.getName() + "_off", prov.modLoc(textureBase + "_off"));
-
-            var bloomModel = prov.models().withExistingParent(ctx.getName() + "_bloom",
-                    border ? GTCEu.id("block/cube_2_layer/all") : CUBE_ALL_EMISSIVE);
-            if (border) {
-                bloomModel.texture("bot_all", textureBase + "_on");
-                bloomModel.texture("top_all", textureBase + "_bloom");
-            } else {
-                bloomModel.texture("all", textureBase + "_bloom");
-            }
+            final String borderPart = (border ? "" : "_borderless");
+            ModelFile parentOn = prov.models().getExistingFile(prov.modLoc("block/lamp" + borderPart));
+            ModelFile parentOff = prov.models().getExistingFile(prov.modLoc("block/lamp" + borderPart + "_off"));
 
             prov.getVariantBuilder(ctx.getEntry())
-                    // spotless:off
-                    .partialState()
-                        .with(LampBlock.INVERTED, false).with(LampBlock.POWERED, false)
-                        .modelForState().modelFile(offModel)
-                        .addModel()
-                    .partialState()
-                        .with(LampBlock.INVERTED, true).with(LampBlock.POWERED, true)
-                        .modelForState().modelFile(offModel)
-                        .addModel()
-                    .partialState()
-                        .with(LampBlock.INVERTED, false).with(LampBlock.POWERED, true)
-                        .with(LampBlock.BLOOM, false)
-                        .modelForState().modelFile(onModel)
-                        .addModel()
-                    .partialState()
-                        .with(LampBlock.INVERTED, true).with(LampBlock.POWERED, false)
-                        .with(LampBlock.BLOOM, false)
-                        .modelForState().modelFile(onModel)
-                        .addModel()
-                    .partialState()
-                        .with(LampBlock.INVERTED, false).with(LampBlock.POWERED, true)
-                        .with(LampBlock.BLOOM, true)
-                        .modelForState().modelFile(bloomModel)
-                        .addModel()
-                    .partialState()
-                        .with(LampBlock.INVERTED, true).with(LampBlock.POWERED, false)
-                        .with(LampBlock.BLOOM, true)
-                        .modelForState().modelFile(bloomModel)
-                        .addModel();
-                    // spotless:on
+                    .forAllStates(state -> {
+                        if (state.getValue(LampBlock.LIGHT)) {
+                            ModelBuilder<?> model = prov.models()
+                                    .getBuilder(ctx.getName() +
+                                            (state.getValue(GTBlockStateProperties.BLOOM) ? "_bloom" : ""))
+                                    .parent(parentOn);
+                            if (border) {
+                                model.texture("active", "block/lamps/" + color.getName());
+                                if (state.getValue(GTBlockStateProperties.BLOOM)) {
+                                    model.texture("active_overlay", "block/lamps/" + color.getName() + "_emissive");
+                                } else {
+                                    model.texture("active_overlay", "block/lamps/" + color.getName());
+                                }
+                            } else {
+                                if (state.getValue(GTBlockStateProperties.BLOOM)) {
+                                    model.texture("active",
+                                            "block/lamps/" + color.getName() + "_borderless_emissive");
+                                } else {
+                                    model.texture("active",
+                                            "block/lamps/" + color.getName() + "_borderless");
+                                }
+                            }
+                            return ConfiguredModel.builder()
+                                    .modelFile(model)
+                                    .build();
+                        } else {
+                            return ConfiguredModel.builder()
+                                    .modelFile(prov.models()
+                                            .getBuilder(ctx.getName() + "_off")
+                                            .parent(parentOff)
+                                            .texture("inactive",
+                                                    "block/lamps/" + color.getName() + "_off" + borderPart))
+                                    .build();
+                        }
+                    });
         };
     }
 
@@ -260,7 +227,7 @@ public class GTModels {
             ModelFile inactive = prov.models().cubeAll(name, casingType.getTexture());
             ModelFile active = prov.models().withExistingParent(name + "_active", GTCEu.id("block/cube_2_layer/all"))
                     .texture("bot_all", casingType.getTexture())
-                    .texture("top_all", casingType.getTexture().withSuffix("_bloom"));
+                    .texture("top_all", new ResourceLocation(casingType.getTexture() + "_bloom"));
             prov.getVariantBuilder(block)
                     .partialState().with(GTBlockStateProperties.ACTIVE, false).modelForState().modelFile(inactive)
                     .addModel()
@@ -306,12 +273,6 @@ public class GTModels {
         };
     }
 
-    public static void createPipeBlockModel(DataGenContext<Block, ? extends PipeBlock<?, ?, ?>> ctx,
-                                            GTBlockstateProvider prov) {
-        // the pipe model generator handles adding its models to the provider by itself
-        ctx.getEntry().createPipeModel(prov).initModels();
-    }
-
     // endregion
 
     // region RUNTIME GEN
@@ -320,15 +281,23 @@ public class GTModels {
      * register fluid models for materials
      */
     public static void registerMaterialFluidModels() {
-        for (var material : GTRegistries.MATERIALS) {
+        for (var material : GTCEuAPI.materialManager.getRegisteredMaterials()) {
             var fluidProperty = material.getProperty(PropertyKey.FLUID);
             if (fluidProperty == null) continue;
+            MaterialIconSet iconSet = material.getMaterialIconSet();
 
             for (FluidStorageKey key : FluidStorageKey.allKeys()) {
                 FluidStorage storage = fluidProperty.getStorage();
                 // fluid block models.
                 FluidStorage.FluidEntry fluidEntry = storage.getEntry(key);
                 if (fluidEntry != null && fluidEntry.getBuilder() != null) {
+                    if (fluidEntry.getBuilder().still() == null) {
+                        ResourceLocation foundTexture = key.getIconType().getBlockTexturePath(iconSet, false);
+                        fluidEntry.getBuilder().still(foundTexture);
+                    }
+                    if (fluidEntry.getBuilder().flowing() == null) {
+                        fluidEntry.getBuilder().flowing(fluidEntry.getBuilder().still());
+                    }
                     MixinHelpers.addFluidTexture(material, fluidEntry);
                 }
 

@@ -11,26 +11,28 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
-import lombok.Getter;
+import com.google.common.collect.ImmutableMultimap;
+import com.google.common.collect.Multimap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 public abstract class ArmorLogicSuite implements IArmorLogic, IItemHUDProvider {
 
-    @Getter
     protected final int energyPerUse;
     protected final int tier;
     protected final long maxCapacity;
@@ -58,25 +60,17 @@ public abstract class ArmorLogicSuite implements IArmorLogic, IItemHUDProvider {
     }
 
     @Override
-    public List<ItemAttributeModifiers.Entry> getDefaultAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-        if (slot != this.type.getSlot()) return Collections.emptyList();
+    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
+        if (slot != this.type.getSlot()) return ImmutableMultimap.of();
         IElectricItem item = GTCapabilityHelper.getElectricItem(stack);
-        ResourceLocation id = ResourceLocation.withDefaultNamespace("armor." + type.getName());
-        if (item == null) return Collections.emptyList();
+        UUID uuid = IArmorLogic.ARMOR_MODIFIER_UUID_PER_TYPE.get(type);
+        if (item == null) return ImmutableMultimap.of();
         if (item.getCharge() >= energyPerUse) {
-            return ItemAttributeModifiers.builder().add(
-                    Attributes.ARMOR,
-                    new AttributeModifier(id,
-                            20.0F * this.getAbsorption() * this.getDamageAbsorption(),
-                            AttributeModifier.Operation.ADD_VALUE),
-                    EquipmentSlotGroup.bySlot(slot)).build().modifiers();
+            return ImmutableMultimap.of(Attributes.ARMOR, new AttributeModifier(uuid, "Armor modifier",
+                    20.0F * this.getAbsorption() * this.getDamageAbsorption(), AttributeModifier.Operation.ADDITION));
         } else {
-            return ItemAttributeModifiers.builder().add(
-                    Attributes.ARMOR,
-                    new AttributeModifier(id,
-                            4.0F * this.getAbsorption() * this.getDamageAbsorption(),
-                            AttributeModifier.Operation.ADD_VALUE),
-                    EquipmentSlotGroup.bySlot(slot)).build().modifiers();
+            return ImmutableMultimap.of(Attributes.ARMOR, new AttributeModifier(uuid, "Armor modifier",
+                    4.0F * this.getAbsorption() * this.getDamageAbsorption(), AttributeModifier.Operation.ADDITION));
         }
     }
 
@@ -85,15 +79,15 @@ public abstract class ArmorLogicSuite implements IArmorLogic, IItemHUDProvider {
         mvi.attachComponents(new ElectricStats(maxCapacity, tier, true, false) {
 
             @Override
-            public InteractionResultHolder<ItemStack> use(ItemStack item, Level level, Player player,
+            public InteractionResultHolder<ItemStack> use(Item item, Level level, Player player,
                                                           InteractionHand usedHand) {
                 return onRightClick(level, player, usedHand);
             }
 
             @Override
-            public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltipComponents,
+            public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltipComponents,
                                         TooltipFlag isAdvanced) {
-                // addInfo(stack, tooltipComponents);
+                addInfo(stack, tooltipComponents);
             }
         });
     }
@@ -101,7 +95,7 @@ public abstract class ArmorLogicSuite implements IArmorLogic, IItemHUDProvider {
     public void addInfo(ItemStack itemStack, List<Component> lines) {
         IElectricItem cont = GTCapabilityHelper.getElectricItem(itemStack);
         if (cont != null) {
-            IElectricItem.addCurrentChargeTooltip(lines, cont.getCharge(), cont.getMaxCharge(), cont.getTier(), false);
+            ElectricStats.addCurrentChargeTooltip(lines, cont.getCharge(), cont.getMaxCharge(), cont.getTier(), false);
         }
     }
 
@@ -114,10 +108,8 @@ public abstract class ArmorLogicSuite implements IArmorLogic, IItemHUDProvider {
         return type;
     }
 
-    @Nullable
     @Override
-    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity,
-                                            EquipmentSlot slot, ArmorMaterial.Layer layer) {
+    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
         return null;
     }
 
@@ -131,8 +123,18 @@ public abstract class ArmorLogicSuite implements IArmorLogic, IItemHUDProvider {
         if (cont == null) return;
         if (cont.getCharge() == 0) return;
         float energyMultiplier = cont.getCharge() * 100.0F / cont.getMaxCharge();
-        hud.newLine(
-                Component.translatable("hud.gtceu.armor.energy_lvl", String.format("%.1f", energyMultiplier) + "%"));
+        hud.newString(
+                Component.translatable("metaarmor.hud.energy_lvl", String.format("%.1f", energyMultiplier) + "%"));
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    @Override
+    public boolean shouldDrawHUD() {
+        return this.type == ArmorItem.Type.CHESTPLATE;
+    }
+
+    public int getEnergyPerUse() {
+        return this.energyPerUse;
     }
 
     protected float getAbsorption() {
@@ -140,7 +142,6 @@ public abstract class ArmorLogicSuite implements IArmorLogic, IItemHUDProvider {
             case HELMET, BOOTS -> 0.15F;
             case CHESTPLATE -> 0.4F;
             case LEGGINGS -> 0.3F;
-            case BODY -> 0.0F;
         };
     }
 }

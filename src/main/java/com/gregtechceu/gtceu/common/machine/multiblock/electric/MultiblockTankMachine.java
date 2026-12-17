@@ -1,56 +1,67 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.electric;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.fluids.PropertyFluidFilter;
-import com.gregtechceu.gtceu.api.machine.feature.IMuiMachine;
+import com.gregtechceu.gtceu.api.gui.GuiTextures;
+import com.gregtechceu.gtceu.api.gui.widget.TankWidget;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.machine.feature.IFancyUIMachine;
 import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
 import com.gregtechceu.gtceu.api.transfer.fluid.IFluidHandlerModifiable;
-import com.gregtechceu.gtceu.common.mui.GTGuiTextures;
-import com.gregtechceu.gtceu.common.mui.GTGuiTheme;
-import com.gregtechceu.gtceu.utils.ExtendedUseOnContext;
-import com.gregtechceu.gtceu.utils.FormattingUtil;
+
+import com.lowdragmc.lowdraglib.gui.widget.ImageWidget;
+import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
+import com.lowdragmc.lowdraglib.gui.widget.Widget;
+import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.api.widget.IWidget;
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.IntSyncValue;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.value.sync.SyncHandlers;
-import brachy.modularui.widget.ParentWidget;
-import brachy.modularui.widgets.layout.Flow;
-import brachy.modularui.widgets.slot.FluidSlot;
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
 @MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
-public class MultiblockTankMachine extends MultiblockControllerMachine implements IMuiMachine {
+public class MultiblockTankMachine extends MultiblockControllerMachine implements IFancyUIMachine {
 
-    @SaveField
+    @Persisted
     @Getter
+    @NotNull
     private final NotifiableFluidTank tank;
 
-    public MultiblockTankMachine(BlockEntityCreationInfo info, int capacity, @Nullable PropertyFluidFilter filter) {
-        super(info);
+    public MultiblockTankMachine(IMachineBlockEntity holder, int capacity, @Nullable PropertyFluidFilter filter,
+                                 Object... args) {
+        super(holder);
 
-        this.tank = attachTrait(new NotifiableFluidTank(1, capacity, IO.BOTH));
-        if (filter != null) tank.setFilter(filter);
+        this.tank = createTank(capacity, filter, args);
+    }
+
+    protected NotifiableFluidTank createTank(int capacity, @Nullable PropertyFluidFilter filter, Object... args) {
+        var fluidTank = new NotifiableFluidTank(this, 1, capacity, IO.BOTH);
+
+        if (filter != null)
+            fluidTank.setFilter(filter);
+
+        return fluidTank;
     }
 
     @Override
-    public InteractionResult onUse(ExtendedUseOnContext context) {
-        var superResult = super.onUse(context);
+    public InteractionResult onUse(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand,
+                                   BlockHitResult hit) {
+        var superResult = super.onUse(state, world, pos, player, hand, hit);
 
         if (superResult != InteractionResult.PASS) return superResult;
         if (!isFormed()) return InteractionResult.FAIL;
@@ -72,31 +83,32 @@ public class MultiblockTankMachine extends MultiblockControllerMachine implement
     /////////////////////////////////////
 
     @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        IntSyncValue bucketSyncer = new IntSyncValue(() -> tank.getFluidInTank(0).getAmount(), (ignored) -> {});
-        syncManager.syncValue("bucket_amount", bucketSyncer);
+    public Widget createUIWidget() {
+        var group = new WidgetGroup(0, 0, 90, 63);
+        group.setBackground(GuiTextures.BACKGROUND_INVERSE);
 
-        mainWidget
-                .background(GTGuiTextures.DISPLAY)
-                .themeOverride(GTGuiTheme.MULTIBLOCK_DISPLAY.getId())
-                .child(Text.lang("gtceu.gui.fluid_amount").asWidget()
-                        .color(0xffffff)
-                        .margin(8, 0, 8, 0))
-                .child(Text.dynamic(
-                        () -> Component.literal(
-                                FormattingUtil.formatBuckets(bucketSyncer.getIntValue())))
-                        .asWidget()
-                        .margin(8, 0, 20, 0))
-                .child(Flow.column()
-                        .margin(68, 0, 23, 0)
-                        .coverChildren()
-                        .child(createFluidSlot(syncManager)));
+        group.addWidget(new ImageWidget(4, 4, 82, 55, GuiTextures.DISPLAY));
+        group.addWidget(new LabelWidget(8, 8, "gtceu.gui.fluid_amount"));
+        group.addWidget(new LabelWidget(8, 18, this::getFluidLabel).setTextColor(-1).setDropShadow(true));
+        group.addWidget(new TankWidget(tank.getStorages()[0], 68, 23, true, true)
+                .setBackground(GuiTextures.FLUID_SLOT));
+
+        return group;
     }
 
-    private IWidget createFluidSlot(PanelSyncManager syncManager) {
-        syncManager.syncValue("fluid_slot",
-                SyncHandlers.fluidSlot(tank.getStorages()[0]).controlsAmount(false));
-        return new FluidSlot().syncHandler("fluid_slot", 0).background(GTGuiTextures.FLUID_SLOT);
+    private String getFluidLabel() {
+        return String.valueOf(tank.getFluidInTank(0).getAmount());
+    }
+
+    //////////////////////////////////////
+    // ***** LDLib SyncData ******//
+    //////////////////////////////////////
+
+    public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(MultiblockTankMachine.class,
+            MultiblockControllerMachine.MANAGED_FIELD_HOLDER);
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 }

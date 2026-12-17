@@ -2,102 +2,90 @@ package com.gregtechceu.gtceu.integration.kjs.recipe.components;
 
 import com.gregtechceu.gtceu.api.capability.recipe.RecipeCapability;
 import com.gregtechceu.gtceu.api.recipe.content.Content;
+import com.gregtechceu.gtceu.api.registry.GTRegistries;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
 
-import com.mojang.serialization.Codec;
-import dev.latvian.mods.kubejs.recipe.RecipeScriptContext;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import dev.latvian.mods.kubejs.recipe.InputReplacement;
+import dev.latvian.mods.kubejs.recipe.OutputReplacement;
+import dev.latvian.mods.kubejs.recipe.RecipeJS;
+import dev.latvian.mods.kubejs.recipe.ReplacementMatch;
+import dev.latvian.mods.kubejs.recipe.component.ComponentRole;
 import dev.latvian.mods.kubejs.recipe.component.RecipeComponent;
-import dev.latvian.mods.kubejs.recipe.component.RecipeComponentType;
-import dev.latvian.mods.kubejs.recipe.filter.RecipeMatchContext;
-import dev.latvian.mods.kubejs.recipe.match.ReplacementMatchInfo;
-import dev.latvian.mods.rhino.type.TypeInfo;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Function;
+import java.util.Set;
 
-public record CapabilityMapComponent() implements RecipeComponent<CapabilityMap> {
-
-    // spotless:off
-    public static final Codec<CapabilityMap> CODEC = RecipeCapability.CODEC
-            .xmap(CapabilityMap::new, Function.identity());
-    public static final CapabilityMapComponent INSTANCE = new CapabilityMapComponent();
-    public static final RecipeComponentType<CapabilityMap> CAPABILITY_MAP = RecipeComponentType.unit(ResourceLocation.parse("capability_map"), INSTANCE);
-    // spotless:on
+public record CapabilityMapComponent(boolean isOutput) implements RecipeComponent<CapabilityMap> {
 
     @Override
-    public Codec<CapabilityMap> codec() {
-        return CODEC;
+    public ComponentRole role() {
+        return isOutput ? ComponentRole.OUTPUT : ComponentRole.INPUT;
     }
 
     @Override
-    public TypeInfo typeInfo() {
-        return TypeInfo.of(CapabilityMap.class)
-                .or(TypeInfo.RAW_MAP.withParams(
-                        GTRecipeComponents.RECIPE_CAPABILITY.typeInfo(),
-                        TypeInfo.RAW_LIST.withParams(TypeInfo.of(Content.class))));
+    public boolean isOutput(RecipeJS recipe, CapabilityMap value, ReplacementMatch match) {
+        return isOutput && value.isOutput(recipe, match);
     }
 
     @Override
-    public String toString() {
-        return "capability_map";
+    public boolean isInput(RecipeJS recipe, CapabilityMap value, ReplacementMatch match) {
+        return !isOutput && value.isInput(recipe, match);
     }
 
     @Override
-    public boolean matches(RecipeMatchContext cx, CapabilityMap value, ReplacementMatchInfo match) {
-        for (var entry : value.entrySet()) {
-            ContentJS<?> content = GTRecipeComponents.VALID_CAPS.get(entry.getKey());
-            if (content == null) {
-                continue;
+    public Class<?> componentClass() {
+        return CapabilityMap.class;
+    }
+
+    @Override
+    public CapabilityMap replaceInput(RecipeJS recipe, CapabilityMap original, ReplacementMatch match,
+                                      InputReplacement with) {
+        return isInput(recipe, original, match) ? read(recipe, original.replaceInput(recipe, match, with)) : original;
+    }
+
+    @Override
+    public CapabilityMap replaceOutput(RecipeJS recipe, CapabilityMap original, ReplacementMatch match,
+                                       OutputReplacement with) {
+        return isOutput(recipe, original, match) ? read(recipe, original.replaceOutput(recipe, match, with)) : original;
+    }
+
+    @Override
+    public JsonElement write(RecipeJS recipe, CapabilityMap map) {
+        JsonObject json = new JsonObject();
+        map.forEach((key, value) -> {
+            JsonArray array = new JsonArray();
+            var pair = GTRecipeComponents.VALID_CAPS.get(key);
+            for (Content content : value) {
+                array.add((isOutput ? pair.getSecond() : pair.getFirst()).write(recipe, content));
             }
-            List<Content> values = entry.getValue();
-            for (int i = 0; i < values.size(); i++) {
-                if (content.matches(cx, values.get(i), match)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+            json.add(key.name, array);
+        });
+        return json;
     }
 
     @Override
-    public CapabilityMap replace(RecipeScriptContext cx, CapabilityMap original,
-                                 ReplacementMatchInfo match, Object with) {
-        CapabilityMap replacement = original;
-
-        for (var entry : original.entrySet()) {
-            var content = GTRecipeComponents.VALID_CAPS.get(entry.getKey());
-            if (content == null) {
-                continue;
-            }
-
-            List<Content> values = entry.getValue();
-            List<Content> replacedValues = values;
-
-            for (int i = 0; i < values.size(); i++) {
-                Content value = values.get(i);
-                Content result = content.replace(cx, value, match, with);
-                if (!result.equals(value)) {
-                    if (replacedValues == values) {
-                        replacedValues = new ArrayList<>(values);
+    public CapabilityMap read(RecipeJS recipe, Object from) {
+        if (from instanceof CapabilityMap map) return map;
+        CapabilityMap map = new CapabilityMap();
+        if (from instanceof JsonObject json) {
+            for (String key : json.keySet()) {
+                if (GTRegistries.RECIPE_CAPABILITIES.containKey(key) &&
+                        GTRegistries.RECIPE_CAPABILITIES.get(key) != null) {
+                    RecipeCapability<?> cap = GTRegistries.RECIPE_CAPABILITIES.get(key);
+                    var pair = GTRecipeComponents.VALID_CAPS.get(cap);
+                    Set<Content> result = new ObjectLinkedOpenHashSet<>();
+                    JsonArray value = GsonHelper.getAsJsonArray(json, key, new JsonArray());
+                    for (int i = 0; i < value.size(); ++i) {
+                        result.add((isOutput ? pair.getSecond() : pair.getFirst()).read(recipe, value.get(i)));
                     }
-                    replacedValues.set(i, result);
+                    map.put(cap, result.toArray(Content[]::new));
                 }
-            }
-
-            if (replacedValues != values) {
-                if (replacement == original) {
-                    replacement = new CapabilityMap(original);
-                }
-                replacement.put(entry.getKey(), replacedValues);
             }
         }
-
-        return replacement;
-    }
-
-    public @Override RecipeComponentType<CapabilityMap> type() {
-        return CAPABILITY_MAP;
+        return map;
     }
 }

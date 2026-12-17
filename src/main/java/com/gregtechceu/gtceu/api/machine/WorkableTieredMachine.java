@@ -1,169 +1,153 @@
 package com.gregtechceu.gtceu.api.machine;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.*;
 import com.gregtechceu.gtceu.api.machine.feature.*;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableComputationContainer;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableItemStackHandler;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.RecipeAmperageEnergyContainer;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.IRecipeHandlerTrait;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerList;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.*;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
-import com.gregtechceu.gtceu.common.machine.trait.CleanroomReceiverTrait;
 import com.gregtechceu.gtceu.utils.GTUtil;
-import com.gregtechceu.gtceu.utils.ISubscription;
 
+import com.lowdragmc.lowdraglib.syncdata.ISubscription;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
+import com.mojang.blaze3d.MethodsReturnNonnullByDefault;
 import it.unimi.dsi.fastutil.ints.Int2IntFunction;
 import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import java.util.*;
 
-/**
- * A tiered energy machine with recipe logic and item/fluid IO.
- */
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public abstract class WorkableTieredMachine extends TieredEnergyMachine implements IRecipeLogicMachine,
-                                            IMufflableMachine, IOverclockMachine {
+                                            IMachineLife, IMufflableMachine, IOverclockMachine {
+
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(WorkableTieredMachine.class,
+            TieredEnergyMachine.MANAGED_FIELD_HOLDER);
 
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
+    @DescSynced
     public final RecipeLogic recipeLogic;
     @Getter
     public final GTRecipeType[] recipeTypes;
     @Getter
     @Setter
-    @SaveField
+    @Persisted
     public int activeRecipeType;
     @Getter
-    protected final CleanroomReceiverTrait cleanroomReceiver;
-    @SaveField
-    public final NotifiableItemStackHandler importItems, exportItems;
-    @SaveField
-    public final NotifiableFluidTank importFluids, exportFluids;
-    @SaveField
-    public final NotifiableComputationContainer importComputation, exportComputation;
+    public final Int2IntFunction tankScalingFunction;
+    @Nullable
+    @Getter
+    @Setter
+    private ICleanroomProvider cleanroom;
+    @Persisted
+    public final NotifiableItemStackHandler importItems;
+    @Persisted
+    public final NotifiableItemStackHandler exportItems;
+    @Persisted
+    public final NotifiableFluidTank importFluids;
+    @Persisted
+    public final NotifiableFluidTank exportFluids;
+    @Persisted
+    public final NotifiableComputationContainer importComputation;
+    @Persisted
+    public final NotifiableComputationContainer exportComputation;
     @Getter
     protected final Map<IO, List<RecipeHandlerList>> capabilitiesProxy;
     @Getter
     protected final Map<IO, Map<RecipeCapability<?>, List<IRecipeHandler<?>>>> capabilitiesFlat;
-    @SaveField
+    @Persisted
     @Getter
     protected int overclockTier;
     protected final List<ISubscription> traitSubscriptions;
-    @SaveField
-    @SyncToClient
+    @Persisted
+    @DescSynced
     @Getter
+    @Setter
     protected boolean isMuffled;
     protected boolean previouslyMuffled = true;
 
-    /**
-     * Creates a {@link WorkableTieredMachine}.
-     * 
-     * @param info                {@link BlockEntityCreationInfo}
-     * @param tier                Machine tier.
-     * @param recipeLogic         The recipe logic to use.
-     * @param importSlots         The amount of item input slots this machine should have (can be 0).
-     * @param exportSlots         The amount of item output slots this machine should have (can be 0).
-     * @param fluidImportSlots    The amount of fluid input slots this machine should have (can be 0).
-     * @param fluidExportSlots    The amount of fluid output slots this machine should have (can be 0).
-     * @param energyEmitter       If this machine should input or output energy.
-     * @param tankScalingFunction The tank scaling function which determines the capaacity of fluid slots.
-     */
-    public WorkableTieredMachine(BlockEntityCreationInfo info, int tier,
-                                 RecipeLogic recipeLogic, int importSlots,
-                                 int exportSlots,
-                                 int fluidImportSlots, int fluidExportSlots, boolean energyEmitter,
-                                 Int2IntFunction tankScalingFunction) {
-        super(info, tier, (energyEmitter ?
-                RecipeAmperageEnergyContainer.emitterContainer(GTValues.V[tier] * 64L, GTValues.V[tier], 1) :
-                RecipeAmperageEnergyContainer.receiverContainer(GTValues.V[tier] * 64L, GTValues.V[tier], 1)));
+    public WorkableTieredMachine(IMachineBlockEntity holder, int tier, Int2IntFunction tankScalingFunction,
+                                 Object... args) {
+        super(holder, tier, args);
         this.overclockTier = getMaxOverclockTier();
         this.recipeTypes = getDefinition().getRecipeTypes();
         this.activeRecipeType = 0;
+        this.tankScalingFunction = tankScalingFunction;
         this.capabilitiesProxy = new EnumMap<>(IO.class);
         this.capabilitiesFlat = new EnumMap<>(IO.class);
         this.traitSubscriptions = new ArrayList<>();
-        this.cleanroomReceiver = attachTrait(new CleanroomReceiverTrait());
-        this.recipeLogic = attachTrait(recipeLogic);
-        this.recipeLogic.setKeepSubscribing(false);
-        this.importItems = attachTrait(new NotifiableItemStackHandler(importSlots, IO.IN));
-        this.exportItems = attachTrait(new NotifiableItemStackHandler(exportSlots, IO.OUT));
-        this.importFluids = attachTrait(
-                new NotifiableFluidTank(fluidImportSlots, tankScalingFunction.applyAsInt(getTier()),
-                        IO.IN));
-        this.exportFluids = attachTrait(
-                new NotifiableFluidTank(fluidExportSlots, tankScalingFunction.applyAsInt(getTier()),
-                        IO.OUT));
-        this.importComputation = attachTrait(new NotifiableComputationContainer(IO.IN, true));
-        this.exportComputation = attachTrait(new NotifiableComputationContainer(IO.OUT, false));
-    }
-
-    /**
-     * Creates a {@link WorkableTieredMachine} with default settings.<br>
-     * The amount of item and fluid input and output slots is determined by the machine's recipe type.
-     *
-     * @param info                {@link BlockEntityCreationInfo}
-     * @param tier                Machine tier.
-     * @param energyEmitter       If this machine should input or output energy.
-     * @param recipeLogic         The recipe logic to use.
-     * @param tankScalingFunction The tank scaling function which determines the capaacity of fluid slots.
-     */
-    public WorkableTieredMachine(BlockEntityCreationInfo info, int tier, boolean energyEmitter, RecipeLogic recipeLogic,
-                                 Int2IntFunction tankScalingFunction) {
-        super(info, tier, (energyEmitter ?
-                RecipeAmperageEnergyContainer.emitterContainer(GTValues.V[tier] * 64L, GTValues.V[tier], 1) :
-                RecipeAmperageEnergyContainer.receiverContainer(GTValues.V[tier] * 64L, GTValues.V[tier], 1)));
-        this.overclockTier = getMaxOverclockTier();
-        this.recipeTypes = getDefinition().getRecipeTypes();
-        this.activeRecipeType = 0;
-        this.capabilitiesProxy = new EnumMap<>(IO.class);
-        this.capabilitiesFlat = new EnumMap<>(IO.class);
-        this.traitSubscriptions = new ArrayList<>();
-        this.cleanroomReceiver = attachTrait(new CleanroomReceiverTrait());
-        this.recipeLogic = attachTrait(recipeLogic);
-        this.recipeLogic.setKeepSubscribing(false);
-        this.importItems = attachTrait(
-                new NotifiableItemStackHandler(getDefinition().getInputSize(ItemRecipeCapability.CAP, getRecipeTypes()),
-                        IO.IN));
-        this.exportItems = attachTrait(
-                new NotifiableItemStackHandler(
-                        getDefinition().getOutputSize(ItemRecipeCapability.CAP, getRecipeTypes()),
-                        IO.OUT));
-        this.importFluids = attachTrait(
-                new NotifiableFluidTank(getDefinition().getInputSize(FluidRecipeCapability.CAP, getRecipeTypes()),
-                        tankScalingFunction.applyAsInt(getTier()), IO.IN));
-        this.exportFluids = attachTrait(
-                new NotifiableFluidTank(getDefinition().getOutputSize(FluidRecipeCapability.CAP, getRecipeTypes()),
-                        tankScalingFunction.applyAsInt(getTier()), IO.OUT));
-        this.importComputation = attachTrait(new NotifiableComputationContainer(IO.IN, true));
-        this.exportComputation = attachTrait(new NotifiableComputationContainer(IO.OUT, false));
-    }
-
-    /**
-     * Creates a {@link WorkableTieredMachine} with default settings.<br>
-     * The amount of item and fluid input and output slots is determined by the machine's recipe type.
-     *
-     * @param info                {@link BlockEntityCreationInfo}
-     * @param tier                Machine tier.
-     * @param energyEmitter       If this machine should input or output energy.
-     * @param tankScalingFunction The tank scaling function which determines the capaacity of fluid slots.
-     */
-    public WorkableTieredMachine(BlockEntityCreationInfo info, int tier, boolean energyEmitter,
-                                 Int2IntFunction tankScalingFunction) {
-        this(info, tier, energyEmitter, new RecipeLogic(), tankScalingFunction);
+        this.recipeLogic = createRecipeLogic(args);
+        this.importItems = createImportItemHandler(args);
+        this.exportItems = createExportItemHandler(args);
+        this.importFluids = createImportFluidHandler(args);
+        this.exportFluids = createExportFluidHandler(args);
+        this.importComputation = createImportComputationContainer(args);
+        this.exportComputation = createExportComputationContainer(args);
     }
 
     //////////////////////////////////////
     // ***** Initialization ******//
     //////////////////////////////////////
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    @Override
+    protected NotifiableEnergyContainer createEnergyContainer(Object... args) {
+        long tierVoltage = GTValues.V[getTier()];
+        if (isEnergyEmitter()) {
+            return RecipeAmperageEnergyContainer.makeEmitterContainer(this, tierVoltage * 64L,
+                    tierVoltage, getMaxInputOutputAmperage());
+        } else {
+            return RecipeAmperageEnergyContainer.makeReceiverContainer(this, tierVoltage * 64L,
+                    tierVoltage, getMaxInputOutputAmperage());
+        }
+    }
+
+    protected NotifiableItemStackHandler createImportItemHandler(Object... args) {
+        return new NotifiableItemStackHandler(this, getRecipeType().getMaxInputs(ItemRecipeCapability.CAP), IO.IN);
+    }
+
+    protected NotifiableItemStackHandler createExportItemHandler(Object... args) {
+        return new NotifiableItemStackHandler(this, getRecipeType().getMaxOutputs(ItemRecipeCapability.CAP), IO.OUT);
+    }
+
+    protected NotifiableFluidTank createImportFluidHandler(Object... args) {
+        return new NotifiableFluidTank(this, getRecipeType().getMaxInputs(FluidRecipeCapability.CAP),
+                this.tankScalingFunction.applyAsInt(this.getTier()), IO.IN);
+    }
+
+    protected NotifiableFluidTank createExportFluidHandler(Object... args) {
+        return new NotifiableFluidTank(this, getRecipeType().getMaxOutputs(FluidRecipeCapability.CAP),
+                this.tankScalingFunction.applyAsInt(this.getTier()), IO.OUT);
+    }
+
+    protected NotifiableComputationContainer createImportComputationContainer(Object... args) {
+        boolean transmitter = true;
+        if (args.length > 0 && args[args.length - 1] instanceof Boolean isTransmitter) {
+            transmitter = isTransmitter;
+        }
+        return new NotifiableComputationContainer(this, IO.IN, transmitter);
+    }
+
+    protected NotifiableComputationContainer createExportComputationContainer(Object... args) {
+        return new NotifiableComputationContainer(this, IO.OUT, false);
+    }
+
+    protected RecipeLogic createRecipeLogic(Object... args) {
+        return new RecipeLogic(this);
+    }
 
     @Override
     public void onLoad() {
@@ -171,8 +155,10 @@ public abstract class WorkableTieredMachine extends TieredEnergyMachine implemen
         // attach self traits
         Map<IO, List<IRecipeHandler<?>>> ioTraits = new EnumMap<>(IO.class);
 
-        for (var trait : getTraitHolder().getTraitsByInterface(IRecipeHandlerTrait.class)) {
-            ioTraits.computeIfAbsent(trait.getHandlerIO(), i -> new ArrayList<>()).add(trait);
+        for (MachineTrait trait : getTraits()) {
+            if (trait instanceof IRecipeHandlerTrait<?> handlerTrait) {
+                ioTraits.computeIfAbsent(handlerTrait.getHandlerIO(), i -> new ArrayList<>()).add(handlerTrait);
+            }
         }
 
         for (var entry : ioTraits.entrySet()) {
@@ -189,15 +175,17 @@ public abstract class WorkableTieredMachine extends TieredEnergyMachine implemen
         traitSubscriptions.clear();
         capabilitiesProxy.clear();
         capabilitiesFlat.clear();
+        recipeLogic.inValid();
     }
 
     //////////////////////////////////////
     // ********** MISC ***********//
     //////////////////////////////////////
 
-    public void setMuffled(boolean muffled) {
-        isMuffled = muffled;
-        syncDataHolder.markClientSyncFieldDirty("isMuffled");
+    @Override
+    public void onMachineRemoved() {
+        clearInventory(importItems.storage);
+        clearInventory(exportItems.storage);
     }
 
     //////////////////////////////////////
@@ -238,13 +226,19 @@ public abstract class WorkableTieredMachine extends TieredEnergyMachine implemen
         if (previouslyMuffled != isMuffled) {
             previouslyMuffled = isMuffled;
 
-            recipeLogic.updateSound();
+            if (recipeLogic != null)
+                recipeLogic.updateSound();
         }
     }
 
+    @Override
+    public boolean keepSubscribing() {
+        return false;
+    }
+
+    @NotNull
     public GTRecipeType getRecipeType() {
-        int index = activeRecipeType >= 0 && activeRecipeType < recipeTypes.length ? activeRecipeType : 0;
-        return recipeTypes[index];
+        return recipeTypes[activeRecipeType];
     }
 
     /**

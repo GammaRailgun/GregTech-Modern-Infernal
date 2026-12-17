@@ -1,46 +1,47 @@
 package com.gregtechceu.gtceu.api.data.chemical.material.properties;
 
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
-
-import net.minecraft.core.Holder;
+import com.gregtechceu.gtceu.common.data.GTMaterials;
 
 import lombok.Getter;
 import lombok.Setter;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 public class IngotProperty implements IMaterialProperty {
 
     /**
-     * Specifies a material into which this material parts turn when heated.<br>
-     * If null, material remains the same.
+     * Specifies a material into which this material parts turn when heated
      */
     @Getter
     @Setter
-    private @Nullable Holder<Material> smeltingInto = null;
+    @NotNull
+    private Material smeltingInto = GTMaterials.NULL;
 
     /**
-     * Specifies a material into which this material parts turn when heated in arc furnace.<br>
-     * If null, material remains the same.
+     * Specifies a material into which this material parts turn when heated in arc furnace
      */
     @Getter
     @Setter
-    private @Nullable Holder<Material> arcSmeltingInto = null;
+    @NotNull
+    private Material arcSmeltingInto = GTMaterials.NULL;
 
     /**
-     * Specifies a Material into which this Material Macerates into.<br>
-     * If null, material remains the same.
+     * Specifies a Material into which this Material Macerates into.
+     * <p>
+     * Default: this Material.
      */
     @Getter
     @Setter
-    private @Nullable Holder<Material> macerateInto = null;
+    @NotNull
+    private Material macerateInto = GTMaterials.NULL;
 
     /**
-     * Material which obtained when this material is polarized.<br>
-     * If null, polarization recipes not generated.
+     * Material which obtained when this material is polarized
      */
     @Getter
     @Setter
-    private @Nullable Holder<Material> magneticMaterial = null;
+    @NotNull
+    private Material magneticMaterial = GTMaterials.NULL;
 
     @Override
     public void verifyProperty(MaterialProperties properties) {
@@ -51,12 +52,16 @@ public class IngotProperty implements IMaterialProperty {
                             " has both Ingot and Gem Property, which is not allowed!");
         }
 
-        if (smeltingInto != null) smeltingInto.value().getProperties().ensureSet(PropertyKey.INGOT, true);
+        if (smeltingInto.isNull()) smeltingInto = properties.getMaterial();
+        else smeltingInto.getProperties().ensureSet(PropertyKey.INGOT, true);
 
-        if (arcSmeltingInto != null) arcSmeltingInto.value().getProperties().ensureSet(PropertyKey.INGOT, true);
+        if (arcSmeltingInto.isNull()) arcSmeltingInto = properties.getMaterial();
+        else arcSmeltingInto.getProperties().ensureSet(PropertyKey.INGOT, true);
 
-        if (macerateInto != null) macerateInto.value().getProperties().ensureSet(PropertyKey.INGOT, true);
+        if (macerateInto.isNull()) macerateInto = properties.getMaterial();
+        else macerateInto.getProperties().ensureSet(PropertyKey.INGOT, true);
 
-        if (magneticMaterial != null) magneticMaterial.value().getProperties().ensureSet(PropertyKey.INGOT, true);
+        if (!magneticMaterial.isNull())
+            magneticMaterial.getProperties().ensureSet(PropertyKey.INGOT, true);
     }
 }

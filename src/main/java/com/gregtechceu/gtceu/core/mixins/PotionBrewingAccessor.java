@@ -11,6 +11,8 @@ import java.util.List;
 @Mixin(PotionBrewing.class)
 public interface PotionBrewingAccessor {
 
-    @Accessor("potionMixes")
-    List<PotionBrewing.Mix<Potion>> getPotionMixes();
+    @Accessor("POTION_MIXES")
+    public static List<PotionBrewing.Mix<Potion>> getPotionMixes() {
+        throw new AssertionError();
+    }
 }

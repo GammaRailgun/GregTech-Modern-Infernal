@@ -13,10 +13,8 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gregtechceu.gtceu.common.data.GTItems;
 import com.gregtechceu.gtceu.common.data.GTMaterialItems;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
-import com.gregtechceu.gtceu.common.item.behavior.TurbineRotorBehaviour;
+import com.gregtechceu.gtceu.common.item.TurbineRotorBehaviour;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -48,7 +46,7 @@ public enum MaceratorLogic implements GTRecipeType.ICustomRecipeLogic {
         return null;
     }
 
-    public @Nullable GTRecipe search(ItemStack stack) {
+    private @Nullable GTRecipe search(ItemStack stack) {
         var turbineBehaviour = TurbineRotorBehaviour.getBehaviour(stack);
         if (turbineBehaviour != null) {
             float durability = 1.f - (float) turbineBehaviour.getPartDamage(stack) /
@@ -74,7 +72,7 @@ public enum MaceratorLogic implements GTRecipeType.ICustomRecipeLogic {
         float outputAmount = (durability * fullAmount);
         int dustAmount = (int) outputAmount;
         int leftover = (int) ((outputAmount - (float) dustAmount) * 36.f);
-        Holder<TagPrefix> tag = leftover % 4 >= leftover % 9 ? dustSmall : dustTiny;
+        TagPrefix tag = leftover % 4 >= leftover % 9 ? dustSmall : dustTiny;
         int leftAmount = leftover % 4 >= leftover % 9 ? leftover / 9 : leftover / 4;
 
         if (dustAmount == 0 && leftAmount == 0) return null;
@@ -91,19 +89,19 @@ public enum MaceratorLogic implements GTRecipeType.ICustomRecipeLogic {
             builder.outputItems(tag, mat, leftAmount);
         }
 
-        return builder.build();
+        return builder.buildRawRecipe();
     }
 
     @Override
     public void buildRepresentativeRecipes() {
         ItemStack stack = GTItems.TURBINE_ROTOR.asStack();
-        stack.set(DataComponents.CUSTOM_NAME, Component.translatable("gtceu.auto_decomp.rotor"));
+        stack.setHoverName(Component.translatable("gtceu.auto_decomp.rotor"));
         GTRecipe rotorRecipe;
         GTRecipe pickaxeRecipe;
         float durability = 0.75f;
         var turbineBehaviour = TurbineRotorBehaviour.getBehaviour(stack);
         assert turbineBehaviour != null : "Default Turbine Stack doesn't have Turbine Behaviour";
-        turbineBehaviour.setPartMaterial(stack, GTMaterials.Iron.value());
+        turbineBehaviour.setPartMaterial(stack, GTMaterials.Iron);
         turbineBehaviour.setPartDamage(stack, 8928);
 
         rotorRecipe = applyDurabilityRecipe("rotor_decomp", stack, turbineBehaviour.getPartMaterial(stack),
@@ -112,16 +110,16 @@ public enum MaceratorLogic implements GTRecipeType.ICustomRecipeLogic {
         rotorRecipe.setId(rotorRecipe.getId().withPrefix("/"));
 
         // noinspection DataFlowIssue
-        stack = GTMaterialItems.TOOL_ITEMS.get(GTMaterials.Iron.value(), GTToolType.PICKAXE).asStack();
-        stack.set(DataComponents.CUSTOM_NAME, Component.translatable("gtceu.auto_decomp.tool"));
+        stack = GTMaterialItems.TOOL_ITEMS.get(GTMaterials.Iron, GTToolType.PICKAXE).asStack();
+        stack.setHoverName(Component.translatable("gtceu.auto_decomp.tool"));
         stack.setDamageValue(79);
-        pickaxeRecipe = applyDurabilityRecipe("tool_decomp", stack, GTMaterials.Iron.value(),
+        pickaxeRecipe = applyDurabilityRecipe("tool_decomp", stack, GTMaterials.Iron,
                 (float) (GTToolType.PICKAXE.materialAmount / GTValues.M), durability,
                 GTValues.VH[GTValues.LV], 2);
 
         assert pickaxeRecipe != null : "Default Tool Decomp recipe couldn't be generated";
         pickaxeRecipe.setId(pickaxeRecipe.getId().withPrefix("/"));
-        MACERATOR_RECYCLING.value().addRecipe(pickaxeRecipe);
-        MACERATOR_RECYCLING.value().addRecipe(rotorRecipe);
+        MACERATOR_RECYCLING.addRecipe(pickaxeRecipe);
+        MACERATOR_RECYCLING.addRecipe(rotorRecipe);
     }
 }

@@ -1,6 +1,6 @@
 package com.gregtechceu.gtceu.integration.cctweaked.peripherals;
 
-import com.gregtechceu.gtceu.common.machine.multiblock.generator.LargeTurbineMachine;
+import com.gregtechceu.gtceu.api.capability.ITurbineMachine;
 
 import dan200.computercraft.api.lua.LuaFunction;
 import dan200.computercraft.api.lua.MethodResult;
@@ -13,37 +13,37 @@ public class TurbineMachinePeripheral implements GenericPeripheral {
     }
 
     @LuaFunction
-    public static MethodResult hasRotor(LargeTurbineMachine turbine) {
+    public static MethodResult hasRotor(ITurbineMachine turbine) {
         return MethodResult.of(turbine.hasRotor());
     }
 
     @LuaFunction
-    public static MethodResult getRotorSpeed(LargeTurbineMachine turbine) {
+    public static MethodResult getRotorSpeed(ITurbineMachine turbine) {
         return MethodResult.of(turbine.getRotorSpeed());
     }
 
     @LuaFunction
-    public static MethodResult getMaxRotorHolderSpeed(LargeTurbineMachine turbine) {
+    public static MethodResult getMaxRotorHolderSpeed(ITurbineMachine turbine) {
         return MethodResult.of(turbine.getMaxRotorHolderSpeed());
     }
 
     @LuaFunction
-    public static MethodResult getTotalEfficiency(LargeTurbineMachine turbine) {
+    public static MethodResult getTotalEfficiency(ITurbineMachine turbine) {
         return MethodResult.of(turbine.getTotalEfficiency());
     }
 
     @LuaFunction
-    public static MethodResult getCurrentProduction(LargeTurbineMachine turbine) {
-        return MethodResult.of(turbine.getRecipeEUt());
+    public static MethodResult getCurrentProduction(ITurbineMachine turbine) {
+        return MethodResult.of(turbine.getCurrentProduction());
     }
 
     @LuaFunction
-    public static MethodResult getOverclockVoltage(LargeTurbineMachine turbine) {
+    public static MethodResult getOverclockVoltage(ITurbineMachine turbine) {
         return MethodResult.of(turbine.getOverclockVoltage());
     }
 
     @LuaFunction
-    public static MethodResult getRotorDurabilityPercent(LargeTurbineMachine turbine) {
+    public static MethodResult getRotorDurabilityPercent(ITurbineMachine turbine) {
         return MethodResult.of(turbine.getRotorDurabilityPercent());
     }
 }

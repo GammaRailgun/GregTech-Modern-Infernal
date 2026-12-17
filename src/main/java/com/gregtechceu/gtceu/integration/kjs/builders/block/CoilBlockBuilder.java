@@ -4,78 +4,66 @@ import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.block.SimpleCoilType;
 import com.gregtechceu.gtceu.api.block.property.GTBlockStateProperties;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.common.block.CoilBlock;
+import com.gregtechceu.gtceu.common.data.GTMaterials;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 
-import dev.latvian.mods.kubejs.block.BlockRenderType;
-import dev.latvian.mods.kubejs.generator.KubeAssetGenerator;
-import dev.latvian.mods.rhino.util.HideFromJS;
+import dev.latvian.mods.kubejs.block.BlockBuilder;
+import dev.latvian.mods.kubejs.client.VariantBlockStateGenerator;
+import dev.latvian.mods.kubejs.generator.AssetJsonGenerator;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Supplier;
 
 @Accessors(chain = true, fluent = true)
-public class CoilBlockBuilder extends ActiveBlockBuilder {
+public class CoilBlockBuilder extends BlockBuilder {
 
     @Setter
     public transient int temperature = 0, level = 0, energyDiscount = 1, tier = 0;
-    @Setter
-    public transient Supplier<Material> material = () -> null;
+    @NotNull
+    public transient Supplier<Material> material = () -> GTMaterials.NULL;
     @Setter
     public transient String texture = "minecraft:missingno";
 
-    public CoilBlockBuilder(ResourceLocation id) {
-        super(id);
+    public CoilBlockBuilder(ResourceLocation i) {
+        super(i);
         property(GTBlockStateProperties.ACTIVE);
-        renderType(BlockRenderType.CUTOUT_MIPPED);
+        renderType("cutout_mipped");
         noValidSpawns(true);
-        type = Type.CUSTOM;
-    }
-
-    @HideFromJS
-    @Override
-    public ActiveBlockBuilder simple(String base) {
-        return this;
-    }
-
-    @HideFromJS
-    @Override
-    public ActiveBlockBuilder bloom(String base) {
-        return this;
-    }
-
-    @HideFromJS
-    @Override
-    public ActiveBlockBuilder firebox(String bottom, String side, String top) {
-        return this;
     }
 
     @Override
-    protected void generateBlockModels(KubeAssetGenerator generator) {
-        if (modelGenerator != null) {
-            superGenerateBlockModels(generator);
-            return;
-        }
+    protected void generateBlockStateJson(VariantBlockStateGenerator bs) {
+        bs.simpleVariant("active=false", newID("block/", "").toString());
+        bs.simpleVariant("active=true", newID("block/", "_active").toString());
+    }
+
+    @Override
+    protected void generateBlockModelJsons(AssetJsonGenerator generator) {
         generator.blockModel(id, m -> {
-            m.parent(KubeAssetGenerator.CUBE_ALL_BLOCK_MODEL);
+            m.parent("minecraft:block/cube_all");
             m.texture("all", texture);
         });
-        generator.blockModel(id.withPath(ActiveBlockBuilder.ACTIVE), m -> {
-            m.parent(ActiveBlockBuilder.CUBE_2_LAYER_ALL_MODEL);
+        generator.blockModel(id.withSuffix("_active"), m -> {
+            m.parent("gtceu:block/cube_2_layer/all");
             m.texture("bot_all", texture);
-            m.texture("top_all", ActiveBlockBuilder.BLOOM.apply(texture));
+            m.texture("top_all", texture + "_bloom");
         });
+    }
+
+    public CoilBlockBuilder coilMaterial(@NotNull Supplier<Material> material) {
+        this.material = material;
+        return this;
     }
 
     @Override
     public Block createObject() {
-        SimpleCoilType coilType = new SimpleCoilType(this.id.getPath(),
-                temperature, level, energyDiscount, tier,
-                GTRegistries.MATERIALS.wrapAsHolder(material.get()), ResourceLocation.parse(texture));
+        SimpleCoilType coilType = new SimpleCoilType(this.id.getPath(), temperature, level, energyDiscount, tier,
+                material, new ResourceLocation(texture));
         CoilBlock result = new CoilBlock(this.createProperties(), coilType);
         GTCEuAPI.HEATING_COILS.put(coilType, () -> result);
         return result;

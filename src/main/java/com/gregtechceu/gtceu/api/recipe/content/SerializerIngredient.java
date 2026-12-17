@@ -1,58 +1,72 @@
 package com.gregtechceu.gtceu.api.recipe.content;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.gregtechceu.gtceu.api.recipe.ingredient.SizedIngredient;
+
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
 
+import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
 
-public class SerializerIngredient implements IContentSerializer<SizedIngredient> {
+public class SerializerIngredient implements IContentSerializer<Ingredient> {
 
-    public static final SizedIngredient EMPTY = new SizedIngredient(Ingredient.EMPTY, 1);
+    public static final Codec<Ingredient> CODEC = ExtraCodecs.JSON.xmap(Ingredient::fromJson, Ingredient::toJson);
+
     public static SerializerIngredient INSTANCE = new SerializerIngredient();
 
     private SerializerIngredient() {}
 
     @Override
-    public void toNetwork(RegistryFriendlyByteBuf buf, SizedIngredient content) {
-        SizedIngredient.STREAM_CODEC.encode(buf, content);
+    public void toNetwork(FriendlyByteBuf buf, Ingredient content) {
+        content.toNetwork(buf);
     }
 
     @Override
-    public SizedIngredient fromNetwork(RegistryFriendlyByteBuf buf) {
-        return SizedIngredient.STREAM_CODEC.decode(buf);
+    public Ingredient fromNetwork(FriendlyByteBuf buf) {
+        return Ingredient.fromNetwork(buf);
+    }
+
+    @Override
+    public Ingredient fromJson(JsonElement json) {
+        return Ingredient.fromJson(json);
+    }
+
+    @Override
+    public JsonElement toJson(Ingredient content) {
+        return content.toJson();
     }
 
     @Override
     @SuppressWarnings({ "unchecked", "rawtypes" })
-    public SizedIngredient of(Object o) {
-        if (o instanceof SizedIngredient ingredient) {
+    public Ingredient of(Object o) {
+        if (o instanceof Ingredient ingredient) {
             return ingredient;
         } else if (o instanceof ItemStack itemStack) {
-            return new SizedIngredient(Ingredient.of(itemStack), itemStack.getCount());
+            return SizedIngredient.create(itemStack);
         } else if (o instanceof ItemLike itemLike) {
-            return SizedIngredient.of(itemLike, 1);
+            return Ingredient.of(itemLike);
         } else if (o instanceof TagKey tag) {
-            return SizedIngredient.of(tag, 1);
+            return Ingredient.of(tag);
         }
-        return EMPTY;
+        return Ingredient.EMPTY;
     }
 
     @Override
-    public SizedIngredient defaultValue() {
-        return EMPTY;
+    public Ingredient defaultValue() {
+        return Ingredient.EMPTY;
     }
 
     @Override
-    public Class<SizedIngredient> contentClass() {
-        return SizedIngredient.class;
+    public Class<Ingredient> contentClass() {
+        return Ingredient.class;
     }
 
     @Override
-    public Codec<SizedIngredient> codec() {
-        return SizedIngredient.NESTED_CODEC;
+    public Codec<Ingredient> codec() {
+        return CODEC;
     }
 }

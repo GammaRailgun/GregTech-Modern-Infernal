@@ -1,6 +1,6 @@
 package com.gregtechceu.gtceu.common.recipe.condition;
 
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeCondition;
 import com.gregtechceu.gtceu.api.recipe.condition.RecipeConditionType;
@@ -10,22 +10,19 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 @NoArgsConstructor
-public class ThunderCondition extends RecipeCondition<ThunderCondition> {
+public class ThunderCondition extends RecipeCondition {
 
-    // spotless:off
-    public static final MapCodec<ThunderCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> RecipeCondition.isReverse(instance).and(
-            Codec.FLOAT.fieldOf("level").forGetter(ThunderCondition::getLevel)
-    ).apply(instance, ThunderCondition::new));
-    // spotless:on
+    public static final Codec<ThunderCondition> CODEC = RecordCodecBuilder
+            .create(instance -> RecipeCondition.isReverse(instance)
+                    .and(Codec.FLOAT.fieldOf("level").forGetter(val -> val.level))
+                    .apply(instance, ThunderCondition::new));
 
-    @Getter
+    public final static ThunderCondition INSTANCE = new ThunderCondition();
     private float level;
 
     public ThunderCondition(boolean isReverse, float level) {
@@ -38,8 +35,8 @@ public class ThunderCondition extends RecipeCondition<ThunderCondition> {
     }
 
     @Override
-    public RecipeConditionType<ThunderCondition> getType() {
-        return GTRecipeConditions.THUNDER.value();
+    public RecipeConditionType<?> getType() {
+        return GTRecipeConditions.THUNDER;
     }
 
     @Override
@@ -47,14 +44,18 @@ public class ThunderCondition extends RecipeCondition<ThunderCondition> {
         return Component.translatable("recipe.condition.thunder.tooltip", level);
     }
 
-    @Override
-    public boolean testCondition(@NotNull GTRecipe recipe, @NotNull RecipeLogic recipeLogic) {
-        Level level = recipeLogic.getLevel();
-        return level.getThunderLevel(1) >= this.level;
+    public float getLevel() {
+        return level;
     }
 
     @Override
-    public ThunderCondition createTemplate() {
+    public boolean testCondition(@NotNull GTRecipe recipe, @NotNull RecipeLogic recipeLogic) {
+        Level level = recipeLogic.machine.self().getLevel();
+        return level != null && level.getThunderLevel(1) >= this.level;
+    }
+
+    @Override
+    public RecipeCondition createTemplate() {
         return new ThunderCondition();
     }
 }

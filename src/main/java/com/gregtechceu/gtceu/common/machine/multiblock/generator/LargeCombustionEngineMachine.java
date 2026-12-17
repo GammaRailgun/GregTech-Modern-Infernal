@@ -1,13 +1,18 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.generator;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.fluids.store.FluidStorageKeys;
+import com.gregtechceu.gtceu.api.gui.GuiTextures;
+import com.gregtechceu.gtceu.api.gui.fancy.IFancyTooltip;
+import com.gregtechceu.gtceu.api.gui.fancy.TooltipsPanel;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.feature.ITieredMachine;
+import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockDisplayText;
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
-import com.gregtechceu.gtceu.api.multiblock.util.RelativeDirection;
+import com.gregtechceu.gtceu.api.machine.multiblock.WorkableMultiblockMachine;
+import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
 import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
@@ -16,23 +21,24 @@ import com.gregtechceu.gtceu.api.recipe.modifier.ModifierFunction;
 import com.gregtechceu.gtceu.api.recipe.modifier.ParallelLogic;
 import com.gregtechceu.gtceu.api.recipe.modifier.RecipeModifier;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
-import com.gregtechceu.gtceu.common.mui.GTMultiblockTextUtil;
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder;
+import com.gregtechceu.gtceu.utils.FormattingUtil;
+import com.gregtechceu.gtceu.utils.GTMath;
+
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraft.network.chat.Style;
+import net.minecraftforge.fluids.FluidStack;
 
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.api.widget.IWidget;
-import brachy.modularui.value.sync.BooleanSyncValue;
-import brachy.modularui.value.sync.LongSyncValue;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.widgets.TextWidget;
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -41,20 +47,23 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @MethodsReturnNonnullByDefault
 public class LargeCombustionEngineMachine extends WorkableElectricMultiblockMachine implements ITieredMachine {
 
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
+            LargeCombustionEngineMachine.class, WorkableMultiblockMachine.MANAGED_FIELD_HOLDER);
+
     private static final FluidStack OXYGEN_STACK = GTMaterials.Oxygen.getFluid(1);
     private static final FluidStack LIQUID_OXYGEN_STACK = GTMaterials.Oxygen.getFluid(FluidStorageKeys.LIQUID, 4);
     private static final FluidStack LUBRICANT_STACK = GTMaterials.Lubricant.getFluid(1);
 
     @Getter
     private final int tier;
-    @Getter
-    private boolean isBoosted = false;
+    // runtime
+    @DescSynced
+    private boolean isOxygenBoosted = false;
     private int runningTimer = 0;
 
-    public LargeCombustionEngineMachine(BlockEntityCreationInfo info, int tier) {
-        super(info);
+    public LargeCombustionEngineMachine(IMachineBlockEntity holder, int tier) {
+        super(holder);
         this.tier = tier;
-        recipeLogic.setRegressWhenWaiting(false);
     }
 
     private boolean isIntakesObstructed() {
@@ -62,8 +71,7 @@ public class LargeCombustionEngineMachine extends WorkableElectricMultiblockMach
             for (int j = -1; j < 2; j++) {
                 // Skip the controller block itself
                 if (i == 0 && j == 0) continue;
-                var blockPos = RelativeDirection.offsetPos(getBlockPos(), getFrontFacing(), getUpwardsFacing(),
-                        isFlipped(),
+                var blockPos = RelativeDirection.offsetPos(getPos(), getFrontFacing(), getUpwardsFacing(), isFlipped(),
                         i, j, 1);
                 var blockState = this.getLevel().getBlockState(blockPos);
                 if (!blockState.isAir())
@@ -73,7 +81,7 @@ public class LargeCombustionEngineMachine extends WorkableElectricMultiblockMach
         return false;
     }
 
-    public boolean isExtreme() {
+    private boolean isExtreme() {
         return getTier() > GTValues.EV;
     }
 
@@ -87,44 +95,23 @@ public class LargeCombustionEngineMachine extends WorkableElectricMultiblockMach
 
     @Override
     public long getOverclockVoltage() {
-        if (isBoosted) return GTValues.V[tier] * 2;
+        if (isOxygenBoosted) return GTValues.V[tier] * 2;
         else return GTValues.V[tier];
     }
 
     protected GTRecipe getLubricantRecipe() {
-        return GTRecipeBuilder.ofRaw().inputFluids(LUBRICANT_STACK).build();
+        return GTRecipeBuilder.ofRaw().inputFluids(LUBRICANT_STACK).buildRawRecipe();
     }
 
     protected GTRecipe getBoostRecipe() {
-        return GTRecipeBuilder.ofRaw().inputFluids(getBoostFluidInput()).build();
-    }
-
-    public FluidStack getBoostFluidInput() {
-        return isExtreme() ? LIQUID_OXYGEN_STACK : OXYGEN_STACK;
-    }
-
-    public long getCurrentProduction() {
-        return isActive() && recipeLogic.getLastUnrolledRecipe() != null ?
-                recipeLogic.getLastUnrolledRecipe().getOutputEUt().getTotalEU() : 0;
-    }
-
-    public boolean hasLubricant() {
-        return RecipeHelper.matchRecipe(this, getLubricantRecipe()).isSuccess();
-    }
-
-    @Override
-    public boolean isRecipeLogicAvailable() {
-        if (super.isRecipeLogicAvailable() && hasLubricant()) return true;
-
-        if (recipeLogic.isActive()) recipeLogic.interruptRecipe();
-        return false;
+        return GTRecipeBuilder.ofRaw().inputFluids(isExtreme() ? LIQUID_OXYGEN_STACK : OXYGEN_STACK).buildRawRecipe();
     }
 
     /**
      * @return EUt multiplier that should be applied to the engine's output
      */
     protected double getProductionBoost() {
-        if (!isBoosted) return 1;
+        if (!isOxygenBoosted) return 1;
         return isExtreme() ? 2.0 : 1.5;
     }
 
@@ -139,25 +126,14 @@ public class LargeCombustionEngineMachine extends WorkableElectricMultiblockMach
      * @param recipe  recipe
      * @return A {@link ModifierFunction} for the given Combustion Engine
      */
-    public static ModifierFunction recipeModifier(MetaMachine machine, GTRecipe recipe) {
+    public static ModifierFunction recipeModifier(@NotNull MetaMachine machine, @NotNull GTRecipe recipe) {
         if (!(machine instanceof LargeCombustionEngineMachine engineMachine)) {
             return RecipeModifier.nullWrongType(LargeCombustionEngineMachine.class, machine);
         }
-        if (engineMachine.isIntakesObstructed()) {
-            return ModifierFunction
-                    .cancel(Component.translatable("gtceu.multiblock.large_combustion_engine.obstructed"));
-        }
-        if (!engineMachine.hasLubricant()) {
-            return ModifierFunction
-                    .cancel(Component.translatable("gtceu.multiblock.large_combustion_engine.no_lubricant"));
-        }
-
         EnergyStack EUt = recipe.getOutputEUt();
-        if (!EUt.isEmpty()) {
-            engineMachine.isBoosted = engineMachine.isBoostAllowed() &&
-                    RecipeHelper.matchRecipe(engineMachine, engineMachine.getBoostRecipe())
-                            .isSuccess();
-
+        // has lubricant
+        if (!EUt.isEmpty() && !engineMachine.isIntakesObstructed() &&
+                RecipeHelper.matchRecipe(engineMachine, engineMachine.getLubricantRecipe()).isSuccess()) {
             int maxParallel = (int) (engineMachine.getOverclockVoltage() / EUt.getTotalEU()); // get maximum parallel
             int actualParallel = ParallelLogic.getParallelAmount(engineMachine, recipe, maxParallel);
             double eutMultiplier = actualParallel * engineMachine.getProductionBoost();
@@ -185,16 +161,12 @@ public class LargeCombustionEngineMachine extends WorkableElectricMultiblockMach
                 return false;
             }
         }
-        // check boost fluid if multi is currently running in boosted state
-        if (this.isBoosted) {
+        // check boost fluid
+        if (isBoostAllowed()) {
             var boosterRecipe = getBoostRecipe();
-            this.isBoosted = RecipeHelper.matchRecipe(this, boosterRecipe).isSuccess() &&
+            this.isOxygenBoosted = RecipeHelper.matchRecipe(this, boosterRecipe).isSuccess() &&
                     RecipeHelper.handleRecipeIO(this, boosterRecipe, IO.IN, this.recipeLogic.getChanceCaches())
                             .isSuccess();
-            if (!this.isBoosted) {
-                recipeLogic.interruptRecipe();
-                return false;
-            }
         }
 
         runningTimer++;
@@ -203,78 +175,72 @@ public class LargeCombustionEngineMachine extends WorkableElectricMultiblockMach
         return value;
     }
 
-    protected Component getBoostPrompt() {
-        return Component
-                .translatable(isExtreme() ? "gtceu.multiblock.large_combustion_engine.supply_liquid_oxygen_to_boost" :
-                        "gtceu.multiblock.large_combustion_engine.supply_oxygen_to_boost");
+    @Override
+    public boolean regressWhenWaiting() {
+        return false;
     }
 
-    protected Component getBoostMessage() {
-        return Component.translatable(isExtreme() ?
-                "gtceu.multiblock.large_combustion_engine.liquid_oxygen_boosted" :
-                "gtceu.multiblock.large_combustion_engine.oxygen_boosted");
+    //////////////////////////////////////
+    // ******* GUI ********//
+    //////////////////////////////////////
+
+    @Override
+    public void addDisplayText(List<Component> textList) {
+        MultiblockDisplayText.Builder builder = MultiblockDisplayText.builder(textList, isFormed())
+                .setWorkingStatus(recipeLogic.isWorkingEnabled(), recipeLogic.isActive());
+
+        long lastEUt = recipeLogic.getLastRecipe() != null ?
+                recipeLogic.getLastRecipe().getOutputEUt().getTotalEU() : 0;
+        if (isExtreme()) {
+            builder.addEnergyProductionLine(GTValues.V[tier + 1], lastEUt);
+        } else {
+            builder.addEnergyProductionAmpsLine(GTValues.V[tier] * 3, 3);
+        }
+
+        if (isActive() && isWorkingEnabled()) {
+            builder.addCurrentEnergyProductionLine(lastEUt);
+        }
+
+        builder.addFuelNeededLine(getRecipeFluidInputInfo(), recipeLogic.getDuration());
+
+        if (isFormed && isOxygenBoosted) {
+            final var key = isExtreme() ? "gtceu.multiblock.large_combustion_engine.liquid_oxygen_boosted" :
+                    "gtceu.multiblock.large_combustion_engine.oxygen_boosted";
+            builder.addCustom(tl -> tl.add(Component.translatable(key).withStyle(ChatFormatting.AQUA)));
+        }
+
+        builder.addWorkingStatusLine();
+    }
+
+    @Nullable
+    public String getRecipeFluidInputInfo() {
+        // Previous Recipe is always null on first world load, so try to acquire a new recipe
+        GTRecipe recipe = recipeLogic.getLastRecipe();
+        if (recipe == null) {
+            Iterator<GTRecipe> iterator = recipeLogic.searchRecipe();
+            recipe = iterator.hasNext() ? iterator.next() : null;
+            if (recipe == null) return null;
+        }
+        FluidStack requiredFluidInput = RecipeHelper.getInputFluids(recipe).get(0);
+
+        long ocAmount = getMaxVoltage() / recipe.getOutputEUt().getTotalEU();
+        int neededAmount = GTMath.saturatedCast(ocAmount * requiredFluidInput.getAmount());
+        return ChatFormatting.RED + FormattingUtil.formatNumbers(neededAmount) + "mB";
     }
 
     @Override
-    public List<IWidget> getWidgetsForDisplay(PanelSyncManager syncManager) {
-        BooleanSyncValue isFormed = syncManager.getOrCreateSyncHandler("isFormed", BooleanSyncValue.class,
-                () -> new BooleanSyncValue(this::isFormed));
-        BooleanSyncValue isActive = syncManager.getOrCreateSyncHandler("isActive", BooleanSyncValue.class,
-                () -> new BooleanSyncValue(this::isActive));
+    public void attachTooltips(TooltipsPanel tooltipsPanel) {
+        super.attachTooltips(tooltipsPanel);
+        tooltipsPanel.attachTooltips(new IFancyTooltip.Basic(
+                () -> GuiTextures.INDICATOR_NO_STEAM.get(false),
+                () -> List.of(Component.translatable("gtceu.multiblock.large_combustion_engine.obstructed")
+                        .setStyle(Style.EMPTY.withColor(ChatFormatting.RED))),
+                this::isIntakesObstructed,
+                () -> null));
+    }
 
-        BooleanSyncValue hasLubricant = new BooleanSyncValue(this::hasLubricant);
-        BooleanSyncValue isBoostAllowed = new BooleanSyncValue(this::isBoostAllowed);
-        BooleanSyncValue isOxygenBoosted = new BooleanSyncValue(this::isBoosted);
-
-        LongSyncValue euOutput = new LongSyncValue(this::getCurrentProduction);
-        LongSyncValue engineVoltage = new LongSyncValue(this::getDisplayRecipeVoltage);
-
-        syncManager.syncValue("hasLubricant", hasLubricant);
-        syncManager.syncValue("isBoostAllowed", isBoostAllowed);
-        syncManager.syncValue("isOxygenBoosted", isOxygenBoosted);
-
-        syncManager.syncValue("euOutput", euOutput);
-        syncManager.syncValue("engineVoltage", engineVoltage);
-
-        var hasLubricantWarning = Text.lang(
-                "gtceu.multiblock.large_combustion_engine.no_lubricant")
-                .withStyle(ChatFormatting.RED)
-                .asWidget()
-                .setEnabledIf(w -> isFormed.getBoolValue() && !hasLubricant.getBoolValue());
-
-        var boostDisallowed = Text.lang(
-                "gtceu.multiblock.large_combustion_engine.boost_disallowed")
-                .asWidget()
-                .setEnabledIf(w -> isFormed.getBoolValue() && !isBoostAllowed.getBoolValue());
-
-        var canBoost = new TextWidget<>(getBoostPrompt())
-                .setEnabledIf(w -> isFormed.getBoolValue() && isBoostAllowed.getBoolValue() &&
-                        !isOxygenBoosted.getBoolValue());
-
-        var isBoosted = new TextWidget<>(getBoostMessage())
-                .setEnabledIf(
-                        w -> isFormed.getBoolValue() && isActive.getBoolValue() && isBoostAllowed.getBoolValue() &&
-                                isOxygenBoosted.getBoolValue());
-
-        List<IWidget> widgets = new ArrayList<>();
-
-        widgets.add(GTMultiblockTextUtil.addEnergyTierLine(this, syncManager));
-
-        widgets.add(GTMultiblockTextUtil.addEnergyUsageExactLine(this, syncManager, euOutput, engineVoltage, true));
-        widgets.add(GTMultiblockTextUtil.addProgressLine(this, syncManager));
-        widgets.add(GTMultiblockTextUtil.addWorkingStatusLine(this, syncManager));
-        widgets.add(GTMultiblockTextUtil.addRecipeTypeField(this, syncManager));
-
-        widgets.add(hasLubricantWarning);
-        widgets.add(boostDisallowed);
-        widgets.add(canBoost);
-        widgets.add(isBoosted);
-
-        widgets.addAll(getDefinition().getAdditionalDisplay().getAdditionalWidgets(this, syncManager));
-        widgets.add(GTMultiblockTextUtil.addTotalRunsLine(this, syncManager));
-        widgets.add(GTMultiblockTextUtil.addOutputLines(this, syncManager));
-        widgets.addAll(GTMultiblockTextUtil.addRecipeFailReasonLines(this, syncManager));
-
-        return widgets;
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 }

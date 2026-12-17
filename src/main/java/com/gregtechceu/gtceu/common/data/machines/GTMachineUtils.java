@@ -3,85 +3,81 @@ package com.gregtechceu.gtceu.common.data.machines;
 import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.GTValues;
+import com.gregtechceu.gtceu.api.block.MetaMachineBlock;
+import com.gregtechceu.gtceu.api.blockentity.MetaMachineBlockEntity;
 import com.gregtechceu.gtceu.api.capability.compat.FeCompat;
 import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
 import com.gregtechceu.gtceu.api.data.RotationState;
-import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
+import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.FluidPipeProperties;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.data.medicalcondition.MedicalCondition;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.fluids.PropertyFluidFilter;
+import com.gregtechceu.gtceu.api.item.DrumMachineItem;
+import com.gregtechceu.gtceu.api.item.QuantumTankMachineItem;
 import com.gregtechceu.gtceu.api.machine.*;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IRotorHolderMachine;
 import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility;
 import com.gregtechceu.gtceu.api.machine.property.GTMachineModelProperties;
 import com.gregtechceu.gtceu.api.machine.steam.SimpleSteamMachine;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
-import com.gregtechceu.gtceu.api.mui.factory.PanelFactory;
-import com.gregtechceu.gtceu.api.multiblock.MultiPredicate;
-import com.gregtechceu.gtceu.api.multiblock.Predicates;
-import com.gregtechceu.gtceu.api.multiblock.error.PartAbilityError;
-import com.gregtechceu.gtceu.api.multiblock.pattern.MultiblockPatternBuilder;
-import com.gregtechceu.gtceu.api.multiblock.util.RelativeDirection;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
+import com.gregtechceu.gtceu.api.pattern.FactoryBlockPattern;
+import com.gregtechceu.gtceu.api.pattern.Predicates;
+import com.gregtechceu.gtceu.api.pattern.TraceabilityPredicate;
+import com.gregtechceu.gtceu.api.pattern.predicates.SimplePredicate;
+import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gregtechceu.gtceu.api.registry.registrate.GTRegistrate;
-import com.gregtechceu.gtceu.api.registry.registrate.builder.MachineBuilder;
-import com.gregtechceu.gtceu.api.registry.registrate.builder.MultiblockMachineBuilder;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.MachineEntry;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.MaterialRegistryEntry;
-import com.gregtechceu.gtceu.client.renderer.machine.*;
+import com.gregtechceu.gtceu.api.registry.registrate.MachineBuilder;
+import com.gregtechceu.gtceu.api.registry.registrate.MultiblockMachineBuilder;
+import com.gregtechceu.gtceu.client.renderer.machine.DynamicRenderHelper;
 import com.gregtechceu.gtceu.common.block.BoilerFireboxType;
-import com.gregtechceu.gtceu.common.data.GTMaterials;
-import com.gregtechceu.gtceu.common.data.GTMedicalConditions;
-import com.gregtechceu.gtceu.common.data.GTRecipeModifiers;
-import com.gregtechceu.gtceu.common.data.GTRecipeTypes;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
+import com.gregtechceu.gtceu.common.data.*;
 import com.gregtechceu.gtceu.common.data.models.GTMachineModels;
-import com.gregtechceu.gtceu.common.item.DrumMachineItem;
-import com.gregtechceu.gtceu.common.item.QuantumTankMachineItem;
 import com.gregtechceu.gtceu.common.machine.electric.BatteryBufferMachine;
+import com.gregtechceu.gtceu.common.machine.electric.ChargerMachine;
 import com.gregtechceu.gtceu.common.machine.electric.ConverterMachine;
 import com.gregtechceu.gtceu.common.machine.electric.TransformerMachine;
 import com.gregtechceu.gtceu.common.machine.multiblock.electric.MultiblockTankMachine;
 import com.gregtechceu.gtceu.common.machine.multiblock.generator.LargeCombustionEngineMachine;
 import com.gregtechceu.gtceu.common.machine.multiblock.generator.LargeTurbineMachine;
-import com.gregtechceu.gtceu.common.machine.multiblock.part.*;
+import com.gregtechceu.gtceu.common.machine.multiblock.part.EnergyHatchPartMachine;
+import com.gregtechceu.gtceu.common.machine.multiblock.part.FluidHatchPartMachine;
+import com.gregtechceu.gtceu.common.machine.multiblock.part.LaserHatchPartMachine;
+import com.gregtechceu.gtceu.common.machine.multiblock.part.TankValvePartMachine;
 import com.gregtechceu.gtceu.common.machine.multiblock.steam.LargeBoilerMachine;
 import com.gregtechceu.gtceu.common.machine.storage.CrateMachine;
 import com.gregtechceu.gtceu.common.machine.storage.DrumMachine;
 import com.gregtechceu.gtceu.common.machine.storage.QuantumChestMachine;
 import com.gregtechceu.gtceu.common.machine.storage.QuantumTankMachine;
-import com.gregtechceu.gtceu.common.mui.GTGuiTheme;
-import com.gregtechceu.gtceu.common.mui.GTSingleblockMachinePanels;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.utils.FormattingUtil;
 
+import com.lowdragmc.lowdraglib.utils.BlockInfo;
+
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.registries.DeferredHolder;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidType;
 
-import brachy.modularui.api.drawable.Text;
 import it.unimi.dsi.fastutil.Pair;
 import it.unimi.dsi.fastutil.ints.Int2IntFunction;
 import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import lombok.Setter;
-import lombok.experimental.Accessors;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -90,13 +86,13 @@ import java.util.stream.IntStream;
 import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.api.capability.recipe.IO.*;
 import static com.gregtechceu.gtceu.api.machine.property.GTMachineModelProperties.IS_FORMED;
-import static com.gregtechceu.gtceu.api.multiblock.Predicates.*;
-import static com.gregtechceu.gtceu.api.multiblock.util.RelativeDirection.*;
+import static com.gregtechceu.gtceu.api.pattern.Predicates.*;
 import static com.gregtechceu.gtceu.common.data.GTBlocks.*;
 import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.*;
 import static com.gregtechceu.gtceu.common.data.models.GTMachineModels.*;
-import static com.gregtechceu.gtceu.common.machine.electric.BatteryBufferMachine.AMPS_PER_BATTERY_NORMAL;
-import static com.gregtechceu.gtceu.utils.FormattingUtil.toEnglishName;
+import static com.gregtechceu.gtceu.common.machine.storage.QuantumTankMachine.TANK_CAPACITY;
+import static com.gregtechceu.gtceu.common.registry.GTRegistration.REGISTRATE;
+import static com.gregtechceu.gtceu.utils.FormattingUtil.*;
 
 public class GTMachineUtils {
 
@@ -129,45 +125,124 @@ public class GTMachineUtils {
             PartAbility.EXPORT_ITEMS, PartAbility.EXPORT_FLUIDS,
     };
 
-    @SuppressWarnings("unchecked")
-    public static <
-            MACHINE extends MetaMachine> MachineEntry<MachineDefinition>[] registerTieredMachines(GTRegistrate registrate,
-                                                                                                  String name,
-                                                                                                  MachineInstanceFactory.Tiered<MACHINE> factory,
-                                                                                                  BiFunction<Integer, MachineBuilder<MachineDefinition, MACHINE, ?>, MachineEntry<MachineDefinition>> builder,
-                                                                                                  int... tiers) {
-        MachineEntry<MachineDefinition>[] definitions = new MachineEntry[GTValues.TIER_COUNT];
+    public static MachineDefinition[] registerSimpleMachines(String name, GTRecipeType recipeType,
+                                                             Int2IntFunction tankScalingFunction,
+                                                             boolean hasPollutionDebuff) {
+        return registerSimpleMachines(REGISTRATE, name, recipeType, tankScalingFunction, hasPollutionDebuff);
+    }
+
+    public static MachineDefinition[] registerSimpleMachines(GTRegistrate registrate, String name,
+                                                             GTRecipeType recipeType,
+                                                             Int2IntFunction tankScalingFunction,
+                                                             boolean hasPollutionDebuff) {
+        return registerSimpleMachines(registrate, name, recipeType, tankScalingFunction, hasPollutionDebuff,
+                ELECTRIC_TIERS);
+    }
+
+    public static MachineDefinition[] registerSimpleMachines(String name, GTRecipeType recipeType,
+                                                             Int2IntFunction tankScalingFunction) {
+        return registerSimpleMachines(REGISTRATE, name, recipeType, tankScalingFunction);
+    }
+
+    public static MachineDefinition[] registerSimpleMachines(GTRegistrate registrate, String name,
+                                                             GTRecipeType recipeType,
+                                                             Int2IntFunction tankScalingFunction) {
+        return registerSimpleMachines(registrate, name, recipeType, tankScalingFunction, false);
+    }
+
+    public static MachineDefinition[] registerSimpleMachines(String name, GTRecipeType recipeType) {
+        return registerSimpleMachines(REGISTRATE, name, recipeType);
+    }
+
+    public static MachineDefinition[] registerSimpleMachines(GTRegistrate registrate, String name,
+                                                             GTRecipeType recipeType) {
+        return registerSimpleMachines(registrate, name, recipeType, defaultTankSizeFunction);
+    }
+
+    public static MachineDefinition[] registerSimpleMachines(GTRegistrate registrate,
+                                                             String name,
+                                                             GTRecipeType recipeType,
+                                                             Int2IntFunction tankScalingFunction,
+                                                             boolean hasPollutionDebuff,
+                                                             int... tiers) {
+        return registerTieredMachines(registrate, name,
+                (holder, tier) -> new SimpleTieredMachine(holder, tier, tankScalingFunction), (tier, builder) -> {
+                    if (hasPollutionDebuff) {
+                        builder.recipeModifiers(GTRecipeModifiers.ENVIRONMENT_REQUIREMENT
+                                .apply(GTMedicalConditions.CARBON_MONOXIDE_POISONING, 100 * tier),
+                                GTRecipeModifiers.OC_NON_PERFECT)
+                                .conditionalTooltip(defaultEnvironmentRequirement(),
+                                        ConfigHolder.INSTANCE.gameplay.environmentalHazards);
+                    } else {
+                        builder.recipeModifier(GTRecipeModifiers.OC_NON_PERFECT);
+                    }
+                    return builder
+                            .langValue("%s %s %s".formatted(VLVH[tier], toEnglishName(name), VLVT[tier]))
+                            .editableUI(SimpleTieredMachine.EDITABLE_UI_CREATOR.apply(GTCEu.id(name), recipeType))
+                            .rotationState(RotationState.NON_Y_AXIS)
+                            .recipeType(recipeType)
+                            .workableTieredHullModel(GTCEu.id("block/machines/" + name))
+                            .tooltips(workableTiered(tier, GTValues.V[tier], GTValues.V[tier] * 64, recipeType,
+                                    tankScalingFunction.applyAsInt(tier), true))
+                            .register();
+                },
+                tiers);
+    }
+
+    public static MachineDefinition[] registerTieredMachines(String name,
+                                                             BiFunction<IMachineBlockEntity, Integer, MetaMachine> factory,
+                                                             BiFunction<Integer, MachineBuilder<MachineDefinition>, MachineDefinition> builder,
+                                                             int... tiers) {
+        return registerTieredMachines(REGISTRATE, name, factory, builder, tiers);
+    }
+
+    public static MachineDefinition[] registerTieredMachines(GTRegistrate registrate,
+                                                             String name,
+                                                             BiFunction<IMachineBlockEntity, Integer, MetaMachine> factory,
+                                                             BiFunction<Integer, MachineBuilder<MachineDefinition>, MachineDefinition> builder,
+                                                             int... tiers) {
+        MachineDefinition[] definitions = new MachineDefinition[GTValues.TIER_COUNT];
         for (int tier : tiers) {
             var register = registrate
-                    .machine(GTValues.VNL[tier] + "_" + name,
-                            info -> factory.buildMachine(info, tier))
+                    .machine(GTValues.VN[tier].toLowerCase(Locale.ROOT) + "_" + name,
+                            holder -> factory.apply(holder, tier))
                     .tier(tier);
             definitions[tier] = builder.apply(tier, register);
         }
         return definitions;
     }
 
-    public static <
-            MACHINE extends MetaMachine> Pair<MachineEntry<MachineDefinition>, MachineEntry<MachineDefinition>> registerSteamMachines(GTRegistrate registrate,
-                                                                                                                                      String name,
-                                                                                                                                      MachineInstanceFactory.Steam<MACHINE> factory,
-                                                                                                                                      BiFunction<Boolean, MachineBuilder<MachineDefinition, MACHINE, ?>, MachineEntry<MachineDefinition>> builder) {
-        MachineEntry<MachineDefinition> lowTier = builder.apply(false,
-                registrate.machine("lp_%s".formatted(name), holder -> factory.buildMachine(holder, false))
+    public static Pair<MachineDefinition, MachineDefinition> registerSteamMachines(String name,
+                                                                                   BiFunction<IMachineBlockEntity, Boolean, MetaMachine> factory,
+                                                                                   BiFunction<Boolean, MachineBuilder<MachineDefinition>, MachineDefinition> builder) {
+        return registerSteamMachines(REGISTRATE, name, factory, builder);
+    }
+
+    public static Pair<MachineDefinition, MachineDefinition> registerSteamMachines(GTRegistrate registrate, String name,
+                                                                                   BiFunction<IMachineBlockEntity, Boolean, MetaMachine> factory,
+                                                                                   BiFunction<Boolean, MachineBuilder<MachineDefinition>, MachineDefinition> builder) {
+        MachineDefinition lowTier = builder.apply(false,
+                registrate.machine("lp_%s".formatted(name), holder -> factory.apply(holder, false))
                         .langValue("Low Pressure " + FormattingUtil.toEnglishName(name))
                         .tier(0));
-        MachineEntry<MachineDefinition> highTier = builder.apply(true,
-                registrate.machine("hp_%s".formatted(name), holder -> factory.buildMachine(holder, true))
+        MachineDefinition highTier = builder.apply(true,
+                registrate.machine("hp_%s".formatted(name), holder -> factory.apply(holder, true))
                         .langValue("High Pressure " + FormattingUtil.toEnglishName(name))
                         .tier(1));
         return Pair.of(lowTier, highTier);
     }
 
-    public static MachineEntry<MachineDefinition>[] registerFluidHatches(GTRegistrate registrate, String name,
-                                                                         String displayName,
-                                                                         String tooltip,
-                                                                         IO io, int initialCapacity, int slots,
-                                                                         int[] tiers, PartAbility... abilities) {
+    public static MachineDefinition[] registerFluidHatches(String name, String displayName, String tooltip,
+                                                           IO io, int initialCapacity, int slots,
+                                                           int[] tiers, PartAbility... abilities) {
+        return registerFluidHatches(REGISTRATE, name, displayName, tooltip, io, initialCapacity, slots, tiers,
+                abilities);
+    }
+
+    public static MachineDefinition[] registerFluidHatches(GTRegistrate registrate, String name, String displayName,
+                                                           String tooltip,
+                                                           IO io, int initialCapacity, int slots,
+                                                           int[] tiers, PartAbility... abilities) {
         final String pipeOverlay;
         if (slots >= 9) {
             pipeOverlay = "overlay_pipe_9x";
@@ -176,8 +251,8 @@ public class GTMachineUtils {
         } else {
             pipeOverlay = null;
         }
-        final String ioOverlay = io == OUT ? OVERLAY_FLUID_HATCH_OUTPUT : OVERLAY_FLUID_HATCH_INPUT;
-        final String emissiveOverlay = io == OUT ? "overlay_pipe_out_emissive" : "overlay_pipe_in_emissive";
+        final String ioOverlay = io == OUT ? "overlay_pipe_out_emissive" : "overlay_pipe_in_emissive";
+        final String emissiveOverlay = slots > 4 ? OVERLAY_FLUID_HATCH_HALF_PX_TEX : OVERLAY_FLUID_HATCH_TEX;
         return registerTieredMachines(registrate, name,
                 (holder, tier) -> new FluidHatchPartMachine(holder, tier, io, initialCapacity, slots),
                 (tier, builder) -> {
@@ -203,19 +278,22 @@ public class GTMachineUtils {
                 tiers);
     }
 
-    public static MachineEntry<MachineDefinition>[] registerTransformerMachines(GTRegistrate registrate,
-                                                                                String langName,
-                                                                                int baseAmp) {
+    public static MachineDefinition[] registerTransformerMachines(String langName, int baseAmp) {
+        return registerTransformerMachines(REGISTRATE, langName, baseAmp);
+    }
+
+    public static MachineDefinition[] registerTransformerMachines(GTRegistrate registrate, String langName,
+                                                                  int baseAmp) {
         return registerTieredMachines(registrate, "transformer_%da".formatted(baseAmp),
                 (holder, tier) -> new TransformerMachine(holder, tier, baseAmp),
                 (tier, builder) -> builder
                         .rotationState(RotationState.ALL)
-                        .item().color(() -> () -> (itemStack, index) -> switch (index) {
+                        .itemColor((itemStack, index) -> switch (index) {
                             case 1 -> ConfigHolder.INSTANCE.client.getDefaultPaintingColor();
                             case 2 -> VC[tier + 1];
                             case 3 -> VC[tier];
                             default -> -1;
-                        }).build()
+                        })
                         .modelProperty(GTMachineModelProperties.IS_TRANSFORM_UP, false)
                         .model(createTransformerModel(baseAmp))
                         .langValue("%s %sTransformer".formatted(VCF[tier] + VOLTAGE_NAMES[tier] + ChatFormatting.RESET,
@@ -236,19 +314,28 @@ public class GTMachineUtils {
         // UHV not needed, as a UV transformer transforms up to UHV
     }
 
-    public static MachineEntry<MachineDefinition>[] registerSimpleGenerator(GTRegistrate registrate, String name,
-                                                                            DeferredHolder<RecipeType<?>, GTRecipeType> recipeType,
-                                                                            Int2IntFunction tankScalingFunction,
-                                                                            float hazardStrengthPerOperation,
-                                                                            int... tiers) {
+    public static MachineDefinition[] registerSimpleGenerator(String name,
+                                                              GTRecipeType recipeType,
+                                                              Int2IntFunction tankScalingFunction,
+                                                              float hazardStrengthPerOperation,
+                                                              int... tiers) {
+        return registerSimpleGenerator(REGISTRATE, name, recipeType, tankScalingFunction, hazardStrengthPerOperation,
+                tiers);
+    }
+
+    public static MachineDefinition[] registerSimpleGenerator(GTRegistrate registrate, String name,
+                                                              GTRecipeType recipeType,
+                                                              Int2IntFunction tankScalingFunction,
+                                                              float hazardStrengthPerOperation,
+                                                              int... tiers) {
         return registerTieredMachines(registrate, name,
                 (holder, tier) -> new SimpleGeneratorMachine(holder, tier, hazardStrengthPerOperation * tier,
                         tankScalingFunction),
                 (tier, builder) -> builder
                         .langValue("%s %s Generator %s".formatted(VLVH[tier], toEnglishName(name), VLVT[tier]))
+                        .editableUI(SimpleGeneratorMachine.EDITABLE_UI_CREATOR.apply(GTCEu.id(name), recipeType))
                         .rotationState(RotationState.ALL)
                         .recipeType(recipeType)
-                        .ui(GTSingleblockMachinePanels.GENERAL_MACHINE)
                         .recipeModifier(SimpleGeneratorMachine::recipeModifier, true)
                         .addOutputLimit(ItemRecipeCapability.CAP, 0)
                         .addOutputLimit(FluidRecipeCapability.CAP, 0)
@@ -259,26 +346,31 @@ public class GTMachineUtils {
                 tiers);
     }
 
-    public static Pair<MachineEntry<MachineDefinition>, MachineEntry<MachineDefinition>> registerSimpleSteamMachines(GTRegistrate registrate,
-                                                                                                                     String name,
-                                                                                                                     DeferredHolder<RecipeType<?>, GTRecipeType> recipeType) {
+    public static Pair<MachineDefinition, MachineDefinition> registerSimpleSteamMachines(String name,
+                                                                                         GTRecipeType recipeType) {
+        return registerSimpleSteamMachines(REGISTRATE, name, recipeType);
+    }
+
+    public static Pair<MachineDefinition, MachineDefinition> registerSimpleSteamMachines(GTRegistrate registrate,
+                                                                                         String name,
+                                                                                         GTRecipeType recipeType) {
         return registerSteamMachines(registrate, "steam_" + name, SimpleSteamMachine::new,
                 (pressure, builder) -> builder
                         .rotationState(RotationState.ALL)
                         .recipeType(recipeType)
                         .recipeModifier(SimpleSteamMachine::recipeModifier)
-                        .themeId((i) -> i > 0 ? GTGuiTheme.STEEL.getId() : GTGuiTheme.BRONZE.getId())
-                        .ui(GTSingleblockMachinePanels.GENERAL_MACHINE)
                         .modelProperty(GTMachineModelProperties.VENT_DIRECTION, RelativeDirection.BACK)
                         .workableSteamHullModel(pressure, GTCEu.id("block/machines/" + name))
                         .register());
     }
 
-    public static MachineEntry<MachineDefinition>[] registerBatteryBuffer(GTRegistrate registrate,
-                                                                          int batterySlotSize) {
+    public static MachineDefinition[] registerBatteryBuffer(int batterySlotSize) {
+        return registerBatteryBuffer(REGISTRATE, batterySlotSize);
+    }
+
+    public static MachineDefinition[] registerBatteryBuffer(GTRegistrate registrate, int batterySlotSize) {
         return registerTieredMachines(registrate, "battery_buffer_" + batterySlotSize + "x",
-                (holder, tier) -> new BatteryBufferMachine(holder, tier, batterySlotSize, AMPS_PER_BATTERY_NORMAL,
-                        batterySlotSize),
+                (holder, tier) -> new BatteryBufferMachine(holder, tier, batterySlotSize),
                 (tier, builder) -> builder
                         .rotationState(RotationState.ALL)
                         .model(GTMachineModels.createBatteryBufferModel(batterySlotSize))
@@ -292,19 +384,22 @@ public class GTMachineUtils {
                                         FormattingUtil.formatNumbers(GTValues.V[tier]),
                                         GTValues.VNF[tier]),
                                 Component.translatable("gtceu.universal.tooltip.amperage_in_till",
-                                        batterySlotSize * AMPS_PER_BATTERY_NORMAL),
+                                        batterySlotSize * BatteryBufferMachine.AMPS_PER_BATTERY),
                                 Component.translatable("gtceu.universal.tooltip.amperage_out_till", batterySlotSize))
                         .register(),
                 ALL_TIERS);
     }
 
-    public static MachineEntry<MachineDefinition>[] registerCharger(GTRegistrate registrate, int itemSlotSize) {
+    public static MachineDefinition[] registerCharger(int itemSlotSize) {
+        return registerCharger(REGISTRATE, itemSlotSize);
+    }
+
+    public static MachineDefinition[] registerCharger(GTRegistrate registrate, int itemSlotSize) {
         return registerTieredMachines(registrate, "charger_" + itemSlotSize + "x",
-                (holder, tier) -> new BatteryBufferMachine(holder, tier, itemSlotSize,
-                        BatteryBufferMachine.AMPS_PER_BATTERY_CHARGER, 0),
+                (holder, tier) -> new ChargerMachine(holder, tier, itemSlotSize),
                 (tier, builder) -> builder
                         .rotationState(RotationState.ALL)
-                        .modelProperty(GTMachineModelProperties.CHARGER_STATE, BatteryBufferMachine.State.IDLE)
+                        .modelProperty(GTMachineModelProperties.CHARGER_STATE, ChargerMachine.State.IDLE)
                         .model(GTMachineModels.createChargerModel())
                         .langValue("%s %sx Turbo Charger".formatted(
                                 VCF[tier] + VOLTAGE_NAMES[tier] + ChatFormatting.RESET,
@@ -314,20 +409,23 @@ public class GTMachineUtils {
                                         FormattingUtil.formatNumbers(GTValues.V[tier]),
                                         GTValues.VNF[tier]),
                                 Component.translatable("gtceu.universal.tooltip.amperage_in_till",
-                                        itemSlotSize * BatteryBufferMachine.AMPS_PER_BATTERY_CHARGER))
+                                        itemSlotSize * ChargerMachine.AMPS_PER_ITEM))
                         .register(),
                 ALL_TIERS);
     }
 
-    public static MachineEntry<MachineDefinition>[] registerConverter(GTRegistrate registrate, int amperage) {
+    public static MachineDefinition[] registerConverter(int amperage) {
+        return registerConverter(REGISTRATE, amperage);
+    }
+
+    public static MachineDefinition[] registerConverter(GTRegistrate registrate, int amperage) {
         final var tab = registrate.creativeModeTab();
 
         if (!ConfigHolder.INSTANCE.compat.energy.enableFEConverters) {
             registrate.creativeModeTab(() -> null);
         }
 
-        MachineEntry<MachineDefinition>[] converters = registerTieredMachines(registrate,
-                amperage + "a_energy_converter",
+        MachineDefinition[] converters = registerTieredMachines(registrate, amperage + "a_energy_converter",
                 (holder, tier) -> new ConverterMachine(holder, tier, amperage),
                 (tier, builder) -> builder
                         .rotationState(RotationState.ALL)
@@ -354,8 +452,12 @@ public class GTMachineUtils {
         return converters;
     }
 
-    public static MachineEntry<MachineDefinition>[] registerLaserHatch(GTRegistrate registrate, IO io, int amperage,
-                                                                       PartAbility ability) {
+    public static MachineDefinition[] registerLaserHatch(IO io, int amperage, PartAbility ability) {
+        return registerLaserHatch(REGISTRATE, io, amperage, ability);
+    }
+
+    public static MachineDefinition[] registerLaserHatch(GTRegistrate registrate, IO io, int amperage,
+                                                         PartAbility ability) {
         String name = io == IN ? "target" : "source";
         return registerTieredMachines(registrate, amperage + "a_laser_" + name + "_hatch",
                 (holder, tier) -> new LaserHatchPartMachine(holder, io, tier, amperage), (tier, builder) -> builder
@@ -379,38 +481,37 @@ public class GTMachineUtils {
                 HIGH_TIERS);
     }
 
-    public static MachineEntry<MachineDefinition> registerCrate(GTRegistrate registrate, MaterialRegistryEntry material,
-                                                                boolean wooden,
-                                                                int capacity,
-                                                                int rowLength, String lang) {
-        return registrate
-                .machine(material.getName() + "_crate",
-                        info -> new CrateMachine(info, material.value(), capacity, rowLength))
+    public static MachineDefinition registerCrate(Material material, int capacity, String lang) {
+        return registerCrate(REGISTRATE, material, capacity, lang);
+    }
+
+    public static MachineDefinition registerCrate(GTRegistrate registrate, Material material, int capacity,
+                                                  String lang) {
+        final boolean wooden = material.hasProperty(PropertyKey.WOOD);
+
+        return registrate.machine(material.getName() + "_crate", holder -> new CrateMachine(holder, material, capacity))
                 .langValue(lang)
                 .rotationState(RotationState.NONE)
                 .tooltips(Component.translatable("gtceu.universal.tooltip.item_storage_capacity", capacity))
                 .modelProperty(GTMachineModelProperties.IS_TAPED, false)
                 .model(GTMachineModels.createCrateModel(wooden))
-                .paintingColor(() -> wooden ? 0xFFFFFF : material.getMaterialRGB())
-                .item().color(() -> () -> (s, t) -> wooden ? 0xFFFFFF : material.getMaterialRGB()).build()
+                .paintingColor(wooden ? 0xFFFFFF : material.getMaterialRGB())
+                .itemColor((s, t) -> wooden ? 0xFFFFFF : material.getMaterialRGB())
                 .register();
     }
 
-    public static MachineEntry<MachineDefinition> registerCrate(GTRegistrate registrate, MaterialRegistryEntry material,
-                                                                int capacity,
-                                                                int rowLength, String lang) {
-        return registerCrate(registrate, material, false, capacity, rowLength, lang);
+    public static MachineDefinition registerDrum(Material material, int capacity, String lang) {
+        return registerDrum(REGISTRATE, material, capacity, lang);
     }
 
-    public static MachineEntry<MachineDefinition> registerDrum(GTRegistrate registrate, MaterialRegistryEntry material,
-                                                               boolean wooden,
-                                                               int capacity,
-                                                               String lang) {
-        return registrate
-                .machine(material.getName() + "_drum", info -> new DrumMachine(info, material.value(), capacity))
-                .item((holder, prop) -> DrumMachineItem.create(holder, prop, material.value()))
-                .color(() -> () -> (s, i) -> wooden ? 0xFFFFFF : material.getMaterialRGB())
-                .build()
+    public static MachineDefinition registerDrum(GTRegistrate registrate, Material material, int capacity,
+                                                 String lang) {
+        boolean wooden = material.hasProperty(PropertyKey.WOOD);
+        var definition = registrate
+                .machine(material.getName() + "_drum", MachineDefinition::new,
+                        holder -> new DrumMachine(holder, material, capacity), MetaMachineBlock::new,
+                        (holder, prop) -> DrumMachineItem.create(holder, prop, material),
+                        MetaMachineBlockEntity::new)
                 .langValue(lang)
                 .rotationState(RotationState.NONE)
                 .simpleModel(GTCEu.id("block/machine/template/drum/" + (wooden ? "wooden" : "metal") + "_drum"))
@@ -424,30 +525,28 @@ public class GTMachineUtils {
                 .tooltips(Component.translatable("gtceu.machine.quantum_tank.tooltip"),
                         Component.translatable("gtceu.universal.tooltip.fluid_storage_capacity",
                                 FormattingUtil.formatNumbers(capacity)))
-                .paintingColor(() -> wooden ? 0xFFFFFF : material.getMaterialRGB())
-                .onRegister(d -> DRUM_CAPACITY.put(d, capacity))
+                .paintingColor(wooden ? 0xFFFFFF : material.getMaterialRGB())
+                .itemColor((s, i) -> wooden ? 0xFFFFFF : material.getMaterialRGB())
                 .register();
+        DRUM_CAPACITY.put(definition, capacity);
+        return definition;
     }
 
-    public static MachineEntry<MachineDefinition> registerDrum(GTRegistrate registrate, MaterialRegistryEntry material,
-                                                               int capacity,
-                                                               String lang) {
-        return registerDrum(registrate, material, false, capacity, lang);
+    public static MachineDefinition[] registerQuantumTanks(String name, int... tiers) {
+        return registerQuantumTanks(REGISTRATE, name, tiers);
     }
 
-    @SuppressWarnings("unchecked")
-    public static MachineEntry<MachineDefinition>[] registerQuantumTanks(GTRegistrate registrate, String name,
-                                                                         int... tiers) {
-        MachineEntry<MachineDefinition>[] definitions = new MachineEntry[GTValues.TIER_COUNT];
+    public static MachineDefinition[] registerQuantumTanks(GTRegistrate registrate, String name, int... tiers) {
+        MachineDefinition[] definitions = new MachineDefinition[GTValues.TIER_COUNT];
         for (int tier : tiers) {
             long maxAmount = 4000 * FluidType.BUCKET_VOLUME * (long) Math.pow(2, tier - 1);
             var register = registrate.machine(
-                    VNL[tier] + "_" + name,
-                    (holder) -> new QuantumTankMachine(holder, tier, maxAmount))
+                    GTValues.VN[tier].toLowerCase(Locale.ROOT) + "_" + name,
+                    MachineDefinition::new, (holder) -> new QuantumTankMachine(holder, tier, maxAmount),
+                    MetaMachineBlock::new, QuantumTankMachineItem::new,
+                    MetaMachineBlockEntity::new)
                     .langValue(toEnglishName(name) + " " + LVT[tier])
-                    .item(QuantumTankMachineItem::new)
-                    .build()
-                    .block().properties(Block.Properties::dynamicShape).build()
+                    .blockProp(BlockBehaviour.Properties::dynamicShape)
                     .rotationState(RotationState.ALL)
                     .allowExtendedFacing(true)
                     .model(createTieredHullMachineModel(GTCEu.id("block/machine/template/quantum/quantum_tank"))
@@ -458,20 +557,23 @@ public class GTMachineUtils {
                             Component.translatable("gtceu.universal.tooltip.fluid_storage_capacity",
                                     FormattingUtil.formatNumbers(maxAmount)))
                     .tier(tier)
-                    .onRegister(d -> QuantumTankMachine.TANK_CAPACITY.put(d, maxAmount))
                     .register();
+            TANK_CAPACITY.put(register, maxAmount);
             definitions[tier] = register;
         }
         return definitions;
     }
 
-    public static MachineEntry<MachineDefinition>[] registerQuantumChests(GTRegistrate registrate, String name,
-                                                                          int... tiers) {
+    public static MachineDefinition[] registerQuantumChests(String name, int... tiers) {
+        return registerQuantumChests(REGISTRATE, name, tiers);
+    }
+
+    public static MachineDefinition[] registerQuantumChests(GTRegistrate registrate, String name, int... tiers) {
         return registerTieredMachines(registrate, name,
                 (holder, tier) -> new QuantumChestMachine(holder, tier,
                         tier == MAX ? Long.MAX_VALUE : 4_000_000 * (long) Math.pow(2, tier - 1)),
                 (tier, builder) -> builder.langValue(toEnglishName(name) + " " + LVT[tier])
-                        .block().properties(BlockBehaviour.Properties::dynamicShape).build()
+                        .blockProp(BlockBehaviour.Properties::dynamicShape)
                         .rotationState(RotationState.ALL)
                         .allowExtendedFacing(true)
                         .model(createTieredHullMachineModel(GTCEu.id("block/machine/template/quantum/quantum_chest"))
@@ -492,29 +594,37 @@ public class GTMachineUtils {
     //////////////////////////////////////
     // multi register helpers
 
-    public static MachineEntry<MultiblockMachineDefinition> registerMultiblockTank(GTRegistrate registrate, String name,
-                                                                                   String displayName, int capacity,
-                                                                                   Supplier<Block> casing,
-                                                                                   MachineEntry<MachineDefinition> valve,
-                                                                                   @Nullable PropertyFluidFilter filter,
-                                                                                   BiConsumer<MultiblockMachineBuilder<?>, ResourceLocation> rendererSetup) {
-        MultiblockMachineBuilder<?> builder = registrate
+    public static MultiblockMachineDefinition registerMultiblockTank(String name, String displayName, int capacity,
+                                                                     Supplier<? extends Block> casing,
+                                                                     Supplier<? extends Block> valve,
+                                                                     @Nullable PropertyFluidFilter filter,
+                                                                     BiConsumer<MultiblockMachineBuilder, ResourceLocation> rendererSetup) {
+        return registerMultiblockTank(REGISTRATE, name, displayName, capacity, casing, valve, filter, rendererSetup);
+    }
+
+    public static MultiblockMachineDefinition registerMultiblockTank(GTRegistrate registrate, String name,
+                                                                     String displayName, int capacity,
+                                                                     Supplier<? extends Block> casing,
+                                                                     Supplier<? extends Block> valve,
+                                                                     @Nullable PropertyFluidFilter filter,
+                                                                     BiConsumer<MultiblockMachineBuilder, ResourceLocation> rendererSetup) {
+        MultiblockMachineBuilder builder = registrate
                 .multiblock(name, holder -> new MultiblockTankMachine(holder, capacity, filter))
                 .langValue(displayName)
                 .tooltips(
                         Component.translatable("gtceu.machine.multiblock.tank.tooltip"),
                         Component.translatable("gtceu.universal.tooltip.fluid_storage_capacity", capacity),
                         (filter != null) ? Component.translatable("gtceu.fluid_pipe.max_temperature",
-                                FormattingUtil.formatTemperature(filter.getMaxFluidTemperature())) : null)
+                                filter.getMaxFluidTemperature()) : null)
                 .rotationState(RotationState.ALL)
                 .recipeType(DUMMY_RECIPES)
-                .pattern(definition -> MultiblockPatternBuilder.start(FRONT, UP, RIGHT)
-                        .slice("CCC", "CCC", "CCC")
-                        .slice("CCC", "C#C", "CCC")
-                        .slice("CCC", "CSC", "CCC")
-                        .where('S', controller(definition))
+                .pattern(definition -> FactoryBlockPattern.start()
+                        .aisle("CCC", "CCC", "CCC")
+                        .aisle("CCC", "C#C", "CCC")
+                        .aisle("CCC", "CSC", "CCC")
+                        .where('S', controller(blocks(definition.get())))
                         .where('C', blocks(casing.get())
-                                .and(machines(valve).setMaxGlobalLimited(2, 0)))
+                                .or(blocks(valve.get()).setMaxGlobalLimited(2, 0)))
                         .where('#', air())
                         .build())
                 .appearanceBlock(casing);
@@ -522,11 +632,15 @@ public class GTMachineUtils {
         return builder.register();
     }
 
-    public static MachineEntry<MachineDefinition> registerTankValve(GTRegistrate registrate, String name,
-                                                                    String displayName,
-                                                                    boolean isMetal,
-                                                                    BiConsumer<MachineBuilder<?, ?, ?>, ResourceLocation> rendererSetup) {
-        MachineBuilder<MachineDefinition, ?, ?> builder = registrate
+    public static MachineDefinition registerTankValve(String name, String displayName, boolean isMetal,
+                                                      BiConsumer<MachineBuilder<?>, ResourceLocation> rendererSetup) {
+        return registerTankValve(REGISTRATE, name, displayName, isMetal, rendererSetup);
+    }
+
+    public static MachineDefinition registerTankValve(GTRegistrate registrate, String name, String displayName,
+                                                      boolean isMetal,
+                                                      BiConsumer<MachineBuilder<?>, ResourceLocation> rendererSetup) {
+        MachineBuilder<MachineDefinition> builder = registrate
                 .machine(name, holder -> new TankValvePartMachine(holder, isMetal))
                 .langValue(displayName)
                 .tooltips(Component.translatable("gtceu.machine.tank_valve.tooltip"),
@@ -536,31 +650,43 @@ public class GTMachineUtils {
         return builder.register();
     }
 
-    @SuppressWarnings("unchecked")
-    public static <
-            MACHINE extends MultiblockControllerMachine> MachineEntry<MultiblockMachineDefinition>[] registerTieredMultis(GTRegistrate registrate,
-                                                                                                                          String name,
-                                                                                                                          MachineInstanceFactory.Tiered<MACHINE> factory,
-                                                                                                                          BiFunction<Integer, MultiblockMachineBuilder<MACHINE>, MachineEntry<MultiblockMachineDefinition>> builder,
-                                                                                                                          int... tiers) {
-        MachineEntry<MultiblockMachineDefinition>[] definitions = new MachineEntry[GTValues.TIER_COUNT];
+    public static MultiblockMachineDefinition[] registerTieredMultis(String name,
+                                                                     BiFunction<IMachineBlockEntity, Integer, MultiblockControllerMachine> factory,
+                                                                     BiFunction<Integer, MultiblockMachineBuilder, MultiblockMachineDefinition> builder,
+                                                                     int... tiers) {
+        return registerTieredMultis(REGISTRATE, name, factory, builder, tiers);
+    }
+
+    public static MultiblockMachineDefinition[] registerTieredMultis(GTRegistrate registrate, String name,
+                                                                     BiFunction<IMachineBlockEntity, Integer, MultiblockControllerMachine> factory,
+                                                                     BiFunction<Integer, MultiblockMachineBuilder, MultiblockMachineDefinition> builder,
+                                                                     int... tiers) {
+        MultiblockMachineDefinition[] definitions = new MultiblockMachineDefinition[GTValues.TIER_COUNT];
         for (int tier : tiers) {
             var register = registrate
-                    .multiblock(GTValues.VNL[tier] + "_" + name,
-                            holder -> factory.buildMachine(holder, tier))
+                    .multiblock(GTValues.VN[tier].toLowerCase(Locale.ROOT) + "_" + name,
+                            holder -> factory.apply(holder, tier))
                     .tier(tier);
             definitions[tier] = builder.apply(tier, register);
         }
         return definitions;
     }
 
-    public static MachineEntry<MultiblockMachineDefinition> registerLargeBoiler(GTRegistrate registrate, String name,
-                                                                                Supplier<? extends Block> casing,
-                                                                                Supplier<? extends Block> pipe,
-                                                                                Supplier<? extends Block> fireBox,
-                                                                                ResourceLocation texture,
-                                                                                BoilerFireboxType firebox,
-                                                                                int maxTemperature, int heatSpeed) {
+    public static MultiblockMachineDefinition registerLargeBoiler(String name, Supplier<? extends Block> casing,
+                                                                  Supplier<? extends Block> pipe,
+                                                                  Supplier<? extends Block> fireBox,
+                                                                  ResourceLocation texture, BoilerFireboxType firebox,
+                                                                  int maxTemperature, int heatSpeed) {
+        return registerLargeBoiler(REGISTRATE, name, casing, pipe, fireBox, texture, firebox, maxTemperature,
+                heatSpeed);
+    }
+
+    public static MultiblockMachineDefinition registerLargeBoiler(GTRegistrate registrate, String name,
+                                                                  Supplier<? extends Block> casing,
+                                                                  Supplier<? extends Block> pipe,
+                                                                  Supplier<? extends Block> fireBox,
+                                                                  ResourceLocation texture, BoilerFireboxType firebox,
+                                                                  int maxTemperature, int heatSpeed) {
         // spotless:off
         return registrate
                 .multiblock("%s_large_boiler".formatted(name),
@@ -572,35 +698,35 @@ public class GTMachineUtils {
                 .recipeModifier(LargeBoilerMachine::recipeModifier, true)
                 .appearanceBlock(casing)
                 .partAppearance((controller, part, side) ->
-                        controller.getBlockPos().below().getY() == part.getBlockPos().getY() ?
+                        controller.self().getPos().below().getY() == part.self().getPos().getY() ?
                                          fireBox.get().defaultBlockState() : casing.get().defaultBlockState())
                 .pattern((definition) -> {
-                    MultiPredicate fireboxPred = blocks(ALL_FIREBOXES.get(firebox).get()).setMinGlobalLimited(3)
-                            .and(Predicates.abilities(PartAbility.IMPORT_FLUIDS)
-                                    .setMinGlobalLimited(1, 1))
-                            .and(Predicates.abilities(PartAbility.IMPORT_ITEMS)
-                                    .setMaxGlobalLimited(1, 1))
-                            .and(Predicates.abilities(PartAbility.MUFFLER).setExactLimit(1));
+                    TraceabilityPredicate fireboxPred = blocks(ALL_FIREBOXES.get(firebox).get()).setMinGlobalLimited(3)
+                            .or(Predicates.abilities(PartAbility.IMPORT_FLUIDS).setMinGlobalLimited(1)
+                                    .setPreviewCount(1))
+                            .or(Predicates.abilities(PartAbility.IMPORT_ITEMS).setMaxGlobalLimited(1)
+                                    .setPreviewCount(1))
+                            .or(Predicates.abilities(PartAbility.MUFFLER).setExactLimit(1));
 
                     if (ConfigHolder.INSTANCE.machines.enableMaintenance) {
-                        fireboxPred = fireboxPred.and(Predicates.abilities(PartAbility.MAINTENANCE).setExactLimit(1));
+                        fireboxPred = fireboxPred.or(Predicates.abilities(PartAbility.MAINTENANCE).setExactLimit(1));
                     }
 
-                    return MultiblockPatternBuilder.start(FRONT, UP, RIGHT)
-                            .slice("XXX", "CCC", "CCC", "CCC")
-                            .slice("XXX", "CPC", "CPC", "CCC")
-                            .slice("XXX", "CSC", "CCC", "CCC")
-                            .where('S', Predicates.controller(definition))
+                    return FactoryBlockPattern.start()
+                            .aisle("XXX", "CCC", "CCC", "CCC")
+                            .aisle("XXX", "CPC", "CPC", "CCC")
+                            .aisle("XXX", "CSC", "CCC", "CCC")
+                            .where('S', Predicates.controller(blocks(definition.getBlock())))
                             .where('P', blocks(pipe.get()))
                             .where('X', fireboxPred)
                             .where('C', blocks(casing.get()).setMinGlobalLimited(20)
-                                    .and(Predicates.abilities(PartAbility.EXPORT_FLUIDS)
-                                            .setMinGlobalLimited(1, 1)))
+                                    .or(Predicates.abilities(PartAbility.EXPORT_FLUIDS).setMinGlobalLimited(1)
+                                            .setPreviewCount(1)))
                             .build();
                 })
                 .recoveryItems(
                         () -> new ItemLike[] {
-                                ChemicalHelper.getItemOrThrow(TagPrefix.dustTiny, GTMaterials.Ash)})
+                                GTMaterialItems.MATERIAL_ITEMS.get(TagPrefix.dustTiny, GTMaterials.Ash).get() })
                 .modelProperty(GTMachineModelProperties.RECIPE_LOGIC_STATUS, RecipeLogic.Status.IDLE)
                 .model(createWorkableCasingMachineModel(texture,
                         GTCEu.id("block/multiblock/generator/large_%s_boiler".formatted(name)))
@@ -616,44 +742,53 @@ public class GTMachineUtils {
         // spotless:on
     }
 
-    public static MachineEntry<MultiblockMachineDefinition> registerLargeCombustionEngine(GTRegistrate registrate,
-                                                                                          String name, int tier,
-                                                                                          Supplier<? extends Block> casing,
-                                                                                          Supplier<? extends Block> gear,
-                                                                                          Supplier<? extends Block> intake,
-                                                                                          ResourceLocation casingTexture,
-                                                                                          ResourceLocation overlayModel) {
+    public static MultiblockMachineDefinition registerLargeCombustionEngine(String name, int tier,
+                                                                            Supplier<? extends Block> casing,
+                                                                            Supplier<? extends Block> gear,
+                                                                            Supplier<? extends Block> intake,
+                                                                            ResourceLocation casingTexture,
+                                                                            ResourceLocation overlayModel) {
+        return registerLargeCombustionEngine(REGISTRATE, name, tier, casing, gear, intake, casingTexture, overlayModel);
+    }
+
+    public static MultiblockMachineDefinition registerLargeCombustionEngine(GTRegistrate registrate,
+                                                                            String name, int tier,
+                                                                            Supplier<? extends Block> casing,
+                                                                            Supplier<? extends Block> gear,
+                                                                            Supplier<? extends Block> intake,
+                                                                            ResourceLocation casingTexture,
+                                                                            ResourceLocation overlayModel) {
         return registrate.multiblock(name, holder -> new LargeCombustionEngineMachine(holder, tier))
                 .rotationState(RotationState.ALL)
                 .recipeType(GTRecipeTypes.COMBUSTION_GENERATOR_FUELS)
                 .generator(true)
                 .recipeModifier(LargeCombustionEngineMachine::recipeModifier, true)
                 .appearanceBlock(casing)
-                .pattern(definition -> MultiblockPatternBuilder.start(FRONT, UP, RIGHT)
-                        .slice("XXX", "XDX", "XXX")
-                        .slice("XCX", "CGC", "XCX")
-                        .slice("XCX", "CGC", "XCX")
-                        .slice("AAA", "AYA", "AAA")
+                .pattern(definition -> FactoryBlockPattern.start()
+                        .aisle("XXX", "XDX", "XXX")
+                        .aisle("XCX", "CGC", "XCX")
+                        .aisle("XCX", "CGC", "XCX")
+                        .aisle("AAA", "AYA", "AAA")
                         .where('X', blocks(casing.get()))
                         .where('G', blocks(gear.get()))
                         .where('C', blocks(casing.get()).setMinGlobalLimited(3)
-                                .and(autoAbilities(definition.getRecipeTypes(), false, false, true, true, true, true))
-                                .and(autoAbilities(true, true, false)))
+                                .or(autoAbilities(definition.getRecipeTypes(), false, false, true, true, true, true))
+                                .or(autoAbilities(true, true, false)))
                         .where('D',
                                 ability(PartAbility.OUTPUT_ENERGY,
                                         IntStream.of(ULV, LV, MV, HV, EV, IV, LuV, ZPM, UV, UHV)
                                                 .filter(t -> t >= tier)
                                                 .toArray())
-                                        .addTooltips(Component.translatable(
-                                                "gtceu.multiblock.pattern.error.limited.1", GTValues.VN[tier])))
+                                        .addTooltips(Component.translatable("gtceu.multiblock.pattern.error.limited.1",
+                                                GTValues.VN[tier])))
                         .where('A',
                                 blocks(intake.get())
                                         .addTooltips(Component.translatable("gtceu.multiblock.pattern.clear_amount_1")))
-                        .where('Y', controller(definition))
+                        .where('Y', controller(blocks(definition.getBlock())))
                         .build())
                 .recoveryItems(
                         () -> new ItemLike[] {
-                                ChemicalHelper.getItemOrThrow(TagPrefix.dustTiny, GTMaterials.Ash) })
+                                GTMaterialItems.MATERIAL_ITEMS.get(TagPrefix.dustTiny, GTMaterials.Ash).get() })
                 .workableCasingModel(casingTexture, overlayModel)
                 .tooltips(
                         Component.translatable("gtceu.universal.tooltip.base_production_eut", V[tier]),
@@ -667,69 +802,89 @@ public class GTMachineUtils {
                 .register();
     }
 
-    public static MachineEntry<MultiblockMachineDefinition> registerLargeTurbine(GTRegistrate registrate,
-                                                                                 String name, int tier,
-                                                                                 DeferredHolder<RecipeType<?>, GTRecipeType> recipeType,
-                                                                                 Supplier<? extends Block> casing,
-                                                                                 Supplier<? extends Block> gear,
-                                                                                 ResourceLocation casingTexture,
-                                                                                 ResourceLocation overlayModel) {
-        return registerLargeTurbine(registrate, name, tier, recipeType, casing, gear, casingTexture, overlayModel,
+
+    public static MultiblockMachineDefinition registerLargeTurbine(String name, int tier, GTRecipeType recipeType,
+                                                                   Supplier<? extends Block> casing,
+                                                                   Supplier<? extends Block> pipe,
+                                                                   Material frameMaterial,
+                                                                   ResourceLocation casingTexture,
+                                                                   ResourceLocation overlayModel) {
+        return registerLargeTurbine(REGISTRATE, name, tier, recipeType, casing, pipe, frameMaterial, casingTexture, overlayModel);
+    }
+
+    public static MultiblockMachineDefinition registerLargeTurbine(GTRegistrate registrate,
+                                                                   String name, int tier, GTRecipeType recipeType,
+                                                                   Supplier<? extends Block> casing,
+                                                                   Supplier<? extends Block> pipe,
+                                                                   Material frameMaterial,
+                                                                   ResourceLocation casingTexture,
+                                                                   ResourceLocation overlayModel) {
+        return registerLargeTurbine(registrate, name, tier, recipeType, casing, pipe, frameMaterial, casingTexture, overlayModel,
                 true);
     }
 
-    public static MachineEntry<MultiblockMachineDefinition> registerLargeTurbine(GTRegistrate registrate,
-                                                                                 String name, int tier,
-                                                                                 DeferredHolder<RecipeType<?>, GTRecipeType> recipeType,
-                                                                                 Supplier<? extends Block> casing,
-                                                                                 Supplier<? extends Block> gear,
-                                                                                 ResourceLocation casingTexture,
-                                                                                 ResourceLocation overlayModel,
-                                                                                 boolean needsMuffler) {
+    public static MultiblockMachineDefinition registerLargeTurbine(String name, int tier, GTRecipeType recipeType,
+                                                                   Supplier<? extends Block> casing,
+                                                                   Supplier<? extends Block> pipe,
+                                                                   Material frameMaterial,
+                                                                   ResourceLocation casingTexture,
+                                                                   ResourceLocation overlayModel,
+                                                                   boolean needsMuffler) {
+        return registerLargeTurbine(REGISTRATE, name, tier, recipeType, casing, pipe, frameMaterial, casingTexture, overlayModel,
+                needsMuffler);
+    }
+
+    // switch the frame supplier for a material registry, and use a frame predicate
+    public static MultiblockMachineDefinition registerLargeTurbine(GTRegistrate registrate,
+                                                                   String name, int tier, GTRecipeType recipeType,
+                                                                   Supplier<? extends Block> casing,
+                                                                   Supplier<? extends Block> pipe,
+                                                                   Material frameMaterial,
+                                                                   ResourceLocation casingTexture,
+                                                                   ResourceLocation overlayModel,
+                                                                   boolean needsMuffler) {
         return registrate.multiblock(name, holder -> new LargeTurbineMachine(holder, tier))
                 .rotationState(RotationState.ALL)
                 .recipeType(recipeType)
                 .generator(true)
                 .recipeModifier(LargeTurbineMachine::recipeModifier, true)
                 .appearanceBlock(casing)
-                .pattern(definition -> MultiblockPatternBuilder.start(FRONT, UP, RIGHT)
-                        .slice("CCCC", "CHHC", "CCCC")
-                        .slice("CHHC", "RGGR", "CHHC")
-                        .slice("CCCC", "CSHC", "CCCC")
-                        .where('S', controller(definition))
-                        .where('G', blocks(gear.get()))
+                .pattern(definition -> FactoryBlockPattern.start()
+                        .aisle("C  PPF", "CFFHHF", "C  PPF")
+                        .aisle("CFFHH ", "RPPPPE", "CFFHH ")
+                        .aisle("C  PPF", "CFFSHF", "C  PPF")
+                        .where('S', controller(blocks(definition.getBlock())))
                         .where('C', blocks(casing.get()))
-                        .where('R', rotorHolder(tier).setExactLimit(1)
-                                .and(abilities(PartAbility.OUTPUT_ENERGY).setExactLimit(1)))
+                        .where('P', blocks(pipe.get()))
+                        .where('F', Predicates.frames(frameMaterial))
+                        .where('R',
+                                new TraceabilityPredicate(
+                                        new SimplePredicate(
+                                                state -> MetaMachine.getMachine(state.getWorld(),
+                                                        state.getPos()) instanceof IRotorHolderMachine rotorHolder &&
+                                                        state.getWorld()
+                                                                .getBlockState(state.getPos()
+                                                                        .relative(rotorHolder.self().getFrontFacing()))
+                                                                .isAir(),
+                                                () -> PartAbility.ROTOR_HOLDER.getAllBlocks().stream()
+                                                        .map(BlockInfo::fromBlock).toArray(BlockInfo[]::new)))
+                                        .addTooltips(Component.translatable("gtceu.multiblock.pattern.clear_amount_3"))
+                                        .addTooltips(Component.translatable("gtceu.multiblock.pattern.error.limited.1",
+                                                VN[tier]))
+                                        .setExactLimit(1))
+                        .where('E', abilities(PartAbility.OUTPUT_ENERGY).setExactLimit(1))
                         .where('H', blocks(casing.get())
-                                .and(autoAbilities(definition.getRecipeTypes(), false, false, true, true, true, true))
-                                .and(autoAbilities(true, needsMuffler, false)))
+                                .or(autoAbilities(definition.getRecipeTypes(), false, false, true, true, true, true))
+                                .or(autoAbilities(true, needsMuffler, false)))
                         .build())
                 .recoveryItems(
                         () -> new ItemLike[] {
-                                ChemicalHelper.getItemOrThrow(TagPrefix.dustTiny, GTMaterials.Ash) })
+                                GTMaterialItems.MATERIAL_ITEMS.get(TagPrefix.dustTiny, GTMaterials.Ash).get() })
                 .workableCasingModel(casingTexture, overlayModel)
                 .tooltips(
                         Component.translatable("gtceu.universal.tooltip.base_production_eut", V[tier] * 2),
                         Component.translatable("gtceu.multiblock.turbine.efficiency_tooltip", VNF[tier]))
                 .register();
-    }
-
-    private static MultiPredicate rotorHolder(int tier) {
-        return builder("RotorHolder")
-                .predicate(ctx -> {
-                    if (MetaMachine.getMachine(ctx.level(), ctx.pos()) instanceof RotorHolderPartMachine rotorHolder) {
-                        return ctx.level().getBlockState(ctx.pos().relative(rotorHolder.getFrontFacing())).isAir();
-                    }
-                    return false;
-                })
-                .errorFunction(ctx -> new PartAbilityError(ctx.pos(), PartAbility.ROTOR_HOLDER))
-                .blocks(PartAbility.ROTOR_HOLDER.getAllBlocks())
-                .contents(builder -> builder.append(PartAbility.ROTOR_HOLDER.getName()))
-                .toMultiPredicate()
-                .addTooltips(Component.translatable("gtceu.multiblock.pattern.clear_amount_3"))
-                // todo lang: must be of tier %s
-                .addTooltips(Component.literal("Can only be of tier: %s".formatted(VN[tier])));
     }
 
     // Tooltips
@@ -739,10 +894,9 @@ public class GTMachineUtils {
         return null;
     }
 
-    public static Component environmentRequirement(Holder<MedicalCondition> condition) {
-        // Dynamic to avoid resolving the medical condition holder until the component is actually used.
-        return Text.dynamic(() -> Component.translatable("gtceu.recipe.environmental_hazard.reverse",
-                condition.value().getTranslatableName()));
+    public static Component environmentRequirement(MedicalCondition condition) {
+        return Component.translatable("gtceu.recipe.environmental_hazard.reverse",
+                Component.translatable("gtceu.medical_condition." + condition.name));
     }
 
     public static Component defaultEnvironmentRequirement() {
@@ -750,124 +904,43 @@ public class GTMachineUtils {
     }
 
     public static BiConsumer<ItemStack, List<Component>> TANK_TOOLTIPS = (stack, list) -> {
-        var largeContent = stack.get(GTDataComponents.LARGE_FLUID_CONTENT);
-        if (largeContent != null) {
-            FluidStack stored = largeContent.stored();
-            long storedAmount = largeContent.amount();
-
+        if (stack.hasTag()) {
+            String key = stack.getTag().contains("stored") ? "stored" : "Fluid";
+            FluidStack stored = FluidStack.loadFluidStackFromNBT(stack.getOrCreateTagElement(key));
+            long storedAmount = stack.getOrCreateTag().getLong("storedAmount");
             if (storedAmount == 0 && !stored.isEmpty()) storedAmount = stored.getAmount();
-            list.add(1, Component.translatable("gtceu.universal.tooltip.fluid_stored", stored.getHoverName(),
+            list.add(1, Component.translatable("gtceu.universal.tooltip.fluid_stored", stored.getDisplayName(),
                     FormattingUtil.formatNumbers(storedAmount)));
         }
-
-        var fluidContent = stack.get(GTDataComponents.FLUID_CONTENT);
-        if (fluidContent != null) {
-            FluidStack fluidStack = fluidContent.copy();
-            long storedAmount = fluidStack.getAmount();
-
-            if (storedAmount == 0 && !fluidStack.isEmpty()) storedAmount = fluidStack.getAmount();
-            list.add(1, Component.translatable("gtceu.universal.tooltip.fluid_stored", fluidStack.getHoverName(),
-                    FormattingUtil.formatNumbers(storedAmount)));
-        }
-
     };
 
     public static BiConsumer<ItemStack, List<Component>> CHEST_TOOLTIPS = (stack, list) -> {
-        var storage = stack.get(GTDataComponents.LARGE_ITEM_CONTENT);
-        if (storage != null) {
-            ItemStack itemStack = storage.stored();
-            long storedAmount = storage.amount();
+        if (stack.hasTag()) {
+            ItemStack itemStack = ItemStack.of(stack.getOrCreateTagElement("stored"));
+            long storedAmount = stack.getOrCreateTag().getLong("storedAmount");
             list.add(1, Component.translatable("gtceu.universal.tooltip.item_stored", itemStack.getHoverName(),
                     FormattingUtil.formatNumbers(storedAmount)));
         }
     };
 
-    @SuppressWarnings("unchecked")
-    public static Supplier<@Nullable Component>[] workableTiered(int tier, long voltage, long energyCapacity,
-                                                                 Supplier<GTRecipeType> recipeType,
-                                                                 long tankCapacity, boolean input) {
-        List<Supplier<Component>> tooltipComponents = new ArrayList<>();
-        tooltipComponents.add(input ?
-                () -> Component.translatable("gtceu.universal.tooltip.voltage_in",
-                        FormattingUtil.formatNumbers(voltage), GTValues.VNF[tier]) :
-                () -> Component.translatable("gtceu.universal.tooltip.voltage_out",
-                        FormattingUtil.formatNumbers(voltage), GTValues.VNF[tier]));
-        tooltipComponents.add(() -> Component.translatable(
-                "gtceu.universal.tooltip.energy_storage_capacity",
-                FormattingUtil.formatNumbers(energyCapacity)));
-        tooltipComponents.add(() -> {
-            if (recipeType.get().getMaxInputs(FluidRecipeCapability.CAP) > 0 ||
-                    recipeType.get().getMaxOutputs(FluidRecipeCapability.CAP) > 0) {
-                return (Component.translatable(
-                        "gtceu.universal.tooltip.fluid_storage_capacity",
-                        FormattingUtil.formatNumbers(tankCapacity)));
-            }
-            return null;
-        });
-        return tooltipComponents.toArray(Supplier[]::new);
-    }
-
-    @Accessors(chain = true, fluent = true)
-    public static class SimpleMachineBuilder {
-
-        private final GTRegistrate registrate;
-        @Setter
-        private String name;
-        @Setter
-        private DeferredHolder<RecipeType<?>, GTRecipeType> recipeType;
-        @Setter
-        private Int2IntFunction tankScalingFunction = defaultTankSizeFunction;
-        @Setter
-        private Supplier<RecipeLogic> recipeLogic = RecipeLogic::new;
-        @Setter
-        private boolean hasPollutionDebuff = false;
-        @Setter
-        private PanelFactory panelFactory = null;
-        private int[] tiers = ELECTRIC_TIERS;
-
-        // Simple Machines need to have a name, recipe type, and a registrate to register the machine to.
-        public SimpleMachineBuilder(GTRegistrate registrate, String name,
-                                    DeferredHolder<RecipeType<?>, GTRecipeType> recipeType) {
-            this.registrate = registrate;
-            this.name = name;
-            this.recipeType = recipeType;
-        }
-
-        public SimpleMachineBuilder tiers(int... tiers) {
-            this.tiers = tiers;
-            return this;
-        }
-
-        public MachineEntry<MachineDefinition>[] register() {
-            if (panelFactory == null) {
-                panelFactory = GTSingleblockMachinePanels.GENERAL_MACHINE;
-            }
-            return registerTieredMachines(registrate, name,
-                    (holder, tier) -> new SimpleTieredMachine(holder, tier, recipeLogic.get(), tankScalingFunction),
-                    (tier, builder) -> {
-                        if (hasPollutionDebuff) {
-                            builder.recipeModifiers(GTRecipeModifiers.ENVIRONMENT_REQUIREMENT
-                                    .apply(GTMedicalConditions.CARBON_MONOXIDE_POISONING, 100 * tier),
-                                    GTRecipeModifiers.OC_NON_PERFECT)
-                                    .conditionalTooltip(defaultEnvironmentRequirement(),
-                                            ConfigHolder.INSTANCE.gameplay.environmentalHazards);
-                        } else {
-                            builder.recipeModifier(GTRecipeModifiers.OC_NON_PERFECT);
-                        }
-                        builder
-                                .langValue("%s %s %s".formatted(VLVH[tier], toEnglishName(name), VLVT[tier]))
-                                .rotationState(RotationState.NON_Y_AXIS)
-                                .recipeType(recipeType)
-                                .workableTieredHullModel(
-                                        registrate.makeResourceLocation("block/machines/" + name))
-                                .tooltips(workableTiered(tier, GTValues.V[tier], GTValues.V[tier] * 64, recipeType,
-                                        tankScalingFunction.applyAsInt(tier), true))
-                                .ui(panelFactory);
-
-                        return builder.register();
-                    },
-                    tiers);
-        }
+    public static Component[] workableTiered(int tier, long voltage, long energyCapacity, GTRecipeType recipeType,
+                                             long tankCapacity, boolean input) {
+        List<Component> tooltipComponents = new ArrayList<>();
+        tooltipComponents
+                .add(input ?
+                        Component.translatable("gtceu.universal.tooltip.voltage_in",
+                                FormattingUtil.formatNumbers(voltage), GTValues.VNF[tier]) :
+                        Component.translatable("gtceu.universal.tooltip.voltage_out",
+                                FormattingUtil.formatNumbers(voltage), GTValues.VNF[tier]));
+        tooltipComponents
+                .add(Component.translatable("gtceu.universal.tooltip.energy_storage_capacity",
+                        FormattingUtil.formatNumbers(energyCapacity)));
+        if (recipeType.getMaxInputs(FluidRecipeCapability.CAP) > 0 ||
+                recipeType.getMaxOutputs(FluidRecipeCapability.CAP) > 0)
+            tooltipComponents
+                    .add(Component.translatable("gtceu.universal.tooltip.fluid_storage_capacity",
+                            FormattingUtil.formatNumbers(tankCapacity)));
+        return tooltipComponents.toArray(Component[]::new);
     }
 
     public static void init() {}

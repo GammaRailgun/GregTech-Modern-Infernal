@@ -1,34 +1,27 @@
 package com.gregtechceu.gtceu.data.recipe.misc;
 
-import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
+import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.recipe.FacadeCoverRecipe;
 import com.gregtechceu.gtceu.api.recipe.ingredient.FluidContainerIngredient;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.MaterialRegistryEntry;
 import com.gregtechceu.gtceu.common.data.GTBlocks;
 import com.gregtechceu.gtceu.common.data.GTItems;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
 import com.gregtechceu.gtceu.common.pipelike.duct.DuctPipeType;
 import com.gregtechceu.gtceu.data.recipe.CustomTags;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.data.recipes.SpecialRecipeBuilder;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.util.Unit;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.SmithingTransformRecipe;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
-import net.neoforged.neoforge.common.crafting.DifferenceIngredient;
+import net.minecraftforge.common.Tags;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
 import static com.gregtechceu.gtceu.common.data.GTItems.*;
@@ -36,23 +29,9 @@ import static com.gregtechceu.gtceu.common.data.GTMaterials.*;
 
 public class CraftingRecipeLoader {
 
-    private static void netheritePlatingRecipes(RecipeOutput provider) {
-        for (var armor : List.of(HYDRAULIC_HELMET, HYDRAULIC_CHESTPLATE, HYDRAULIC_LEGGINGS, HYDRAULIC_BOOTS,
-                NANO_HELMET, NANO_CHESTPLATE, NANO_LEGGINGS, NANO_BOOTS,
-                QUANTUM_HELMET, QUANTUM_CHESTPLATE, QUANTUM_LEGGINGS, QUANTUM_BOOTS)) {
-            ItemStack result = new ItemStack(armor.get());
-            result.set(GTDataComponents.NETHERITE_PLATED, Unit.INSTANCE);
-            Ingredient base = DifferenceIngredient.of(Ingredient.of(armor.get()),
-                    DataComponentIngredient.of(false, GTDataComponents.NETHERITE_PLATED, Unit.INSTANCE, armor.get()));
-            provider.accept(GTCEu.id("netherite_plated_" + armor.getId().getPath()),
-                    new SmithingTransformRecipe(Ingredient.of(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), base,
-                            Ingredient.of(Items.NETHERITE_INGOT), result),
-                    null);
-        }
-    }
-
-    public static void init(RecipeOutput provider) {
-        netheritePlatingRecipes(provider);
+    public static void init(Consumer<FinishedRecipe> provider) {
+        // todo facades
+        // registerFacadeRecipe(provider, Iron, 4);
 
         VanillaRecipeHelper.addShapedRecipe(provider, "small_wooden_pipe", ChemicalHelper.get(pipeSmallFluid, Wood),
                 "sWr", 'W', ItemTags.PLANKS);
@@ -97,23 +76,6 @@ public class CraftingRecipeLoader {
                 "XCX", "XEX", 'X', new MaterialEntry(foil, Zinc), 'C', CustomTags.LV_CIRCUITS, 'E',
                 new MaterialEntry(plate, Ruby));
 
-        VanillaRecipeHelper.addShapedRecipe(provider, "item_composite_filter", COMPOSITE_ITEM_FILTER.asStack(), "XCX",
-                "SFS", "XCX", 'X', new MaterialEntry(foil, Zinc), 'F', ITEM_FILTER.asStack(), 'C',
-                CustomTags.LV_CIRCUITS, 'S', new MaterialEntry(plate, Steel));
-
-        VanillaRecipeHelper.addShapedRecipe(provider, "fluid_composite_filter_lapis", COMPOSITE_FLUID_FILTER.asStack(),
-                "XCX",
-                "SFS", "XCX", 'X', new MaterialEntry(foil, Zinc), 'F', FLUID_FILTER.asStack(), 'C',
-                CustomTags.LV_CIRCUITS, 'S', new MaterialEntry(plate, Lapis));
-        VanillaRecipeHelper.addShapedRecipe(provider, "fluid_composite_filter_lazurite",
-                COMPOSITE_FLUID_FILTER.asStack(), "XCX",
-                "SFS", "XCX", 'X', new MaterialEntry(foil, Zinc), 'F', FLUID_FILTER.asStack(), 'C',
-                CustomTags.LV_CIRCUITS, 'S', new MaterialEntry(plate, Lazurite));
-        VanillaRecipeHelper.addShapedRecipe(provider, "fluid_composite_filter_sodalite",
-                COMPOSITE_FLUID_FILTER.asStack(), "XCX",
-                "SFS", "XCX", 'X', new MaterialEntry(foil, Zinc), 'F', FLUID_FILTER.asStack(), 'C',
-                CustomTags.LV_CIRCUITS, 'S', new MaterialEntry(plate, Sodalite));
-
         VanillaRecipeHelper.addShapedRecipe(provider, "plank_to_wooden_shape", WOODEN_FORM_EMPTY.asStack(), "   ",
                 " X ", "s  ", 'X', ItemTags.PLANKS);
         VanillaRecipeHelper.addShapedRecipe(provider, "wooden_shape_brick", WOODEN_FORM_BRICK.asStack(), "k ", " X",
@@ -131,9 +93,6 @@ public class CraftingRecipeLoader {
 
         VanillaRecipeHelper.addSmeltingRecipe(provider, "wrought_iron_nugget", ChemicalHelper.getTag(nugget, Iron),
                 ChemicalHelper.get(nugget, WroughtIron));
-        VanillaRecipeHelper.addSmeltingRecipe(provider, "wrought_iron_ingot",
-                ChemicalHelper.getTagOrThrow(ingot, Iron),
-                ChemicalHelper.get(ingot, WroughtIron));
         VanillaRecipeHelper.addShapelessRecipe(provider, "nugget_disassembling_iron",
                 new ItemStack(Items.IRON_NUGGET, 9), new ItemStack(Items.IRON_INGOT), 's');
 
@@ -215,30 +174,41 @@ public class CraftingRecipeLoader {
 
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_bottle", SHAPE_EXTRUDER_BOTTLE.asStack(),
                 "  x", " S ", "   ", 'S', SHAPE_EXTRUDER_RING.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_gear", SHAPE_EXTRUDER_GEAR.asStack(), "x  ",
+                " S ", "   ", 'S', SHAPE_EXTRUDER_RING.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_block", SHAPE_EXTRUDER_BLOCK.asStack(),
                 "x  ", " S ", "   ", 'S', SHAPE_EXTRUDER_INGOT.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_pipe_huge",
-                SHAPE_EXTRUDER_PIPE_HUGE.asStack(), "   ", "S x", "   ", 'S', SHAPE_EMPTY.asStack());
+                SHAPE_EXTRUDER_PIPE_HUGE.asStack(), "   ", " S ", "  x", 'S', SHAPE_EXTRUDER_BOLT.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_pipe_large",
-                SHAPE_EXTRUDER_PIPE_LARGE.asStack(), "   ", " S ", "x  ", 'S', SHAPE_EMPTY.asStack());
+                SHAPE_EXTRUDER_PIPE_LARGE.asStack(), "   ", " Sx", "   ", 'S', SHAPE_EXTRUDER_BOLT.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_pipe_normal",
-                SHAPE_EXTRUDER_PIPE_NORMAL.asStack(), "   ", "xS ", "   ", 'S', SHAPE_EMPTY.asStack());
+                SHAPE_EXTRUDER_PIPE_NORMAL.asStack(), "  x", " S ", "   ", 'S', SHAPE_EXTRUDER_BOLT.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_pipe_small",
-                SHAPE_EXTRUDER_PIPE_SMALL.asStack(), "   ", " Sx", "   ", 'S', SHAPE_EMPTY.asStack());
+                SHAPE_EXTRUDER_PIPE_SMALL.asStack(), " x ", " S ", "   ", 'S', SHAPE_EXTRUDER_BOLT.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_pipe_tiny",
-                SHAPE_EXTRUDER_PIPE_TINY.asStack(), "  x", " S ", "   ", 'S', SHAPE_EMPTY.asStack());
-        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_wire",
-                SHAPE_EXTRUDER_WIRE.asStack(), " x ", " S ", "   ", 'S', SHAPE_EMPTY.asStack());
+                SHAPE_EXTRUDER_PIPE_TINY.asStack(), "x  ", " S ", "   ", 'S', SHAPE_EXTRUDER_BOLT.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_wire", SHAPE_EXTRUDER_WIRE.asStack(), " x ",
+                " S ", "   ", 'S', SHAPE_EXTRUDER_ROD.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_ingot", SHAPE_EXTRUDER_INGOT.asStack(),
                 "x  ", " S ", "   ", 'S', SHAPE_EMPTY.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_cell", SHAPE_EXTRUDER_CELL.asStack(), "   ",
                 " Sx", "   ", 'S', SHAPE_EXTRUDER_RING.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_ring", SHAPE_EXTRUDER_RING.asStack(), "   ",
                 " S ", " x ", 'S', SHAPE_EMPTY.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_bolt", SHAPE_EXTRUDER_BOLT.asStack(), "x  ",
+                " S ", "   ", 'S', SHAPE_EXTRUDER_ROD.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_rod", SHAPE_EXTRUDER_ROD.asStack(), "   ",
+                " Sx", "   ", 'S', SHAPE_EMPTY.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_plate", SHAPE_EXTRUDER_PLATE.asStack(),
                 "x  ", " S ", "   ", 'S', SHAPE_EXTRUDER_FOIL.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_gear_small",
+                SHAPE_EXTRUDER_GEAR_SMALL.asStack(), " x ", " S ", "   ", 'S', SHAPE_EXTRUDER_RING.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_foil", SHAPE_EXTRUDER_FOIL.asStack(), "   ",
                 " S ", "  x", 'S', SHAPE_EMPTY.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_extruder_rotor", SHAPE_EXTRUDER_ROTOR.asStack(),
+                "   ", " S ", "x  ", 'S', SHAPE_EMPTY.asStack());
+
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_mold_pill", SHAPE_MOLD_PILL.asStack(), "  h",
                 "  S", "   ", 'S', SHAPE_EMPTY.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_mold_rotor", SHAPE_MOLD_ROTOR.asStack(), "  h",
@@ -265,6 +235,17 @@ public class CraftingRecipeLoader {
                 "   ", 'S', SHAPE_EMPTY.asStack());
         VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_mold_plate", SHAPE_MOLD_PLATE.asStack(), " h ",
                 " S ", "   ", 'S', SHAPE_EMPTY.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_mold_pipe_huge",
+                SHAPE_MOLD_HUGE_PIPE.asStack(), "   ", "   ", "hS ", 'S', SHAPE_EMPTY.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_mold_pipe_large",
+                SHAPE_MOLD_LARGE_PIPE.asStack(), "   ", "h  ", " S ", 'S', SHAPE_EMPTY.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_mold_pipe_normal",
+                SHAPE_MOLD_NORMAL_PIPE.asStack(), "   ", " h ", " S ", 'S', SHAPE_EMPTY.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_mold_pipe_small",
+                SHAPE_MOLD_SMALL_PIPE.asStack(), "   ", "  h", " S ", 'S', SHAPE_EMPTY.asStack());
+        VanillaRecipeHelper.addStrictShapedRecipe(provider, "shape_mold_pipe_tiny",
+                SHAPE_MOLD_TINY_PIPE.asStack(), "   ", "   ", " Sh", 'S', SHAPE_EMPTY.asStack());
+
         ///////////////////////////////////////////////////
         // Armors //
         ///////////////////////////////////////////////////
@@ -272,25 +253,18 @@ public class CraftingRecipeLoader {
                 "CSC", "RBR", "LdL", 'C', CustomTags.ULV_CIRCUITS, 'S', new MaterialEntry(screw, Steel), 'R',
                 new MaterialEntry(ring, Rubber), 'B', GTItems.BATTERY_LV_SODIUM, 'L',
                 new MaterialEntry(lens, Glass));
-        VanillaRecipeHelper.addShapedRecipe(provider, "liquid_fuel_thruster", GTItems.LIQUID_FUEL_THRUSTER.asStack(),
-                "xCw",
+        VanillaRecipeHelper.addShapedRecipe(provider, "fluid_jetpack", GTItems.LIQUID_FUEL_JETPACK.asStack(), "xCw",
                 "SUS", "RIR", 'C', CustomTags.LV_CIRCUITS, 'S', GTItems.FLUID_CELL_LARGE_STEEL.asStack(), 'U',
                 GTItems.ELECTRIC_PUMP_LV.asStack(), 'R', new MaterialEntry(rotor, Lead), 'I',
                 new MaterialEntry(pipeSmallFluid, Potin));
-        VanillaRecipeHelper.addShapedRecipe(provider, "hydraulic_helmet", HYDRAULIC_HELMET.asStack(),
-                "SPS", "FAF", "PdP", 'S', new MaterialEntry(screw, Steel), 'P', new MaterialEntry(plateDouble, Steel),
-                'F', new MaterialEntry(frameGt, Steel), 'A', Items.IRON_HELMET);
-        VanillaRecipeHelper.addShapedRecipe(provider, "hydraulic_chestplate", HYDRAULIC_CHESTPLATE.asStack(),
-                "PdP", "FAF", "SPS", 'S', new MaterialEntry(screw, Steel), 'P', new MaterialEntry(plateDouble, Steel),
-                'F', new MaterialEntry(frameGt, Steel), 'A', Items.IRON_CHESTPLATE);
-        VanillaRecipeHelper.addShapedRecipe(provider, "hydraulic_leggings", HYDRAULIC_LEGGINGS.asStack(),
-                "ISI", "FAF", "PdP", 'I', ELECTRIC_PISTON_LV.asStack(), 'S', new MaterialEntry(screw, Steel),
-                'F', new MaterialEntry(frameGt, Steel), 'P', new MaterialEntry(plateDouble, Steel),
-                'A', Items.IRON_LEGGINGS);
-        VanillaRecipeHelper.addShapedRecipe(provider, "hydraulic_boots", HYDRAULIC_BOOTS.asStack(),
-                "ISI", "PAP", "FdF", 'I', ELECTRIC_PISTON_LV.asStack(), 'S', new MaterialEntry(screw, Steel),
-                'F', new MaterialEntry(frameGt, Steel), 'P', new MaterialEntry(plateDouble, Steel), 'A',
-                Items.IRON_BOOTS);
+        VanillaRecipeHelper.addShapedRecipe(provider, "electric_jetpack", GTItems.ELECTRIC_JETPACK.asStack(), "xCd",
+                "TBT", "I I", 'C', CustomTags.MV_CIRCUITS, 'T', GTItems.POWER_THRUSTER.asStack(), 'B',
+                GTItems.BATTERY_MV_LITHIUM.asStack(), 'I', new MaterialEntry(wireGtDouble, AnnealedCopper));
+        VanillaRecipeHelper.addShapedRecipe(provider, "electric_jetpack_advanced",
+                GTItems.ELECTRIC_JETPACK_ADVANCED.asStack(), "xJd", "TBT", "WCW", 'J',
+                GTItems.ELECTRIC_JETPACK.asStack(), 'T', GTItems.POWER_THRUSTER_ADVANCED.asStack(), 'B',
+                ENERGIUM_CRYSTAL.asStack(), 'W', new MaterialEntry(wireGtQuadruple, Gold), 'C',
+                CustomTags.HV_CIRCUITS);
         VanillaRecipeHelper.addShapedRecipe(provider, "nano_helmet", GTItems.NANO_HELMET.asStack(), "PPP", "PNP", "xEd",
                 'P', GTItems.CARBON_FIBER_PLATE.asStack(), 'N', GTItems.NIGHTVISION_GOGGLES.asStack(), 'E',
                 GTItems.ENERGIUM_CRYSTAL.asStack());
@@ -300,6 +274,11 @@ public class CraftingRecipeLoader {
                 "PxP", 'P', GTItems.CARBON_FIBER_PLATE.asStack(), 'E', GTItems.ENERGIUM_CRYSTAL.asStack());
         VanillaRecipeHelper.addShapedRecipe(provider, "nano_boots", GTItems.NANO_BOOTS.asStack(), "PxP", "PEP", 'P',
                 GTItems.CARBON_FIBER_PLATE.asStack(), 'E', GTItems.ENERGIUM_CRYSTAL.asStack());
+        VanillaRecipeHelper.addShapedRecipe(provider, "nano_chestplate_advanced",
+                GTItems.NANO_CHESTPLATE_ADVANCED.asStack(), "xJd", "PNP", "WCW", 'J',
+                GTItems.ELECTRIC_JETPACK_ADVANCED.asStack(), 'P', GTItems.LOW_POWER_INTEGRATED_CIRCUIT.asStack(), 'N',
+                GTItems.NANO_CHESTPLATE.asStack(), 'W', new MaterialEntry(wireGtQuadruple, Platinum), 'C',
+                CustomTags.IV_CIRCUITS);
         VanillaRecipeHelper.addShapedRecipe(provider, "gravitation_engine", GTItems.GRAVITATION_ENGINE.asStack(), "ESE",
                 "POP", "ESE", 'E', GTItems.EMITTER_LuV.asStack(), 'S', new MaterialEntry(wireGtQuadruple, Osmium),
                 'P', new MaterialEntry(plateDouble, Iridium), 'O', GTItems.ENERGY_LAPOTRONIC_ORB.asStack());
@@ -318,10 +297,10 @@ public class CraftingRecipeLoader {
         ///////////////////////////////////////////////////
         // Special //
         ///////////////////////////////////////////////////
-        SpecialRecipeBuilder.special(FacadeCoverRecipe::new).save(provider, FacadeCoverRecipe.ID);
+        SpecialRecipeBuilder.special(FacadeCoverRecipe.SERIALIZER).save(provider, "gtceu:crafting/facade_cover");
     }
 
-    private static void addDuctRecipes(@NotNull RecipeOutput provider, @NotNull MaterialRegistryEntry material,
+    private static void addDuctRecipes(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material,
                                        int outputAmount) {
         VanillaRecipeHelper.addShapedRecipe(provider, "small_duct_%s".formatted(material.getName()),
                 GTBlocks.DUCT_PIPES[DuctPipeType.SMALL.ordinal()].asStack(outputAmount * 2), "w", "X", "h",
@@ -337,7 +316,7 @@ public class CraftingRecipeLoader {
                 'X', new MaterialEntry(plateDouble, material));
     }
 
-    // private static void registerFacadeRecipe(RecipeOutput provider, Material material, int facadeAmount)
+    // private static void registerFacadeRecipe(Consumer<FinishedRecipe> provider, Material material, int facadeAmount)
     // {
     // OreIngredient ingredient = new OreIngredient(new MaterialEntry(plate, material).toString());
     // ForgeRegistries.RECIPES.register(new FacadeRecipe(null, ingredient, facadeAmount).setRegistryName("facade_" +

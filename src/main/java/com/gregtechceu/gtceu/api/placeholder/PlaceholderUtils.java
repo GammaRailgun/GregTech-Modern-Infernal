@@ -29,10 +29,6 @@ public class PlaceholderUtils {
         }
     }
 
-    public static float toFloat(MultiLineComponent component) throws InvalidNumberException {
-        return (float) toDouble(component);
-    }
-
     public static void checkArgs(List<MultiLineComponent> args, int args_num) throws WrongNumberOfArgsException {
         if (args.size() != args_num) throw new WrongNumberOfArgsException(args_num, args.size());
     }
@@ -44,11 +40,8 @@ public class PlaceholderUtils {
     }
 
     public static long toLong(MultiLineComponent component) throws InvalidNumberException {
-        if (component.isEmpty()) return 0L;
-        if (component.size() > 1) throw new InvalidNumberException(component.toString());
-
         try {
-            return Long.parseLong(component.getFirst().getString());
+            return component.toLong();
         } catch (NumberFormatException e) {
             throw new InvalidNumberException(component.toString());
         }

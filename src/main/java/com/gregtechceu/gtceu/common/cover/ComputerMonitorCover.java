@@ -4,42 +4,44 @@ import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.capability.ICoverable;
 import com.gregtechceu.gtceu.api.cover.CoverBehavior;
 import com.gregtechceu.gtceu.api.cover.CoverDefinition;
-import com.gregtechceu.gtceu.api.cover.IMuiCover;
+import com.gregtechceu.gtceu.api.cover.IUICover;
+import com.gregtechceu.gtceu.api.gui.widget.IntInputWidget;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
 import com.gregtechceu.gtceu.api.machine.feature.IDataStickInteractable;
 import com.gregtechceu.gtceu.api.placeholder.IPlaceholderInfoProviderCover;
 import com.gregtechceu.gtceu.api.placeholder.MultiLineComponent;
 import com.gregtechceu.gtceu.api.placeholder.PlaceholderContext;
 import com.gregtechceu.gtceu.api.placeholder.PlaceholderHandler;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
 import com.gregtechceu.gtceu.api.transfer.item.CustomItemStackHandler;
 import com.gregtechceu.gtceu.client.renderer.cover.CoverTextRenderer;
 import com.gregtechceu.gtceu.client.renderer.cover.IDynamicCoverRenderer;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
-import com.gregtechceu.gtceu.common.item.datacomponents.ComputerMonitorConfig;
-import com.gregtechceu.gtceu.common.mui.GTMuiWidgets;
+import com.gregtechceu.gtceu.data.lang.LangHandler;
 import com.gregtechceu.gtceu.integration.create.GTCreateIntegration;
 import com.gregtechceu.gtceu.utils.GTStringUtils;
 import com.gregtechceu.gtceu.utils.GTUtil;
 
+import com.lowdragmc.lowdraglib.gui.texture.ResourceBorderTexture;
+import com.lowdragmc.lowdraglib.gui.widget.*;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-import brachy.modularui.api.IPanelHandler;
-import brachy.modularui.factory.SidedPosGuiData;
-import brachy.modularui.screen.ModularPanel;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.value.sync.SyncHandlers;
 import lombok.Getter;
 import lombok.Setter;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 import java.util.function.Supplier;
@@ -49,78 +51,60 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
 public class ComputerMonitorCover extends CoverBehavior
-                                  implements IDataStickInteractable, IPlaceholderInfoProviderCover, IMuiCover {
+                                  implements IUICover, IDataStickInteractable, IPlaceholderInfoProviderCover {
 
-    private @Nullable TickableSubscription subscription;
+    public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(ComputerMonitorCover.class,
+            CoverBehavior.MANAGED_FIELD_HOLDER);
+
+    private TickableSubscription subscription;
     private final CoverTextRenderer renderer;
-    @SaveField
+    @Persisted
     @Getter
-    private List<String> formatStringArgs = new ArrayList<>(8);
-    @SaveField
+    private final List<String> formatStringArgs = new ArrayList<>(8);
+    @Persisted
     @Getter
-    private List<String> formatStringLines = new ArrayList<>(8);
-    @SaveField
-    @SyncToClient
+    private final List<String> formatStringLines = new ArrayList<>(8);
+    @Persisted
+    @DescSynced
     @Getter
     private List<MutableComponent> text = new ArrayList<>();
-    @SaveField
-    public CustomItemStackHandler itemStackHandler = new CustomItemStackHandler(8);
+    @Persisted
+    public final CustomItemStackHandler itemStackHandler = new CustomItemStackHandler(8);
+    @Setter
+    private String placeholderSearch = "";
     @Setter
     @Getter
-    @SaveField
+    @Persisted
     private int updateInterval = 100;
     @Getter
-    @SaveField
+    @Persisted
     private long ticksSincePlaced = 0;
-    @SaveField
+    @Persisted
     @Getter
-    private List<MutableComponent> createDisplayTargetBuffer = new ArrayList<>();
-    @SaveField
+    private final List<MutableComponent> createDisplayTargetBuffer = new ArrayList<>();
+    @Persisted
     @Getter
-    private List<MutableComponent> computerCraftTextBuffer = new ArrayList<>();
-    @SaveField
-    @Getter
-    private UUID placeholderUUID;
+    private final UUID placeholderUUID;
 
     public ComputerMonitorCover(CoverDefinition definition, ICoverable coverHolder, Direction attachedSide) {
         super(definition, coverHolder, attachedSide);
         renderer = new CoverTextRenderer(this::getText);
         placeholderUUID = UUID.randomUUID();
-        for (int i = 0; i < 100; i++) {
-            createDisplayTargetBuffer.add(Component.empty());
-            computerCraftTextBuffer.add(Component.empty());
-        }
-    }
-
-    public PlaceholderContext createPlaceholderContext() {
-        return new PlaceholderContext(coverHolder.getLevel(), coverHolder.getBlockPos(), attachedSide,
-                itemStackHandler,
-                this, null, new MultiLineComponent(text), placeholderUUID);
-    }
-
-    public String getCode() {
-        return formatStringLines.stream().reduce((a, b) -> a + "\n" + b).orElse("");
-    }
-
-    public void setCode(String code) {
-        formatStringLines.clear();
-        formatStringLines.addAll(List.of(code.split("\n")));
+        for (int i = 0; i < 100; i++) createDisplayTargetBuffer.add(MutableComponent.create(ComponentContents.EMPTY));
     }
 
     public List<MutableComponent> getRenderedText() {
+        String s = formatStringLines.stream().reduce((a, b) -> a + "\n" + b).orElse("");
         List<String> tmp = new ArrayList<>(formatStringArgs);
         tmp = tmp.stream().map(str -> '{' + str + '}').toList();
         return PlaceholderHandler.processPlaceholders(
-                GTStringUtils.replace(getCode(), "\\{}", tmp), createPlaceholderContext());
+                GTStringUtils.replace(s, "\\{}", tmp),
+                new PlaceholderContext(coverHolder.getLevel(), coverHolder.getPos(), attachedSide, itemStackHandler,
+                        this, new MultiLineComponent(text), placeholderUUID));
     }
 
     public void setDisplayTargetBufferLine(int line, MutableComponent component) {
         createDisplayTargetBuffer.set(line, component);
-    }
-
-    @Override
-    public void setComputerCraftTextBufferLine(int line, MutableComponent component) {
-        computerCraftTextBuffer.set(line, component);
     }
 
     @Override
@@ -131,6 +115,92 @@ public class ComputerMonitorCover extends CoverBehavior
     @Override
     public Supplier<IDynamicCoverRenderer> getDynamicRenderer() {
         return () -> renderer;
+    }
+
+    @Override
+    public @NotNull ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    @Override
+    public Widget createUIWidget() {
+        int textFieldWidth = 160, horizontalPadding = 10, verticalPadding = 2;
+        final WidgetGroup group = new WidgetGroup(0, 0, 2 * textFieldWidth + 3 * horizontalPadding, 150);
+        final WidgetGroup mainPage = new WidgetGroup(0, 0, 2 * textFieldWidth + 3 * horizontalPadding, 150);
+        final WidgetGroup formatStringArgsPage = new WidgetGroup(0, 0, 2 * textFieldWidth + 3 * horizontalPadding, 150);
+        for (int i = 0; i < 8; i++) {
+            TextFieldWidget formatStringInput = new TextFieldWidget();
+            formatStringInput.setSize(textFieldWidth, 15);
+            formatStringInput.setSelfPosition(horizontalPadding + textFieldWidth / 2,
+                    10 + verticalPadding + i * (15 + verticalPadding));
+            formatStringInput.setHoverTooltips(GTStringUtils.toImmutable(
+                    LangHandler.getMultiLang("gtceu.gui.computer_monitor_cover.main_textbox_tooltip", i + 1)));
+            int finalI = i;
+            if (i >= formatStringLines.size()) formatStringLines.add("");
+            formatStringInput.setCurrentString(formatStringLines.get(i));
+            formatStringInput.setTextResponder((s) -> formatStringLines.set(finalI, s));
+            mainPage.addWidget(formatStringInput);
+            SlotWidget slot = new com.gregtechceu.gtceu.api.gui.widget.SlotWidget(
+                    itemStackHandler,
+                    i,
+                    horizontalPadding + 50,
+                    20 * i);
+            slot.setBackgroundTexture(SlotWidget.ITEM_SLOT_TEXTURE);
+            slot.setHoverTooltips(GTStringUtils
+                    .toImmutable(LangHandler.getMultiLang("gtceu.gui.computer_monitor_cover.slot_tooltip", i + 1)));
+            mainPage.addWidget(slot);
+        }
+        for (int i = 0; i < 8; i++) {
+            TextFieldWidget formatStringArgsInput = new TextFieldWidget();
+            formatStringArgsInput.setSize(textFieldWidth, 15);
+            formatStringArgsInput.setSelfPosition(textFieldWidth / 2 + horizontalPadding,
+                    10 + verticalPadding + i * (15 + verticalPadding));
+            formatStringArgsInput.setHoverTooltips(GTStringUtils.toImmutable(
+                    LangHandler.getMultiLang("gtceu.gui.computer_monitor_cover.second_page_textbox_tooltip",
+                            GTStringUtils.getIntOrderingSuffix(i + 1))));
+
+            int finalI = i;
+            if (i >= formatStringArgs.size()) formatStringArgs.add("");
+            formatStringArgsInput.setCurrentString(formatStringArgs.get(i));
+            formatStringArgsInput.setTextResponder((s) -> formatStringArgs.set(finalI, s));
+            formatStringArgsPage.addWidget(formatStringArgsInput);
+        }
+        ButtonWidget switchToFormatStringArgsPageButton = new ButtonWidget(
+                horizontalPadding + 50,
+                10 * (15 + verticalPadding) + verticalPadding,
+                20, 20,
+                new ResourceBorderTexture(),
+                clickData -> {
+                    group.clearAllWidgets();
+                    group.addWidget(formatStringArgsPage);
+                });
+        ButtonWidget switchBack = new ButtonWidget(
+                horizontalPadding + 50,
+                10 * (15 + verticalPadding) + verticalPadding,
+                20, 20,
+                new ResourceBorderTexture(),
+                clickData -> {
+                    group.clearAllWidgets();
+                    group.addWidget(mainPage);
+                });
+        mainPage.addWidget(PlaceholderHandler.getPlaceholderHandlerUI(""));
+        // TextFieldWidget searchBox = new TextFieldWidget(280, 0, 80, 15, null, onSearch);
+        // searchBox.setHoverTooltips("Search");
+        // mainPage.addWidget(searchBox);
+        IntInputWidget updateIntervalInput = new IntInputWidget(0, 0, 60, 20, this::getUpdateInterval,
+                this::setUpdateInterval);
+        updateIntervalInput.setMin(1);
+        updateIntervalInput.setMax(60 * 20);
+        updateIntervalInput
+                .setHoverTooltips(Component.translatable("gtceu.gui.computer_monitor_cover.update_interval"));
+        mainPage.addWidget(updateIntervalInput);
+        switchToFormatStringArgsPageButton
+                .setHoverTooltips(Component.translatable("gtceu.gui.computer_monitor_cover.edit_blank_placeholders"));
+        switchBack.setHoverTooltips(Component.translatable("gtceu.gui.computer_monitor_cover.edit_displayed_text"));
+        mainPage.addWidget(switchToFormatStringArgsPageButton);
+        formatStringArgsPage.addWidget(switchBack);
+        group.addWidget(mainPage);
+        return group;
     }
 
     @Override
@@ -148,10 +218,9 @@ public class ComputerMonitorCover extends CoverBehavior
                 setRedstoneSignalOutput(0);
                 text = getRenderedText();
             } catch (RuntimeException e) {
-                text = GTUtil.list(
-                        Component.translatable("gtceu.computer_monitor_cover.error.exception", e.getMessage()));
+                text = GTUtil
+                        .list(Component.translatable("gtceu.computer_monitor_cover.error.exception", e.getMessage()));
             }
-            syncDataHolder.markClientSyncFieldDirty("text");
         }
     }
 
@@ -172,46 +241,40 @@ public class ComputerMonitorCover extends CoverBehavior
     public List<ItemStack> getAdditionalDrops() {
         List<ItemStack> drops = super.getAdditionalDrops();
         for (int i = 0; i < 8; i++) {
-            if (!itemStackHandler.getStackInSlot(i).isEmpty()) {
+            if (!itemStackHandler.getStackInSlot(i).isEmpty())
                 drops.add(itemStackHandler.getStackInSlot(i));
-            }
         }
         return drops;
     }
 
     @Override
     public InteractionResult onDataStickUse(Player player, ItemStack dataStick) {
-        ComputerMonitorConfig config = dataStick.get(GTDataComponents.COMPUTER_MONITOR_CONFIG);
-        if (config == null) return InteractionResult.FAIL;
-
+        CompoundTag tag = dataStick.getTagElement("computer_monitor_cover_config");
+        if (tag == null) return InteractionResult.FAIL;
+        List<String> stringLines = new ArrayList<>();
+        ListTag stringLinesTag = tag.getList("lines", Tag.TAG_STRING);
+        for (int i = 0; i < stringLinesTag.size(); i++) stringLines.add(stringLinesTag.getString(i));
         formatStringLines.clear();
-        formatStringLines.addAll(config.lines());
-
+        formatStringLines.addAll(stringLines);
+        List<String> stringArgs = new ArrayList<>();
+        ListTag stringArgsTag = tag.getList("args", Tag.TAG_STRING);
+        for (int i = 0; i < stringArgsTag.size(); i++) stringArgs.add(stringArgsTag.getString(i));
         formatStringArgs.clear();
-        formatStringArgs.addAll(config.args());
-        updateInterval = config.updateInterval();
-        return InteractionResult.sidedSuccess(player.level().isClientSide);
+        formatStringArgs.addAll(stringArgs);
+        updateInterval = tag.getInt("updateInterval");
+        return InteractionResult.SUCCESS;
     }
 
     @Override
     public InteractionResult onDataStickShiftUse(Player player, ItemStack dataStick) {
-        dataStick.set(GTDataComponents.COMPUTER_MONITOR_CONFIG,
-                new ComputerMonitorConfig(formatStringLines, formatStringArgs, updateInterval));
-        return InteractionResult.sidedSuccess(player.level().isClientSide);
-    }
-
-    @Override
-    public ModularPanel<?> buildUI(SidedPosGuiData data, PanelSyncManager syncManager, UISettings settings) {
-        var codeSync = SyncHandlers.string(this::getCode, this::setCode).allowC2S();
-        var intervalSync = SyncHandlers.intNumber(this::getUpdateInterval, this::setUpdateInterval).allowC2S();
-        String helpPanelName = "placeholder_language_help." + data.getSide().getName();
-        IPanelHandler helpPanel = syncManager.syncedPanel(helpPanelName, true,
-                (syncManager1, panelHandler1) -> PlaceholderHandler.createHelpPanel(helpPanelName));
-        return PlaceholderHandler.createPlaceholderEditorPanel(
-                coverDefinition.getId().getPath() + "." + data.getSide().getName(), createPlaceholderContext(),
-                codeSync, null, intervalSync, null, helpPanel, null)
-                .child(GTMuiWidgets.verticalPlayerInventory((index, slot) -> slot)
-                        .verticalCenter()
-                        .left(-80));
+        CompoundTag tag = dataStick.getOrCreateTagElement("computer_monitor_cover_config");
+        ListTag stringLinesTag = new ListTag();
+        formatStringLines.forEach(line -> stringLinesTag.add(StringTag.valueOf(line)));
+        tag.put("lines", stringLinesTag);
+        ListTag stringArgsTag = new ListTag();
+        formatStringArgs.forEach(line -> stringArgsTag.add(StringTag.valueOf(line)));
+        tag.put("args", stringArgsTag);
+        tag.putInt("updateInterval", updateInterval);
+        return InteractionResult.SUCCESS;
     }
 }

@@ -2,19 +2,19 @@ package com.gregtechceu.gtceu.api.recipe.condition;
 
 import com.gregtechceu.gtceu.api.recipe.RecipeCondition;
 
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 @AllArgsConstructor
-public class RecipeConditionType<T extends RecipeCondition<T>> {
+public class RecipeConditionType<T extends RecipeCondition> {
 
     public final ConditionFactory<T> factory;
     @Getter
-    public final MapCodec<T> codec;
+    public final Codec<T> codec;
 
     @FunctionalInterface
-    public interface ConditionFactory<T extends RecipeCondition<T>> {
+    public interface ConditionFactory<T extends RecipeCondition> {
 
         T createDefault();
     }

@@ -1,63 +1,53 @@
 package com.gregtechceu.gtceu.api.capability.recipe;
 
-import com.gregtechceu.gtceu.api.machine.MetaMachine;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableRecipeHandlerTrait;
+import com.gregtechceu.gtceu.api.codec.DispatchedMapCodec;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
+import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gregtechceu.gtceu.api.recipe.content.Content;
 import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
 import com.gregtechceu.gtceu.api.recipe.content.IContentSerializer;
 import com.gregtechceu.gtceu.api.recipe.lookup.ingredient.AbstractMapIngredient;
+import com.gregtechceu.gtceu.api.recipe.ui.GTRecipeTypeUI;
 import com.gregtechceu.gtceu.api.registry.GTRegistries;
-import com.gregtechceu.gtceu.utils.codec.DispatchedMapCodec;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.BuiltInRegistries;
+import com.lowdragmc.lowdraglib.gui.widget.Widget;
+import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
+
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.network.connection.ConnectionType;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import lombok.Getter;
+import org.apache.commons.lang3.mutable.MutableInt;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.*;
-import java.util.function.Function;
 
 /**
  * Used to detect whether a machine has a certain capability.
  */
 public abstract class RecipeCapability<T> {
 
-    // spotless:off
+    public static final Codec<RecipeCapability<?>> DIRECT_CODEC = GTRegistries.RECIPE_CAPABILITIES.codec();
     public static final Codec<Map<RecipeCapability<?>, List<Content>>> CODEC = new DispatchedMapCodec<>(
-            GTRegistries.RECIPE_CAPABILITIES.byNameCodec(),
+            RecipeCapability.DIRECT_CODEC,
             RecipeCapability::contentCodec);
-    public static final Codec<Map<RecipeCapability<?>, List<?>>> INGREDIENT_CODEC = new DispatchedMapCodec<>(
-            GTRegistries.RECIPE_CAPABILITIES.byNameCodec(),
-            RecipeCapability::ingredientCodec);
     public static final Comparator<RecipeCapability<?>> COMPARATOR = Comparator.comparingInt(o -> o.sortIndex);
-    // spotless:on
 
-    @Getter
-    public final ResourceLocation id;
+    public final String name;
     public final int color;
     public final boolean doRenderSlot;
     public final int sortIndex;
     public final IContentSerializer<T> serializer;
 
-    protected RecipeCapability(ResourceLocation id, int color, boolean doRenderSlot, int sortIndex,
+    protected RecipeCapability(String name, int color, boolean doRenderSlot, int sortIndex,
                                IContentSerializer<T> serializer) {
-        this.id = id;
+        this.name = name;
         this.color = color;
         this.doRenderSlot = doRenderSlot;
         this.sortIndex = sortIndex;
@@ -65,19 +55,18 @@ public abstract class RecipeCapability<T> {
     }
 
     public static Codec<List<Content>> contentCodec(RecipeCapability<?> capability) {
-        return Content.codec(capability).listOf().xmap(ArrayList::new, Function.identity());
+        return Content.codec(capability).listOf();
     }
 
-    public static <T> Codec<List<T>> ingredientCodec(RecipeCapability<T> capability) {
-        return Content.ingredientCodec(capability).listOf().xmap(ArrayList::new, Function.identity());
+    public Tag contentToNbt(Object value) {
+        return this.serializer.toNbt(this.of(value));
     }
 
     /**
      * deep copy of this content. recipe need it for searching and such things
      */
     public T copyInner(T content) {
-        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
-                RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY), ConnectionType.NEOFORGE);
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         serializer.toNetwork(buf, content);
         return serializer.fromNetwork(buf);
     }
@@ -106,24 +95,16 @@ public abstract class RecipeCapability<T> {
         return serializer.of(o);
     }
 
-    public T fromNbt(Tag tag, HolderLookup.Provider provider) {
-        return serializer.fromNbt(tag, provider);
-    }
-
-    public Tag toNbt(Object content, HolderLookup.Provider provider) {
-        return serializer.toNbt(of(content), provider);
-    }
-
     public String slotName(IO io) {
-        return "%s_%s".formatted(id, io.name().toLowerCase(Locale.ROOT));
+        return "%s_%s".formatted(name, io.name().toLowerCase(Locale.ROOT));
     }
 
     public String slotName(IO io, int index) {
-        return "%s_%s_%s".formatted(id, io.name().toLowerCase(Locale.ROOT), index);
+        return "%s_%s_%s".formatted(name, io.name().toLowerCase(Locale.ROOT), index);
     }
 
     public MutableComponent getName() {
-        return Component.translatable(id.toLanguageKey("recipe_capability"));
+        return Component.translatable("recipe.capability.%s.name".formatted(name));
     }
 
     public MutableComponent getColoredName() {
@@ -134,7 +115,7 @@ public abstract class RecipeCapability<T> {
         return false;
     }
 
-    public List<Object> compressIngredients(@Unmodifiable Collection<Object> ingredients) {
+    public List<Object> compressIngredients(Collection<Object> ingredients) {
         return new ArrayList<>(ingredients);
     }
 
@@ -180,6 +161,46 @@ public abstract class RecipeCapability<T> {
         return Integer.MAX_VALUE;
     }
 
+    public boolean doAddGuiSlots() {
+        return isRecipeSearchFilter();
+    }
+
+    public void addXEIInfo(WidgetGroup group, int xOffset, GTRecipe recipe, List<Content> contents, boolean perTick,
+                           boolean isInput, MutableInt yOffset) {}
+
+    @NotNull
+    public List<Object> createXEIContainerContents(List<Content> contents, GTRecipe recipe, IO io) {
+        return new ArrayList<>();
+    }
+
+    @Nullable
+    public Object createXEIContainer(List<?> contents) {
+        return null;
+    }
+
+    @Nullable("null when getWidgetClass() == null")
+    public Widget createWidget() {
+        return null;
+    }
+
+    /**
+     * Return the class of the supported widget that should be used to display this capability.
+     */
+    @Nullable
+    public Class<? extends Widget> getWidgetClass() {
+        return null;
+    }
+
+    public void applyWidgetInfo(@NotNull Widget widget,
+                                int index,
+                                boolean isXEI,
+                                IO io,
+                                @Nullable("null when storage == null") GTRecipeTypeUI.RecipeHolder recipeHolder,
+                                @NotNull GTRecipeType recipeType,
+                                @Nullable("null when content == null") GTRecipe recipe,
+                                @Nullable Content content,
+                                @Nullable Object storage, int recipeTier, int chanceTier) {}
+
     /**
      * Create a cache map for chanced outputs
      *
@@ -193,12 +214,6 @@ public abstract class RecipeCapability<T> {
         return index >= (io == IO.IN ? recipe.getInputContents(this) : recipe.getOutputContents(this)).size();
     }
 
-    private static DataResult<Holder.Reference<RecipeCapability<?>>> safeReference(Holder<RecipeCapability<?>> value) {
-        return value.getDelegate() instanceof Holder.Reference<RecipeCapability<?>> reference ?
-                DataResult.success(reference) : DataResult.error(
-                        () -> "Unregistered holder in " + GTRegistries.Keys.RECIPE_CAPABILITY + ": " + value);
-    }
-
     /**
      * Should this RecipeCapability bypass distinct checks?
      * E.g. should this bus be added to all recipe checks on a multi, even distinct ones like ME Pattern buffers.
@@ -206,36 +221,5 @@ public abstract class RecipeCapability<T> {
      */
     public boolean shouldBypassDistinct() {
         return true;
-    }
-
-    /**
-     * Should handlers of this capability be tried even when {@link IRecipeHandler#getTotalContentAmount()} is zero?
-     * E.g. should this capability bypass the empty handler optimization for rate-based capabilities.
-     * for example: CWU, where stored amount is zero but the handler can still provide computation.
-     */
-    public boolean skipEmptyContentCheck() {
-        return false;
-    }
-
-    /**
-     * Gets all {@link NotifiableRecipeHandlerTrait} traits that can handle this capability.
-     *
-     * @param machine The machine to get traits from
-     * @return A list containing the traits
-     */
-    public List<? extends NotifiableRecipeHandlerTrait<T>> getCapabilityHandlers(MetaMachine machine) {
-        return List.of();
-    }
-
-    /**
-     * Gets all {@link NotifiableRecipeHandlerTrait} traits with a specific IO that can handle this capability.
-     *
-     * @param machine The machine to get traits from
-     * @param io      The handler IO of the traits
-     * @return A list containing the traits
-     */
-    public List<? extends NotifiableRecipeHandlerTrait<T>> getCapabilityHandlers(MetaMachine machine, IO io) {
-        return getCapabilityHandlers(machine).stream()
-                .filter(v -> v.getHandlerIO() == io).toList();
     }
 }

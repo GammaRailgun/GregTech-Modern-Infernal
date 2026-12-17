@@ -5,31 +5,46 @@ import com.gregtechceu.gtceu.api.capability.ICoverable;
 import com.gregtechceu.gtceu.api.cover.CoverBehavior;
 import com.gregtechceu.gtceu.api.cover.CoverDefinition;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
-import com.gregtechceu.gtceu.common.data.item.GTItemAbilities;
-import com.gregtechceu.gtceu.utils.ExtendedUseOnContext;
 
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.BlockHitResult;
 
 import lombok.Getter;
 import lombok.Setter;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public abstract class DetectorCover extends CoverBehavior implements IControllable {
 
-    @SaveField
+    public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(DetectorCover.class,
+            CoverBehavior.MANAGED_FIELD_HOLDER);
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    @Persisted
     @Getter
     @Setter
     protected boolean isWorkingEnabled = true;
     protected TickableSubscription subscription;
 
-    @SaveField
-    @SyncToClient
+    @Persisted
+    @DescSynced
     @Getter
+    @Setter
     private boolean isInverted;
 
     public DetectorCover(CoverDefinition definition, ICoverable coverHolder, Direction attachedSide) {
@@ -50,11 +65,6 @@ public abstract class DetectorCover extends CoverBehavior implements IControllab
         }
     }
 
-    public void setInverted(boolean inverted) {
-        isInverted = inverted;
-        syncDataHolder.markClientSyncFieldDirty("isInverted");
-    }
-
     protected abstract void update();
 
     private void toggleInvertedWithNotification() {
@@ -62,17 +72,15 @@ public abstract class DetectorCover extends CoverBehavior implements IControllab
 
         if (!this.coverHolder.isRemote()) {
             this.coverHolder.notifyBlockUpdate();
+            this.coverHolder.markDirty();
         }
     }
 
     @Override
-    public InteractionResult onScrewdriverClick(ExtendedUseOnContext context) {
-        InteractionResult superResult = super.onScrewdriverClick(context);
+    public InteractionResult onScrewdriverClick(Player playerIn, InteractionHand hand, BlockHitResult hitResult) {
+        InteractionResult superResult = super.onScrewdriverClick(playerIn, hand, hitResult);
         if (superResult != InteractionResult.PASS) {
             return superResult;
-        }
-        if (!context.getItemInHand().canPerformAction(GTItemAbilities.SCREWDRIVER_CONFIGURE)) {
-            return InteractionResult.FAIL;
         }
 
         if (!this.coverHolder.isRemote()) {
@@ -80,10 +88,10 @@ public abstract class DetectorCover extends CoverBehavior implements IControllab
 
             String translationKey = isInverted() ? "cover.detector_base.message_inverted_state" :
                     "cover.detector_base.message_normal_state";
-            context.getPlayer().sendSystemMessage(Component.translatable(translationKey));
+            playerIn.sendSystemMessage(Component.translatable(translationKey));
         }
 
-        return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
@@ -94,16 +102,5 @@ public abstract class DetectorCover extends CoverBehavior implements IControllab
     @Override
     public boolean canPipePassThrough() {
         return false;
-    }
-
-    @Override
-    public void copyConfig(CompoundTag tag) {
-        tag.putBoolean("inverted", isInverted);
-    }
-
-    @Override
-    public void pasteConfig(ServerPlayer player, CompoundTag tag) {
-        setInverted(tag.getBoolean("inverted"));
-        super.pasteConfig(player, tag);
     }
 }

@@ -4,7 +4,7 @@ import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.data.worldgen.bedrockfluid.BedrockFluidVeinSavedData;
 import com.gregtechceu.gtceu.api.data.worldgen.bedrockfluid.FluidVeinWorldEntry;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
 import com.gregtechceu.gtceu.common.machine.multiblock.electric.FluidDrillMachine;
@@ -13,12 +13,10 @@ import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 
 import lombok.Getter;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 public class FluidDrillLogic extends RecipeLogic {
 
@@ -28,18 +26,13 @@ public class FluidDrillLogic extends RecipeLogic {
     @Nullable
     private Fluid veinFluid;
 
-    public FluidDrillLogic() {
-        super();
+    public FluidDrillLogic(FluidDrillMachine machine) {
+        super(machine);
     }
 
     @Override
     public FluidDrillMachine getMachine() {
         return (FluidDrillMachine) super.getMachine();
-    }
-
-    @Override
-    protected List<Class<?>> validMachineClasses() {
-        return List.of(FluidDrillMachine.class);
     }
 
     @Override
@@ -59,7 +52,7 @@ public class FluidDrillLogic extends RecipeLogic {
             }
             var match = getFluidDrillRecipe();
             if (match != null) {
-                if (RecipeHelper.matchContents(getMachine(), match).isSuccess()) {
+                if (RecipeHelper.matchContents(this.machine, match).isSuccess()) {
                     setupRecipe(match);
                 }
             }
@@ -75,7 +68,7 @@ public class FluidDrillLogic extends RecipeLogic {
                     .EUt(GTValues.VA[getMachine().getEnergyTier()])
                     .outputFluids(new FluidStack(veinFluid,
                             getFluidToProduce(data.getFluidVeinWorldEntry(getChunkX(), getChunkZ()))))
-                    .build();
+                    .buildRawRecipe();
             if (RecipeHelper.matchContents(getMachine(), recipe).isSuccess()) {
                 return recipe;
             }
@@ -94,7 +87,7 @@ public class FluidDrillLogic extends RecipeLogic {
     private int getFluidToProduce(FluidVeinWorldEntry entry) {
         var definition = entry.getDefinition();
         if (definition != null) {
-            int depletedYield = definition.value().getDepletedYield();
+            int depletedYield = definition.getDepletedYield();
             int regularYield = entry.getFluidYield();
             int remainingOperations = entry.getOperationsRemaining();
 
@@ -113,15 +106,15 @@ public class FluidDrillLogic extends RecipeLogic {
 
     @Override
     public void onRecipeFinish() {
-        getMachine().afterWorking();
+        machine.afterWorking();
         if (lastRecipe != null) {
-            RecipeHelper.handleRecipeIO(getMachine(), lastRecipe, IO.OUT, this.chanceCaches);
+            RecipeHelper.handleRecipeIO(this.machine, lastRecipe, IO.OUT, this.chanceCaches);
         }
         depleteVein();
         // try it again
         var match = getFluidDrillRecipe();
         if (match != null) {
-            if (RecipeHelper.matchContents(getMachine(), match).isSuccess()) {
+            if (RecipeHelper.matchContents(this.machine, match).isSuccess()) {
                 setupRecipe(match);
                 return;
             }
@@ -152,10 +145,10 @@ public class FluidDrillLogic extends RecipeLogic {
     }
 
     private int getChunkX() {
-        return SectionPos.blockToSectionCoord(getMachine().getBlockPos().getX());
+        return SectionPos.blockToSectionCoord(getMachine().getPos().getX());
     }
 
     private int getChunkZ() {
-        return SectionPos.blockToSectionCoord(getMachine().getBlockPos().getZ());
+        return SectionPos.blockToSectionCoord(getMachine().getPos().getZ());
     }
 }

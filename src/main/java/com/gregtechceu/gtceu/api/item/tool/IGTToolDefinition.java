@@ -1,13 +1,9 @@
 package com.gregtechceu.gtceu.api.item.tool;
 
-import com.gregtechceu.gtceu.api.item.datacomponents.AoESymmetrical;
+import com.gregtechceu.gtceu.api.item.tool.aoe.AoESymmetrical;
 import com.gregtechceu.gtceu.api.item.tool.behavior.IToolBehavior;
 
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -23,9 +19,7 @@ public interface IGTToolDefinition {
     /**
      * Tool Component/Behaviours
      */
-    List<IToolBehavior<?>> getBehaviors();
-
-    Tool getTool();
+    List<IToolBehavior> getBehaviors();
 
     boolean isToolEffective(BlockState state);
 
@@ -60,35 +54,35 @@ public interface IGTToolDefinition {
     /**
      * Tool Stat
      */
-    default int getBaseDurability() {
+    default int getBaseDurability(ItemStack stack) {
         return 0;
     }
 
-    default float getDurabilityMultiplier() {
+    default float getDurabilityMultiplier(ItemStack stack) {
         return 1f;
     }
 
-    default int getBaseQuality() {
+    default int getBaseQuality(ItemStack stack) {
         return 0;
     }
 
-    default float getBaseDamage() {
+    default float getBaseDamage(ItemStack stack) {
         return 1.0F;
     }
 
-    default float getBaseEfficiency() {
+    default float getBaseEfficiency(ItemStack stack) {
         return 1.0F;
     }
 
-    default float getEfficiencyMultiplier() {
+    default float getEfficiencyMultiplier(ItemStack stack) {
         return 1.0F;
     }
 
-    default float getAttackSpeed() {
+    default float getAttackSpeed(ItemStack stack) {
         return 0.0F;
     }
 
-    default AoESymmetrical getAoEDefinition() {
+    default AoESymmetrical getAoEDefinition(ItemStack stack) {
         return AoESymmetrical.ZERO;
     }
 
@@ -99,9 +93,9 @@ public interface IGTToolDefinition {
         return true;
     }
 
-    List<TagKey<Item>> getValidEnchantmentTags();
+    boolean canApplyEnchantment(ItemStack stack, Enchantment enchantment);
 
-    Object2IntMap<ResourceKey<Enchantment>> getDefaultEnchantments();
+    Object2IntMap<Enchantment> getDefaultEnchantments(ItemStack stack);
 
     /**
      * Misc

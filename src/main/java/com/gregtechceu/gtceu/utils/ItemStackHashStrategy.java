@@ -50,14 +50,14 @@ public interface ItemStackHashStrategy extends Hash.Strategy<ItemStack> {
 
         private static final ItemStackHashStrategy ALL = builder().compareItem(true)
                 .compareCount(true)
-                .compareComponents(true)
+                .compareTag(true)
                 .build();
         private static final ItemStackHashStrategy ITEM_AND_TAG = builder().compareItem(true)
-                .compareComponents(true)
+                .compareTag(true)
                 .build();
         private static final ItemStackHashStrategy ITEM = builder().compareItem(true).build();
 
-        private boolean item, count, components;
+        private boolean item, count, tag;
 
         /**
          * Defines whether the Item type should be considered for equality.
@@ -82,13 +82,13 @@ public interface ItemStackHashStrategy extends Hash.Strategy<ItemStack> {
         }
 
         /**
-         * Defines whether Data Components should be considered for equality.
+         * Defines whether NBT Tags should be considered for equality.
          *
          * @param choice {@code true} to consider this property, {@code false} to ignore it.
          * @return {@code this}
          */
-        public ItemStackHashStrategyBuilder compareComponents(boolean choice) {
-            components = choice;
+        public ItemStackHashStrategyBuilder compareTag(boolean choice) {
+            tag = choice;
             return this;
         }
 
@@ -103,7 +103,7 @@ public interface ItemStackHashStrategy extends Hash.Strategy<ItemStack> {
                     return o == null || o.isEmpty() ? 0 : Objects.hash(
                             item ? o.getItem() : null,
                             count ? o.getCount() : null,
-                            components ? o.getComponents() : null);
+                            tag ? o.getTag() : null);
                 }
 
                 @Override
@@ -113,7 +113,7 @@ public interface ItemStackHashStrategy extends Hash.Strategy<ItemStack> {
 
                     return (!item || a.getItem() == b.getItem()) &&
                             (!count || a.getCount() == b.getCount()) &&
-                            (!components || Objects.equals(a.getComponents(), b.getComponents()));
+                            (!tag || Objects.equals(a.getTag(), b.getTag()));
                 }
             };
         }

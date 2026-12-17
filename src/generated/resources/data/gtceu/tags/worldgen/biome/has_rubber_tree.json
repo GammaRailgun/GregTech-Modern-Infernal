@@ -1,6 +1,6 @@
 {
   "values": [
-    "#c:is_swamp",
+    "#forge:is_swamp",
     "#minecraft:is_forest",
     "#minecraft:is_jungle"
   ]

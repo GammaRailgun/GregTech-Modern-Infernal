@@ -2,28 +2,34 @@ package com.gregtechceu.gtceu.data.recipe.misc;
 
 import com.gregtechceu.gtceu.common.data.GTRecipeCategories;
 
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
+import java.util.function.Consumer;
+
 import static com.gregtechceu.gtceu.api.GTValues.*;
-import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
-import static com.gregtechceu.gtceu.common.data.GTBlocks.*;
+import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.block;
+import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.plate;
+import static com.gregtechceu.gtceu.common.data.GTBlocks.LARGE_METAL_SHEETS;
+import static com.gregtechceu.gtceu.common.data.GTBlocks.METAL_SHEETS;
+import static com.gregtechceu.gtceu.common.data.GTBlocks.STUDS;
 import static com.gregtechceu.gtceu.common.data.GTMaterials.*;
-import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.*;
+import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.ASSEMBLER_RECIPES;
+import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.CHEMICAL_BATH_RECIPES;
 
 public class DecorationRecipes {
 
     private DecorationRecipes() {}
 
-    public static void init(RecipeOutput provider) {
+    public static void init(Consumer<FinishedRecipe> provider) {
         assemblerRecipes(provider);
         dyeRecipes(provider);
         copperOxidationRecipes(provider);
     }
 
-    private static void assemblerRecipes(RecipeOutput provider) {
+    private static void assemblerRecipes(Consumer<FinishedRecipe> provider) {
         ASSEMBLER_RECIPES.recipeBuilder("metal_sheet_white")
                 .inputItems(block, Concrete, 5)
                 .inputItems(plate, Iron, 2)
@@ -49,27 +55,29 @@ public class DecorationRecipes {
                 .addMaterialInfo(true).save(provider);
     }
 
-    private static void dyeRecipes(RecipeOutput provider) {
-        for (DyeColor color : DyeColor.values()) {
-            CHEMICAL_BATH_RECIPES.recipeBuilder("metal_sheet_%s".formatted(color.getName()))
+    private static void dyeRecipes(Consumer<FinishedRecipe> provider) {
+        for (int i = 0; i < CHEMICAL_DYES.length; i++) {
+            var color = DyeColor.values()[i];
+            var colorName = color.getName();
+            CHEMICAL_BATH_RECIPES.recipeBuilder("metal_sheet_%s".formatted(colorName))
                     .inputItems(METAL_SHEETS.get(DyeColor.WHITE).asStack())
-                    .inputFluids(DYE_MATERIALS.get(color).getFluid(9))
+                    .inputFluids(CHEMICAL_DYES[i].getFluid(9))
                     .outputItems(METAL_SHEETS.get(color))
                     .EUt(2).duration(10)
                     .category(GTRecipeCategories.CHEM_DYES)
                     .save(provider);
 
-            CHEMICAL_BATH_RECIPES.recipeBuilder("large_metal_sheet_%s".formatted(color.getName()))
+            CHEMICAL_BATH_RECIPES.recipeBuilder("large_metal_sheet_%s".formatted(colorName))
                     .inputItems(LARGE_METAL_SHEETS.get(DyeColor.WHITE).asStack())
-                    .inputFluids(DYE_MATERIALS.get(color).getFluid(9))
+                    .inputFluids(CHEMICAL_DYES[i].getFluid(9))
                     .outputItems(LARGE_METAL_SHEETS.get(color))
                     .EUt(2).duration(10)
                     .category(GTRecipeCategories.CHEM_DYES)
                     .save(provider);
 
-            CHEMICAL_BATH_RECIPES.recipeBuilder("studs_%s".formatted(color.getName()))
+            CHEMICAL_BATH_RECIPES.recipeBuilder("studs_%s".formatted(colorName))
                     .inputItems(STUDS.get(DyeColor.BLACK).asStack())
-                    .inputFluids(DYE_MATERIALS.get(color).getFluid(9))
+                    .inputFluids(CHEMICAL_DYES[i].getFluid(9))
                     .outputItems(STUDS.get(color))
                     .EUt(2).duration(10)
                     .category(GTRecipeCategories.CHEM_DYES)
@@ -77,7 +85,7 @@ public class DecorationRecipes {
         }
     }
 
-    private static void copperOxidationRecipes(RecipeOutput provider) {
+    private static void copperOxidationRecipes(Consumer<FinishedRecipe> provider) {
         registerOxidationChain(provider, "copper_block", Items.COPPER_BLOCK, Items.EXPOSED_COPPER,
                 Items.WEATHERED_COPPER, Items.OXIDIZED_COPPER);
         registerOxidationChain(provider, "cut_copper", Items.CUT_COPPER, Items.EXPOSED_CUT_COPPER,
@@ -188,7 +196,7 @@ public class DecorationRecipes {
 
     private static final String[] OXIDATION_STAGES = { "raw", "exposed", "weathered", "oxidized" };
 
-    private static void registerOxidationChain(RecipeOutput provider, String name, Item... items) {
+    private static void registerOxidationChain(Consumer<FinishedRecipe> provider, String name, Item... items) {
         for (int i = 0; i < items.length - 1; i++) {
             CHEMICAL_BATH_RECIPES
                     .recipeBuilder(

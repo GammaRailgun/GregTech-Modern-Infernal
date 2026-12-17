@@ -1,28 +1,26 @@
 package com.gregtechceu.gtceu.common.capability;
 
-import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
+import com.gregtechceu.gtceu.api.capability.IMedicalConditionTracker;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.HazardProperty;
 import com.gregtechceu.gtceu.api.data.medicalcondition.MedicalCondition;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
+import com.gregtechceu.gtceu.common.network.GTNetwork;
 import com.gregtechceu.gtceu.common.network.packets.hazard.SPacketAddHazardZone;
 import com.gregtechceu.gtceu.common.network.packets.hazard.SPacketRemoveHazardZone;
 import com.gregtechceu.gtceu.common.network.packets.hazard.SPacketSyncHazardZoneStrength;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -53,10 +51,8 @@ public class EnvironmentalHazardSavedData extends SavedData {
     private final Map<ChunkPos, HazardZone> hazardZones = new HashMap<>();
 
     public static EnvironmentalHazardSavedData getOrCreate(ServerLevel serverLevel) {
-        return serverLevel.getDataStorage()
-                .computeIfAbsent(new SavedData.Factory<>(() -> new EnvironmentalHazardSavedData(serverLevel),
-                        (tag, provider) -> new EnvironmentalHazardSavedData(serverLevel, tag)),
-                        "gtceu_environmental_hazard_tracker");
+        return serverLevel.getDataStorage().computeIfAbsent(tag -> new EnvironmentalHazardSavedData(serverLevel, tag),
+                () -> new EnvironmentalHazardSavedData(serverLevel), "gtceu_environmental_hazard_tracker");
     }
 
     public EnvironmentalHazardSavedData(ServerLevel serverLevel) {
@@ -74,10 +70,7 @@ public class EnvironmentalHazardSavedData extends SavedData {
             CompoundTag zoneTag = allHazardZones.getCompound(i);
 
             ChunkPos source = new ChunkPos(zoneTag.getLong("pos"));
-            HazardZone zone = HazardZone.deserializeNBT(serverLevel.registryAccess(), zoneTag);
-            if (zone == null) {
-                continue;
-            }
+            HazardZone zone = HazardZone.deserializeNBT(zoneTag);
 
             this.hazardZones.put(source, zone);
         }
@@ -110,7 +103,8 @@ public class EnvironmentalHazardSavedData extends SavedData {
         for (ChunkPos pos : zonesToRemove) {
             hazardZones.remove(pos);
             if (this.serverLevel.hasChunk(pos.x, pos.z)) {
-                PacketDistributor.sendToPlayersTrackingChunk(this.serverLevel, pos, new SPacketRemoveHazardZone(pos));
+                LevelChunk chunk = this.serverLevel.getChunk(pos.x, pos.z);
+                GTNetwork.sendToAllPlayersTrackingChunk(chunk, new SPacketRemoveHazardZone(pos));
             }
         }
 
@@ -142,8 +136,8 @@ public class EnvironmentalHazardSavedData extends SavedData {
             if (newZone == null) {
                 hazardZones.remove(pos);
                 if (this.serverLevel.hasChunk(pos.x, pos.z)) {
-                    PacketDistributor.sendToPlayersTrackingChunk(this.serverLevel, pos,
-                            new SPacketRemoveHazardZone(pos));
+                    LevelChunk chunk = this.serverLevel.getChunk(pos.x, pos.z);
+                    GTNetwork.sendToAllPlayersTrackingChunk(chunk, new SPacketRemoveHazardZone(pos));
                 }
             }
             this.setDirty();
@@ -159,7 +153,7 @@ public class EnvironmentalHazardSavedData extends SavedData {
                 return;
             }
 
-            MedicalConditionTracker tracker = GTCapabilityHelper.getMedicalConditionTracker(player);
+            IMedicalConditionTracker tracker = GTCapabilityHelper.getMedicalConditionTracker(player);
             if (tracker == null) {
                 return;
             }
@@ -215,8 +209,8 @@ public class EnvironmentalHazardSavedData extends SavedData {
     public void removeZone(ChunkPos chunkPos) {
         this.hazardZones.remove(chunkPos);
         if (this.serverLevel.hasChunk(chunkPos.x, chunkPos.z)) {
-            PacketDistributor.sendToPlayersTrackingChunk(this.serverLevel, chunkPos,
-                    new SPacketRemoveHazardZone(chunkPos));
+            LevelChunk chunk = this.serverLevel.getChunk(chunkPos.x, chunkPos.z);
+            GTNetwork.sendToAllPlayersTrackingChunk(chunk, new SPacketRemoveHazardZone(chunkPos));
         }
     }
 
@@ -243,7 +237,7 @@ public class EnvironmentalHazardSavedData extends SavedData {
 
     @NotNull
     @Override
-    public CompoundTag save(@NotNull CompoundTag compoundTag, HolderLookup.Provider provider) {
+    public CompoundTag save(@NotNull CompoundTag compoundTag) {
         ListTag hazardZonesTag = new ListTag();
         for (var entry : hazardZones.entrySet()) {
             CompoundTag zoneTag = new CompoundTag();
@@ -291,21 +285,21 @@ public class EnvironmentalHazardSavedData extends SavedData {
             zoneTag.putFloat("strength", strength);
             zoneTag.putBoolean("can_spread", canSpread);
             zoneTag.putString("trigger", trigger.name());
-            zoneTag.putString("condition", condition.id.toString());
+            zoneTag.putString("condition", condition.name);
 
             return zoneTag;
         }
 
-        public static @Nullable HazardZone deserializeNBT(HolderLookup.Provider lookup, CompoundTag zoneTag) {
-            BlockPos source = NbtUtils.readBlockPos(zoneTag, "source").orElse(null);
+        public static HazardZone deserializeNBT(CompoundTag zoneTag) {
+            BlockPos source = NbtUtils.readBlockPos(zoneTag.getCompound("source"));
             float strength = zoneTag.getFloat("strength");
             boolean canSpread = zoneTag.getBoolean("can_spread");
             HazardProperty.HazardTrigger trigger = HazardProperty.HazardTrigger.ALL_TRIGGERS
                     .get(zoneTag.getString("trigger"));
-            ResourceKey<MedicalCondition> id = ResourceKey.create(GTRegistries.Keys.MEDICAL_CONDITION,
-                    GTCEu.id(zoneTag.getString("condition")));
-            return lookup.holder(id).map(medicalConditionReference -> new HazardZone(source, strength, canSpread,
-                    trigger, medicalConditionReference.value())).orElse(null);
+            MedicalCondition condition = com.gregtechceu.gtceu.api.data.medicalcondition.MedicalCondition.CONDITIONS
+                    .get(zoneTag.getString("condition"));
+
+            return new HazardZone(source, strength, canSpread, trigger, condition);
         }
 
         public void toNetwork(FriendlyByteBuf buf) {
@@ -313,7 +307,7 @@ public class EnvironmentalHazardSavedData extends SavedData {
             buf.writeFloat(strength);
             buf.writeBoolean(canSpread);
             buf.writeUtf(trigger.name());
-            buf.writeResourceKey(ResourceKey.create(GTRegistries.Keys.MEDICAL_CONDITION, condition.id));
+            buf.writeUtf(condition.name);
         }
 
         public static HazardZone fromNetwork(FriendlyByteBuf buf) {
@@ -321,22 +315,22 @@ public class EnvironmentalHazardSavedData extends SavedData {
             float strength = buf.readFloat();
             boolean canSpread = buf.readBoolean();
             HazardProperty.HazardTrigger trigger = HazardProperty.HazardTrigger.ALL_TRIGGERS.get(buf.readUtf());
-            MedicalCondition condition = GTRegistries.MEDICAL_CONDITIONS
-                    .get(buf.readResourceKey(GTRegistries.Keys.MEDICAL_CONDITION));
+            MedicalCondition condition = MedicalCondition.CONDITIONS.get(buf.readUtf());
             return new HazardZone(source, strength, canSpread, trigger, condition);
         }
     }
 
     public void sendAddZonePacket(ChunkPos pos, HazardZone zone) {
         if (this.serverLevel.hasChunk(pos.x, pos.z)) {
-            PacketDistributor.sendToPlayersTrackingChunk(this.serverLevel, pos, new SPacketAddHazardZone(pos, zone));
+            LevelChunk chunk = this.serverLevel.getChunk(pos.x, pos.z);
+            GTNetwork.sendToAllPlayersTrackingChunk(chunk, new SPacketAddHazardZone(pos, zone));
         }
     }
 
     public void sendSyncZonePacket(ChunkPos pos, HazardZone zone) {
         if (this.serverLevel.hasChunk(pos.x, pos.z)) {
-            PacketDistributor.sendToPlayersTrackingChunk(this.serverLevel, pos,
-                    new SPacketSyncHazardZoneStrength(pos, zone.strength()));
+            LevelChunk chunk = this.serverLevel.getChunk(pos.x, pos.z);
+            GTNetwork.sendToAllPlayersTrackingChunk(chunk, new SPacketSyncHazardZoneStrength(pos, zone.strength()));
         }
     }
 }

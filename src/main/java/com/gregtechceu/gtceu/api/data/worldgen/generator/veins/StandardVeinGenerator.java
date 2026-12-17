@@ -1,13 +1,12 @@
 package com.gregtechceu.gtceu.api.data.worldgen.generator.veins;
 
+import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.worldgen.GTOreDefinition;
 import com.gregtechceu.gtceu.api.data.worldgen.generator.VeinGenerator;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.OreBlockPlacer;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.OreVeinUtil;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
-import com.gregtechceu.gtceu.common.data.worldgen.GTVeinGenerators;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -26,12 +25,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.TagMatchTest;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.tterrag.registrate.util.nullness.NonNullSupplier;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.apache.commons.lang3.mutable.MutableInt;
 
 import java.util.ArrayList;
@@ -40,28 +36,33 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
-@NoArgsConstructor
 public class StandardVeinGenerator extends VeinGenerator {
 
-    // spotless:off
-    public static final MapCodec<StandardVeinGenerator> CODEC_SEPARATE = RecordCodecBuilder.mapCodec(instance -> instance.group(
+    public static final Codec<StandardVeinGenerator> CODEC_SEPARATE = RecordCodecBuilder
+            .create(instance -> instance.group(
                     BuiltInRegistries.BLOCK.byNameCodec().fieldOf("block").forGetter(ext -> ext.block.get()),
                     BuiltInRegistries.BLOCK.byNameCodec().fieldOf("deep_block").forGetter(ext -> ext.deepBlock.get()),
-                    BuiltInRegistries.BLOCK.byNameCodec().fieldOf("nether_block").forGetter(ext -> ext.netherBlock.get())
-    ).apply(instance, StandardVeinGenerator::new));
-    public static final MapCodec<StandardVeinGenerator> CODEC_LIST = Codec.either(OreConfiguration.TargetBlockState.CODEC.listOf(), GTRegistries.MATERIALS.byNameCodec())
-            .fieldOf("targets")
-            .xmap(StandardVeinGenerator::new, StandardVeinGenerator::getBlocks);
-    // spotless:on
-    public static final MapCodec<StandardVeinGenerator> CODEC = Codec.mapEither(CODEC_SEPARATE, CODEC_LIST)
-            .xmap(Either::unwrap, Either::left);
+                    BuiltInRegistries.BLOCK.byNameCodec().fieldOf("nether_block")
+                            .forGetter(ext -> ext.netherBlock.get()))
+                    .apply(instance, StandardVeinGenerator::new));
+
+    public static final Codec<StandardVeinGenerator> CODEC_LIST = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.either(OreConfiguration.TargetBlockState.CODEC.listOf(), GTCEuAPI.materialManager.codec())
+                    .fieldOf("targets").forGetter(ext -> ext.blocks))
+            .apply(instance, StandardVeinGenerator::new));
+
+    public static final Codec<StandardVeinGenerator> CODEC = Codec.either(CODEC_SEPARATE, CODEC_LIST)
+            .xmap(either -> either.map(Function.identity(), Function.identity()), Either::left);
 
     public NonNullSupplier<? extends Block> block;
     public NonNullSupplier<? extends Block> deepBlock;
     public NonNullSupplier<? extends Block> netherBlock;
 
-    @Getter
     public Either<List<OreConfiguration.TargetBlockState>, Material> blocks;
+
+    public StandardVeinGenerator(GTOreDefinition entry) {
+        super(entry);
+    }
 
     public StandardVeinGenerator(Block block, Block deepBlock, Block netherBlock) {
         this.block = NonNullSupplier.of(() -> block);
@@ -139,8 +140,8 @@ public class StandardVeinGenerator extends VeinGenerator {
     }
 
     @Override
-    public VeinGeneratorType<?> type() {
-        return GTVeinGenerators.STANDARD.value();
+    public Codec<? extends VeinGenerator> codec() {
+        return CODEC;
     }
 
     @Override

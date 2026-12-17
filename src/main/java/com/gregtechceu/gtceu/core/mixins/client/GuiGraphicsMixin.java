@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(GuiGraphics.class)
-public abstract class GuiGraphicsMixin {
+public class GuiGraphicsMixin {
 
     @WrapMethod(method = "renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;IIII)V")
     private void gtceu$renderResearchItemContent(@Nullable LivingEntity entity, @Nullable Level level,

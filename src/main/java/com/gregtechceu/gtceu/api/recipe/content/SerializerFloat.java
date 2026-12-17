@@ -1,7 +1,9 @@
 package com.gregtechceu.gtceu.api.recipe.content;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import org.apache.commons.lang3.math.NumberUtils;
 
@@ -12,13 +14,23 @@ public class SerializerFloat implements IContentSerializer<Float> {
     private SerializerFloat() {}
 
     @Override
-    public void toNetwork(RegistryFriendlyByteBuf buf, Float content) {
+    public void toNetwork(FriendlyByteBuf buf, Float content) {
         buf.writeFloat(content);
     }
 
     @Override
-    public Float fromNetwork(RegistryFriendlyByteBuf buf) {
+    public Float fromNetwork(FriendlyByteBuf buf) {
         return buf.readFloat();
+    }
+
+    @Override
+    public Float fromJson(JsonElement json) {
+        return json.getAsFloat();
+    }
+
+    @Override
+    public JsonElement toJson(Float content) {
+        return new JsonPrimitive(content);
     }
 
     @Override

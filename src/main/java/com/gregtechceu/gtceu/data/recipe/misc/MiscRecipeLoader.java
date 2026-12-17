@@ -1,6 +1,7 @@
 package com.gregtechceu.gtceu.data.recipe.misc;
 
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
+import com.gregtechceu.gtceu.api.data.chemical.material.MarkerMaterials.Color;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.recipe.ingredient.FluidContainerIngredient;
 import com.gregtechceu.gtceu.common.data.GTBlocks;
@@ -10,16 +11,17 @@ import com.gregtechceu.gtceu.data.recipe.CustomTags;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder;
 
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.common.Tags;
+import net.minecraftforge.common.Tags;
 
 import com.tterrag.registrate.util.entry.ItemEntry;
+
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
@@ -29,7 +31,7 @@ import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.*;
 
 public class MiscRecipeLoader {
 
-    public static void init(RecipeOutput provider) {
+    public static void init(Consumer<FinishedRecipe> provider) {
         // Basic Terminal Recipe
         VanillaRecipeHelper.addShapedRecipe(provider, true, "basic_terminal", TERMINAL.asStack(),
                 "SGS", "PBP", "PWP", 'S', new MaterialEntry(screw, WroughtIron), 'G', Tags.Items.GLASS_PANES, 'B',
@@ -69,11 +71,11 @@ public class MiscRecipeLoader {
         SIFTER_RECIPES.recipeBuilder("gravel_sifting").duration(100).EUt(16)
                 .inputItems(new ItemStack(Blocks.GRAVEL))
                 .outputItems(gem, Flint)
-                .chancedOutput(gem, Flint, 9000)
-                .chancedOutput(gem, Flint, 8000)
-                .chancedOutput(gem, Flint, 6000)
-                .chancedOutput(gem, Flint, "1/3")
-                .chancedOutput(gem, Flint, 2500)
+                .chancedOutput(gem, Flint, 9000, 0)
+                .chancedOutput(gem, Flint, 8000, 0)
+                .chancedOutput(gem, Flint, 6000, 0)
+                .chancedOutput(gem, Flint, "1/3", 0)
+                .chancedOutput(gem, Flint, 2500, 0)
                 .save(provider);
 
         PACKER_RECIPES.recipeBuilder("matchbox")
@@ -87,7 +89,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("cobblestone")
                 .notConsumable(Blocks.COBBLESTONE.asItem())
                 .outputItems(Blocks.COBBLESTONE.asItem())
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VA[ULV])
                 .save(provider);
@@ -95,7 +97,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("stone")
                 .notConsumable(Blocks.STONE.asItem())
                 .outputItems(Blocks.STONE.asItem())
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VA[ULV])
                 .save(provider);
@@ -103,7 +105,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("andesite")
                 .notConsumable(Blocks.ANDESITE.asItem())
                 .outputItems(Blocks.ANDESITE.asItem())
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[MV])
                 .save(provider);
@@ -111,7 +113,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("granite")
                 .notConsumable(Blocks.GRANITE.asItem())
                 .outputItems(Blocks.GRANITE.asItem())
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[MV])
                 .save(provider);
@@ -119,7 +121,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("diorite")
                 .notConsumable(Blocks.DIORITE.asItem())
                 .outputItems(Blocks.DIORITE.asItem())
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[MV])
                 .save(provider);
@@ -127,7 +129,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("obsidian")
                 .notConsumable(dust, Redstone)
                 .outputItems(Blocks.OBSIDIAN.asItem())
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[HV])
                 .save(provider);
@@ -135,7 +137,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("basalt")
                 .notConsumable(Blocks.BASALT.asItem())
                 .outputItems(Blocks.BASALT.asItem())
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[HV])
                 .save(provider);
@@ -143,7 +145,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("blackstone")
                 .notConsumable(Blocks.BLACKSTONE.asItem())
                 .outputItems(Blocks.BLACKSTONE.asItem())
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[HV])
                 .save(provider);
@@ -151,7 +153,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("deepslate")
                 .notConsumable(Blocks.DEEPSLATE.asItem())
                 .outputItems(Blocks.DEEPSLATE.asItem())
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[EV])
                 .save(provider);
@@ -159,7 +161,7 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("marble")
                 .notConsumable(rock, Marble)
                 .outputItems(rock, Marble)
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[HV])
                 .save(provider);
@@ -167,15 +169,15 @@ public class MiscRecipeLoader {
         ROCK_BREAKER_RECIPES.recipeBuilder("basalt")
                 .notConsumable(rock, Basalt)
                 .outputItems(rock, Basalt)
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[HV])
                 .save(provider);
 
         ROCK_BREAKER_RECIPES.recipeBuilder("red_granite")
-                .notConsumable(rock, RedGranite)
-                .outputItems(rock, RedGranite)
-                .adjacentFluids(FluidTags.LAVA, FluidTags.WATER)
+                .notConsumable(rock, GraniteRed)
+                .outputItems(rock, GraniteRed)
+                .adjacentFluid(FluidTags.LAVA, FluidTags.WATER)
                 .duration(16)
                 .EUt(VHA[EV])
                 .save(provider);
@@ -191,12 +193,12 @@ public class MiscRecipeLoader {
                 .addMaterialInfo(true)
                 .save(provider);
 
-        ASSEMBLER_RECIPES.recipeBuilder("power_thruster_advanced").duration(200).EUt(VA[EV])
-                .inputItems(ELECTRIC_MOTOR_EV)
-                .inputItems(ring, Titanium, 2)
-                .inputItems(rod, Titanium)
-                .inputItems(rotor, Titanium)
-                .inputItems(cableGtSingle, Aluminium, 2)
+        ASSEMBLER_RECIPES.recipeBuilder("power_thruster_advanced").duration(200).EUt(30)
+                .inputItems(ELECTRIC_MOTOR_HV)
+                .inputItems(ring, StainlessSteel, 2)
+                .inputItems(rod, StainlessSteel)
+                .inputItems(rotor, Chromium)
+                .inputItems(cableGtSingle, Gold, 2)
                 .outputItems(POWER_THRUSTER_ADVANCED)
                 .addMaterialInfo(true)
                 .save(provider);
@@ -259,6 +261,23 @@ public class MiscRecipeLoader {
                 .inputItems(wireFine, Rhodium, 16)
                 .inputFluids(Titanium.getFluid(L * 8))
                 .outputItems(QUANTUM_BOOTS)
+                .addMaterialInfo(true, true)
+                .save(provider);
+
+        ASSEMBLY_LINE_RECIPES.recipeBuilder("quantum_chestplate_advanced").duration(1000).EUt(VA[LuV])
+                .inputItems(QUANTUM_CHESTPLATE.asItem())
+                .inputItems(HIGH_POWER_INTEGRATED_CIRCUIT, 2)
+                .inputItems(wireFine, NiobiumTitanium, 64)
+                .inputItems(wireGtQuadruple, Osmium, 6)
+                .inputItems(plateDouble, Iridium, 4)
+                .inputItems(GRAVITATION_ENGINE, 2)
+                .inputItems(CustomTags.ZPM_CIRCUITS)
+                .inputItems(plateDense, RhodiumPlatedPalladium, 2)
+                .inputItems(ENERGY_LAPOTRONIC_ORB_CLUSTER)
+                .inputItems(FIELD_GENERATOR_LuV, 2)
+                .inputItems(ELECTRIC_MOTOR_LuV, 2)
+                .inputItems(screw, HSSS, 8)
+                .outputItems(QUANTUM_CHESTPLATE_ADVANCED)
                 .addMaterialInfo(true, true)
                 .save(provider);
 
@@ -364,13 +383,13 @@ public class MiscRecipeLoader {
 
         // Dyed Lens Decomposition
         for (ItemEntry<Item> item : GLASS_LENSES.values()) {
-            EXTRACTOR_RECIPES.recipeBuilder(item.getId().withPrefix("extract_")).EUt(VA[LV]).duration(15)
+            EXTRACTOR_RECIPES.recipeBuilder("extract_" + item.get()).EUt(VA[LV]).duration(15)
                     .inputItems(item)
                     .outputFluids(Glass.getFluid(108))
                     .category(GTRecipeCategories.EXTRACTOR_RECYCLING)
                     .save(provider);
 
-            MACERATOR_RECIPES.recipeBuilder(item.getId().withPrefix("macerate_")).EUt(VA[LV]).duration(15)
+            MACERATOR_RECIPES.recipeBuilder("macerate_" + item.get()).EUt(VA[LV]).duration(15)
                     .inputItems(item)
                     .outputItems(dustSmall, Glass, 3)
                     .category(GTRecipeCategories.MACERATOR_RECYCLING)
@@ -382,7 +401,6 @@ public class MiscRecipeLoader {
                 .inputItems(dust, Glass, 2)
                 .notConsumable(SHAPE_MOLD_PLATE)
                 .outputItems(plate, Glass)
-                .category(GTRecipeCategories.INGOT_MOLDING)
                 .duration(40).EUt(6).save(provider);
 
         // Dyed Lens Recipes
@@ -391,10 +409,9 @@ public class MiscRecipeLoader {
         final int dyeAmount = 288;
 
         // skip white lens
-        for (DyeColor color : DyeColor.values()) {
-            if (color == DyeColor.WHITE) continue;
-            builder.copy(color.getName() + "_lens").inputFluids(DYE_MATERIALS.get(color).getFluid(dyeAmount))
-                    .outputItems(GLASS_LENSES.get(color))
+        for (int i = 1; i < CHEMICAL_DYES.length; i++) {
+            builder.copy(CHEMICAL_DYES[i].getName() + "_lens").inputFluids(CHEMICAL_DYES[i].getFluid(dyeAmount))
+                    .outputItems(GLASS_LENSES.get(Color.VALUES[i]))
                     .save(provider);
         }
 
@@ -471,10 +488,10 @@ public class MiscRecipeLoader {
                 .duration(100).EUt(VA[LV]).save(provider);
 
         if (!ConfigHolder.INSTANCE.recipes.hardMiscRecipes) {
-            VanillaRecipeHelper.addShapedRecipe(provider, "flour_to_dough", new ItemStack(DOUGH.asItem(), 8),
+            VanillaRecipeHelper.addShapedRecipe(provider, "flour_to_dough", new ItemStack(DOUGH, 8),
                     "FFF", "FWF", "FFF",
                     'F', CustomTags.WHEAT_GRAINS,
-                    'W', Water.value().getBucket());
+                    'W', Water.getBucket());
 
             MIXER_RECIPES.recipeBuilder("flour_to_dough")
                     .inputItems(CustomTags.WHEAT_GRAINS, 2)
@@ -506,10 +523,10 @@ public class MiscRecipeLoader {
                     'M', new FluidContainerIngredient(Milk.getFluidTag(), 1000),
                     'D', CustomTags.DOUGHS);
         } else {
-            VanillaRecipeHelper.addShapedRecipe(provider, "flour_to_dough", new ItemStack(DOUGH.asItem(), 4),
+            VanillaRecipeHelper.addShapedRecipe(provider, "flour_to_dough", new ItemStack(DOUGH, 4),
                     "FFF", "FWF", "FFF",
                     'F', CustomTags.WHEAT_GRAINS,
-                    'W', Water.value().getBucket());
+                    'W', Water.getBucket());
 
             MIXER_RECIPES.recipeBuilder("flour_to_dough")
                     .inputItems(CustomTags.WHEAT_GRAINS, 4)
@@ -606,16 +623,5 @@ public class MiscRecipeLoader {
                 .inputItems(Blocks.CHISELED_BOOKSHELF.asItem())
                 .outputItems(dust, Wood, 6)
                 .duration(100).EUt(2).save(provider);
-
-        // Lazurite and Sodalite to dye
-        VanillaRecipeHelper.addShapelessRecipe(provider, "lazurite_to_dye", new ItemStack(Items.BLUE_DYE),
-                new MaterialEntry(gem, Lazurite));
-        VanillaRecipeHelper.addShapelessRecipe(provider, "sodalite_to_dye", new ItemStack(Items.BLUE_DYE),
-                new MaterialEntry(gem, Sodalite));
-
-        POLARIZER_RECIPES.recipeBuilder("magnetize_golden_carrot")
-                .inputItems(Items.GOLDEN_CARROT)
-                .outputItems(MAGNETIC_GOLDEN_CARROT)
-                .duration(100).EUt(8).save(provider);
     }
 }

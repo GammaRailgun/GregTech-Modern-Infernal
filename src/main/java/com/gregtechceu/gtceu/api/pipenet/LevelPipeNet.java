@@ -4,7 +4,6 @@ import com.gregtechceu.gtceu.utils.GTUtil;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -24,14 +23,14 @@ public abstract class LevelPipeNet<NodeDataType, T extends PipeNet<NodeDataType>
         this.serverLevel = serverLevel;
     }
 
-    public LevelPipeNet(ServerLevel serverLevel, CompoundTag tag, HolderLookup.Provider provider) {
+    public LevelPipeNet(ServerLevel serverLevel, CompoundTag tag) {
         this(serverLevel);
         this.pipeNets = new ArrayList<>();
         ListTag allEnergyNets = tag.getList("PipeNets", Tag.TAG_COMPOUND);
         for (int i = 0; i < allEnergyNets.size(); i++) {
             CompoundTag pNetTag = allEnergyNets.getCompound(i);
             T pipeNet = createNetInstance();
-            pipeNet.deserializeNBT(provider, pNetTag);
+            pipeNet.deserializeNBT(pNetTag);
             addPipeNetSilently(pipeNet);
         }
         init();
@@ -68,8 +67,6 @@ public abstract class LevelPipeNet<NodeDataType, T extends PipeNet<NodeDataType>
             myPipeNet.addNode(nodePos, node);
             addPipeNet(myPipeNet);
             setDirty();
-        } else {
-            myPipeNet.onPipeConnectionsUpdate();
         }
     }
 
@@ -141,10 +138,10 @@ public abstract class LevelPipeNet<NodeDataType, T extends PipeNet<NodeDataType>
     protected abstract T createNetInstance();
 
     @Override
-    public CompoundTag save(CompoundTag compound, HolderLookup.Provider provider) {
+    public CompoundTag save(CompoundTag compound) {
         ListTag allPipeNets = new ListTag();
         for (T pipeNet : pipeNets) {
-            CompoundTag pNetTag = pipeNet.serializeNBT(provider);
+            CompoundTag pNetTag = pipeNet.serializeNBT();
             allPipeNets.add(pNetTag);
         }
         compound.put("PipeNets", allPipeNets);

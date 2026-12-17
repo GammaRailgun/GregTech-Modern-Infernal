@@ -1,5 +1,8 @@
 {
-  "gtceu": {
+  "ldlib": {
+    "emissive": true
+  },
+  "shimmer": {
     "bloom": true
   }
 }

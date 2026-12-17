@@ -1,6 +1,5 @@
 package com.gregtechceu.gtceu.common.machine.trait;
 
-import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
@@ -9,17 +8,15 @@ import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.data.worldgen.bedrockore.BedrockOreVeinSavedData;
 import com.gregtechceu.gtceu.api.data.worldgen.bedrockore.OreVeinWorldEntry;
 import com.gregtechceu.gtceu.api.data.worldgen.bedrockore.WeightedMaterial;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.common.machine.multiblock.electric.BedrockOreMinerMachine;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder;
 import com.gregtechceu.gtceu.utils.GTUtil;
 
 import net.minecraft.core.SectionPos;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 
@@ -36,18 +33,13 @@ public class BedrockOreMinerLogic extends RecipeLogic {
     @Nullable
     private List<WeightedMaterial> veinMaterials;
 
-    public BedrockOreMinerLogic() {
-        super();
+    public BedrockOreMinerLogic(BedrockOreMinerMachine machine) {
+        super(machine);
     }
 
     @Override
     public BedrockOreMinerMachine getMachine() {
         return (BedrockOreMinerMachine) super.getMachine();
-    }
-
-    @Override
-    protected List<Class<?>> validMachineClasses() {
-        return List.of(BedrockOreMinerMachine.class);
     }
 
     @Override
@@ -67,7 +59,7 @@ public class BedrockOreMinerLogic extends RecipeLogic {
             }
             var match = getOreMinerRecipe();
             if (match != null) {
-                if (RecipeHelper.matchContents(getMachine(), match).isSuccess()) {
+                if (RecipeHelper.matchContents(this.machine, match).isSuccess()) {
                     setupRecipe(match);
                 }
             }
@@ -80,18 +72,28 @@ public class BedrockOreMinerLogic extends RecipeLogic {
             WeightedMaterial wm = GTUtil.getRandomItem(serverLevel.random, veinMaterials);
             if (wm == null) return null;
             Material material = wm.material();
-            var bedrockOrePrefixKey = ResourceKey.create(GTRegistries.Keys.TAG_PREFIX,
-                    GTCEu.id(ConfigHolder.INSTANCE.machines.bedrockOreDropTagPrefix));
-            ItemStack stack = ChemicalHelper.get(GTRegistries.TAG_PREFIXES.getOrThrow(bedrockOrePrefixKey),
+            ItemStack stack = ChemicalHelper.get(TagPrefix.get(ConfigHolder.INSTANCE.machines.bedrockOreDropTagPrefix),
                     material, getOreToProduce());
-            // backup 1: crushed; if raw ore doesn't exist
-            if (stack.isEmpty()) stack = ChemicalHelper.get(TagPrefix.crushed, material, getOreToProduce());
-            // backup 2: gem; if crushed ore doesn't exist
-            if (stack.isEmpty()) stack = ChemicalHelper.get(TagPrefix.gem, material, getOreToProduce());
-            // backup 3: normal ore; if gem doesn't exist.
-            if (stack.isEmpty()) stack = ChemicalHelper.get(TagPrefix.ore, material, getOreToProduce());
-            // backup 4: fallback to dust
-            if (stack.isEmpty()) stack = ChemicalHelper.get(TagPrefix.dust, material, getOreToProduce());
+            if (stack.isEmpty()) stack = ChemicalHelper.get(TagPrefix.crushed, material, getOreToProduce()); // backup
+                                                                                                             // 1:
+                                                                                                             // crushed;
+                                                                                                             // if raw
+                                                                                                             // ore
+                                                                                                             // doesn't
+                                                                                                             // exist
+            if (stack.isEmpty()) stack = ChemicalHelper.get(TagPrefix.gem, material, getOreToProduce()); // backup 2:
+                                                                                                         // gem; if
+                                                                                                         // crushed ore
+                                                                                                         // doesn't
+                                                                                                         // exist
+            if (stack.isEmpty()) stack = ChemicalHelper.get(TagPrefix.ore, material, getOreToProduce()); // backup 3:
+                                                                                                         // normal ore;
+                                                                                                         // if gem
+                                                                                                         // doesn't
+                                                                                                         // exist.
+            if (stack.isEmpty()) stack = ChemicalHelper.get(TagPrefix.dust, material, getOreToProduce()); // backup 4:
+                                                                                                          // fallback to
+                                                                                                          // dust
             if (stack.isEmpty()) {
                 return null;
             }
@@ -99,7 +101,7 @@ public class BedrockOreMinerLogic extends RecipeLogic {
                     .duration(MAX_PROGRESS)
                     .EUt(GTValues.VA[getMachine().getEnergyTier()])
                     .outputItems(stack)
-                    .build();
+                    .buildRawRecipe();
             if (RecipeHelper.matchContents(getMachine(), recipe).isSuccess()) {
                 return recipe;
             }
@@ -110,7 +112,7 @@ public class BedrockOreMinerLogic extends RecipeLogic {
     private int getOreToProduce(OreVeinWorldEntry entry) {
         var definition = entry.getDefinition();
         if (definition != null) {
-            int depletedYield = definition.value().depletedYield();
+            int depletedYield = definition.depletedYield();
             int regularYield = entry.getOreYield();
             int remainingOperations = entry.getOperationsRemaining();
 
@@ -137,15 +139,15 @@ public class BedrockOreMinerLogic extends RecipeLogic {
 
     @Override
     public void onRecipeFinish() {
-        getMachine().afterWorking();
+        machine.afterWorking();
         if (lastRecipe != null) {
-            RecipeHelper.handleRecipeIO(getMachine(), lastRecipe, IO.OUT, this.chanceCaches);
+            RecipeHelper.handleRecipeIO(this.machine, lastRecipe, IO.OUT, this.chanceCaches);
         }
         depleteVein();
         // try it again
         var match = getOreMinerRecipe();
         if (match != null) {
-            if (RecipeHelper.matchContents(getMachine(), match).isSuccess()) {
+            if (RecipeHelper.matchContents(this.machine, match).isSuccess()) {
                 setupRecipe(match);
                 return;
             }
@@ -176,10 +178,10 @@ public class BedrockOreMinerLogic extends RecipeLogic {
     }
 
     private int getChunkX() {
-        return SectionPos.blockToSectionCoord(getMachine().getBlockPos().getX());
+        return SectionPos.blockToSectionCoord(getMachine().getPos().getX());
     }
 
     private int getChunkZ() {
-        return SectionPos.blockToSectionCoord(getMachine().getBlockPos().getZ());
+        return SectionPos.blockToSectionCoord(getMachine().getPos().getZ());
     }
 }

@@ -1,23 +1,18 @@
 package com.gregtechceu.gtceu.utils;
 
-import com.gregtechceu.gtceu.config.ConfigHolder;
-
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.contents.PlainTextContents;
 
 import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4fc;
-import org.joml.Options;
-import org.joml.Runtime;
 
 import java.math.BigInteger;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
@@ -32,7 +27,6 @@ public class FormattingUtil {
     public static final DecimalFormat DECIMAL_FORMAT_2F = new DecimalFormat("#,##0.##");
     public static final DecimalFormat DECIMAL_FORMAT_SIC = new DecimalFormat("0E00");
     public static final DecimalFormat DECIMAL_FORMAT_SIC_2F = new DecimalFormat("0.00E00");
-    public static final HexFormat HEX_FORMAT = HexFormat.of().withUpperCase();
 
     private static final int SMALL_DOWN_NUMBER_BASE = '\u2080';
     private static final int SMALL_UP_NUMBER_BASE = '\u2070';
@@ -81,7 +75,7 @@ public class FormattingUtil {
      *
      * @param string Any string with ASCII characters.
      * @return A string that is all lowercase, with underscores inserted before word/number boundaries:
-     *
+     * 
      *         <pre>
      *         <br>{@code "maragingSteel300" -> "maraging_steel_300"}
      *         <br>{@code "gtceu:maraging_steel_300" -> "gtceu:maraging_steel_300"}
@@ -107,6 +101,15 @@ public class FormattingUtil {
     }
 
     /**
+     * @deprecated use {@link FormattingUtil#toLowerCaseUnderscore(String) toLowerCaseUnderscore} instead.
+     */
+    @ApiStatus.Obsolete(since = "7.0.0")
+    @Deprecated(since = "7.0.0")
+    public static String toLowerCaseUnder(String string) {
+        return toLowerCaseUnderscore(string);
+    }
+
+    /**
      * Check if {@code string} has any uppercase characters.
      *
      * @param string the string to check
@@ -123,8 +126,8 @@ public class FormattingUtil {
     /**
      * apple_orange.juice => Apple Orange (Juice)
      */
-    public static String toEnglishName(String internalName) {
-        return Arrays.stream(internalName.toLowerCase(Locale.ROOT).split("_"))
+    public static String toEnglishName(Object internalName) {
+        return Arrays.stream(internalName.toString().toLowerCase(Locale.ROOT).split("_"))
                 .map(StringUtils::capitalize)
                 .collect(Collectors.joining(" "));
     }
@@ -162,7 +165,7 @@ public class FormattingUtil {
         for (int i = 0; i < string.length(); i++) {
             if (string.charAt(i) == '_')
                 continue;
-            if (i != 0 && string.charAt(i - 1) == '_') {
+            if (i == 0 || string.charAt(i - 1) == '_') {
                 result.append(Character.toUpperCase(string.charAt(i)));
             } else {
                 result.append(string.charAt(i));
@@ -249,17 +252,6 @@ public class FormattingUtil {
         return formatNumberReadable(mB, true, DECIMAL_FORMAT_2F, "B");
     }
 
-    public static String formatTime(long ticks) {
-        long sec = ticks / 20;
-        String out = "";
-        if (sec == 0) out = (ticks % 20) + "t" + out;
-        if (sec >= 1) out = (sec % 60) + "s " + out;
-        if (sec >= 60) out = ((sec / 60) % 60) + "m " + out;
-        if (sec >= 3600) out = ((sec / 3600) % 24) + "h " + out;
-        if (sec >= 24 * 3600) out = (sec / (3600 * 24)) + "d " + out;
-        return out;
-    }
-
     @NotNull
     public static String formatNumber2Places(float number) {
         return DECIMAL_FORMAT_2F.format(number);
@@ -283,54 +275,6 @@ public class FormattingUtil {
     }
 
     private static boolean isEmptyComponent(Component component) {
-        return component.getContents() == PlainTextContents.EMPTY && component.getSiblings().isEmpty();
+        return component.getContents() == ComponentContents.EMPTY && component.getSiblings().isEmpty();
     }
-
-    public static String formatTemperature(int temperature) {
-        if (ConfigHolder.INSTANCE.client.temperaturesInCelsius)
-            return formatNumbers(temperature - 273) + " °C";
-        else return formatNumbers(temperature) + " K";
-    }
-
-    /**
-     * Return a single-line string representation of {@code matrix} using JOML's number formatting.
-     *
-     * @return the string representation
-     */
-    public static String matrixToSingleLineString(Matrix4fc matrix) {
-        String str = matrixToSingleLineString(matrix, Options.NUMBER_FORMAT);
-        StringBuilder res = new StringBuilder();
-        int eIndex = Integer.MIN_VALUE;
-
-        for (int i = 0; i < str.length(); i++) {
-            char c = str.charAt(i);
-            if (c == 'E') {
-                eIndex = i;
-            } else if (c == ' ' && eIndex == i - 1) {
-                // workaround Java 1.4 DecimalFormat bug
-                res.append('+');
-                continue;
-            } else if (Character.isDigit(c) && eIndex == i - 1) {
-                res.append('+');
-            }
-            res.append(c);
-        }
-        return res.toString();
-    }
-
-    /**
-     * Return a single-line string representation of this matrix by formatting the matrix
-     * elements with the given {@link NumberFormat}.
-     *
-     * @param formatter the {@link NumberFormat} used to format the matrix values with
-     * @return the string representation
-     */
-    // spotless:off
-    public static String matrixToSingleLineString(Matrix4fc matrix, NumberFormat formatter) {
-        return "{ [" + Runtime.format(matrix.m00(), formatter) + " " + Runtime.format(matrix.m10(), formatter) + " " + Runtime.format(matrix.m20(), formatter) + " " + Runtime.format(matrix.m30(), formatter) + "]. "
-                + "[" + Runtime.format(matrix.m01(), formatter) + " " + Runtime.format(matrix.m11(), formatter) + " " + Runtime.format(matrix.m21(), formatter) + " " + Runtime.format(matrix.m31(), formatter) + "], "
-                + "[" + Runtime.format(matrix.m02(), formatter) + " " + Runtime.format(matrix.m12(), formatter) + " " + Runtime.format(matrix.m22(), formatter) + " " + Runtime.format(matrix.m32(), formatter) + "]. "
-                + "[" + Runtime.format(matrix.m03(), formatter) + " " + Runtime.format(matrix.m13(), formatter) + " " + Runtime.format(matrix.m23(), formatter) + " " + Runtime.format(matrix.m33(), formatter) + "] }";
-    }
-    // spotless:on
 }

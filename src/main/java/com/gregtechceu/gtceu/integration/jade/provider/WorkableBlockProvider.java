@@ -20,7 +20,6 @@ import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
 import snownee.jade.api.ui.BoxStyle;
-import snownee.jade.api.ui.IElementHelper;
 
 public class WorkableBlockProvider extends CapabilityBlockProvider<IWorkable> {
 
@@ -40,7 +39,7 @@ public class WorkableBlockProvider extends CapabilityBlockProvider<IWorkable> {
         data.putInt("Progress", capability.getProgress());
         data.putInt("MaxProgress", capability.getMaxProgress());
         // Check if IWorkable is a research station and add flag to data
-        if (capability instanceof ResearchStationMachine) {
+        if (capability instanceof ResearchStationMachine rsm) {
             data.putBoolean("Research", true);
         }
     }
@@ -61,13 +60,11 @@ public class WorkableBlockProvider extends CapabilityBlockProvider<IWorkable> {
             text = Component.translatable("gtceu.jade.progress_computation", current, max);
 
             tooltip.add(
-                    IElementHelper.get().progress(
+                    tooltip.getElementHelper().progress(
                             getProgress(currentProgress, maxProgress),
                             text,
-                            IElementHelper.get().progressStyle().color(0xFF006D6A).textColor(-1),
-                            Util.make(BoxStyle.GradientBorder.DEFAULT_NESTED_BOX,
-                                    style -> style.borderColor = new int[] { 0xFF555555, 0xFF555555, 0xFF555555,
-                                            0xFF555555 }),
+                            tooltip.getElementHelper().progressStyle().color(0xFF006D6A).textColor(-1),
+                            Util.make(BoxStyle.DEFAULT, style -> style.borderColor = 0xFF555555),
                             true));
             return;
         }
@@ -82,13 +79,11 @@ public class WorkableBlockProvider extends CapabilityBlockProvider<IWorkable> {
         if (maxProgress > 0) {
             int color = capData.getBoolean("WorkingEnabled") ? 0xFF4CBB17 : 0xFFBB1C28;
             tooltip.add(
-                    IElementHelper.get().progress(
+                    tooltip.getElementHelper().progress(
                             getProgress(currentProgress, maxProgress),
                             text,
-                            IElementHelper.get().progressStyle().color(color).textColor(-1),
-                            Util.make(BoxStyle.GradientBorder.DEFAULT_NESTED_BOX,
-                                    style -> style.borderColor = new int[] { 0xFF555555, 0xFF555555, 0xFF555555,
-                                            0xFF555555 }),
+                            tooltip.getElementHelper().progressStyle().color(color).textColor(-1),
+                            Util.make(BoxStyle.DEFAULT, style -> style.borderColor = 0xFF555555),
                             true));
         }
     }

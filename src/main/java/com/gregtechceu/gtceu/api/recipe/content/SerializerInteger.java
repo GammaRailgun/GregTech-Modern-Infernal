@@ -1,7 +1,9 @@
 package com.gregtechceu.gtceu.api.recipe.content;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import org.apache.commons.lang3.math.NumberUtils;
 
@@ -12,13 +14,23 @@ public class SerializerInteger implements IContentSerializer<Integer> {
     private SerializerInteger() {}
 
     @Override
-    public void toNetwork(RegistryFriendlyByteBuf buf, Integer content) {
+    public void toNetwork(FriendlyByteBuf buf, Integer content) {
         buf.writeInt(content);
     }
 
     @Override
-    public Integer fromNetwork(RegistryFriendlyByteBuf buf) {
+    public Integer fromNetwork(FriendlyByteBuf buf) {
         return buf.readInt();
+    }
+
+    @Override
+    public Integer fromJson(JsonElement json) {
+        return json.getAsInt();
+    }
+
+    @Override
+    public JsonElement toJson(Integer content) {
+        return new JsonPrimitive(content);
     }
 
     @Override

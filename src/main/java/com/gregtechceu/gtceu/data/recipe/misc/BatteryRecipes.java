@@ -1,12 +1,15 @@
 package com.gregtechceu.gtceu.data.recipe.misc;
 
+import com.gregtechceu.gtceu.api.data.chemical.material.MarkerMaterials.Color;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.machine.multiblock.CleanroomType;
 import com.gregtechceu.gtceu.common.data.GTBlocks;
 import com.gregtechceu.gtceu.data.recipe.CustomTags;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
+
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
@@ -16,13 +19,13 @@ import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.*;
 
 public class BatteryRecipes {
 
-    public static void init(RecipeOutput provider) {
+    public static void init(Consumer<FinishedRecipe> provider) {
         standardBatteries(provider);
         gemBatteries(provider);
         batteryBlocks(provider);
     }
 
-    private static void standardBatteries(RecipeOutput provider) {
+    private static void standardBatteries(Consumer<FinishedRecipe> provider) {
         // Tantalum Battery (since it doesn't fit elsewhere)
         ASSEMBLER_RECIPES.recipeBuilder("tantalum_capacitor")
                 .inputItems(dust, Tantalum)
@@ -249,7 +252,7 @@ public class BatteryRecipes {
                 .outputItems(BATTERY_HULL_LARGE_NAQUADRIA).save(provider);
     }
 
-    private static void gemBatteries(RecipeOutput provider) {
+    private static void gemBatteries(Consumer<FinishedRecipe> provider) {
         // Energy Crystal
         MIXER_RECIPES.recipeBuilder("energium_dust")
                 .inputItems(dust, Redstone, 5)
@@ -323,7 +326,7 @@ public class BatteryRecipes {
         // Lapotronic Energy Orb
         LASER_ENGRAVER_RECIPES.recipeBuilder("engraved_lapotron_chip")
                 .inputItems(LAPOTRON_CRYSTAL)
-                .notConsumable(CustomTags.BLUE_LENS)
+                .notConsumable(lens, Color.Blue)
                 .outputItems(ENGRAVED_LAPOTRON_CHIP, 3)
                 .cleanroom(CleanroomType.CLEANROOM)
                 .duration(256).EUt(VA[HV]).save(provider);
@@ -432,7 +435,7 @@ public class BatteryRecipes {
                 .EUt(300000).duration(2000).save(provider);
     }
 
-    private static void batteryBlocks(RecipeOutput provider) {
+    private static void batteryBlocks(Consumer<FinishedRecipe> provider) {
         // Empty Tier I
         ASSEMBLER_RECIPES.recipeBuilder("empty_tier_1_battery")
                 .inputItems(frameGt, Ultimet)

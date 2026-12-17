@@ -5,54 +5,70 @@ import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
 import com.gregtechceu.gtceu.api.capability.IElectricItem;
 import com.gregtechceu.gtceu.api.item.armor.ArmorLogicSuite;
 import com.gregtechceu.gtceu.api.item.armor.ArmorUtils;
-import com.gregtechceu.gtceu.api.item.datacomponents.GTArmor;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
-import com.gregtechceu.gtceu.data.lang.LangUtils;
-import com.gregtechceu.gtceu.utils.input.SyncedKeyMappings;
+import com.gregtechceu.gtceu.utils.input.KeyBind;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 public class Jetpack extends ArmorLogicSuite implements IJetpack {
 
+    @OnlyIn(Dist.CLIENT)
+    protected ArmorUtils.ModularHUD HUD;
+
     public Jetpack(int energyPerUse, long capacity, int tier) {
         super(energyPerUse, capacity, tier, ArmorItem.Type.CHESTPLATE);
+        if (GTCEu.isClientSide() && this.shouldDrawHUD()) {
+            // noinspection NewExpressionSideOnly
+            HUD = new ArmorUtils.ModularHUD();
+        }
     }
 
     @Override
-    public void onArmorTick(Level world, Player player, ItemStack stack) {
-        GTArmor.Mutable data = stack.getOrDefault(GTDataComponents.ARMOR_DATA, GTArmor.EMPTY).toMutable();
-        byte toggleTimer = data.toggleTimer();
-        boolean hoverMode = updateHoverMode(player, stack, data.hover(), false);
-        boolean jetpackEnabled = IJetpack.isEngineEnabled(stack);
+    public void onArmorTick(Level world, Player player, @NotNull ItemStack item) {
+        IElectricItem cont = GTCapabilityHelper.getElectricItem(item);
+        if (cont == null) {
+            return;
+        }
+
+        CompoundTag data = item.getOrCreateTag();
+        // Assume no tags exist if we don't see the enabled tag
+        if (!data.contains("enabled")) {
+            data.putBoolean("enabled", true);
+            data.putBoolean("hover", false);
+            data.putByte("toggleTimer", (byte) 0);
+        }
+
+        boolean jetpackEnabled = data.getBoolean("enabled");
+        boolean hoverMode = data.getBoolean("hover");
+        byte toggleTimer = data.getByte("toggleTimer");
 
         String messageKey = null;
         if (toggleTimer == 0) {
-            if (SyncedKeyMappings.JETPACK_ENABLE.isKeyDown(player)) {
+            if (KeyBind.JETPACK_ENABLE.isKeyDown(player)) {
                 jetpackEnabled = !jetpackEnabled;
-                IJetpack.setEngineEnabled(stack, jetpackEnabled);
-                messageKey = LangUtils.enabledBoolean("armor.gtceu.jetpack.flight", jetpackEnabled);
-                data.enabled(jetpackEnabled);
-            } else if (SyncedKeyMappings.ARMOR_HOVER.isKeyDown(player)) {
-                hoverMode = updateHoverMode(player, stack, hoverMode, true);
-                messageKey = LangUtils.enabledBoolean("armor.gtceu.jetpack.hover", hoverMode);
-                data.hover(hoverMode);
+                messageKey = "metaarmor.jetpack.flight." + (jetpackEnabled ? "enable" : "disable");
+                data.putBoolean("enabled", jetpackEnabled);
+            } else if (KeyBind.ARMOR_HOVER.isKeyDown(player)) {
+                hoverMode = !hoverMode;
+                messageKey = "metaarmor.jetpack.hover." + (hoverMode ? "enable" : "disable");
+                data.putBoolean("hover", hoverMode);
             }
 
             if (messageKey != null) {
@@ -62,15 +78,13 @@ public class Jetpack extends ArmorLogicSuite implements IJetpack {
         }
 
         if (toggleTimer > 0) toggleTimer--;
-        data.toggleTimer(toggleTimer);
-        data.hover(hoverMode);
+        data.putByte("toggleTimer", toggleTimer);
 
-        stack.set(GTDataComponents.ARMOR_DATA, data.toImmutable());
-        performFlying(player, jetpackEnabled, hoverMode, stack);
+        performFlying(player, jetpackEnabled, hoverMode, item);
     }
 
     @Override
-    public boolean canUseEnergy(ItemStack stack, int amount) {
+    public boolean canUseEnergy(@NotNull ItemStack stack, int amount) {
         IElectricItem container = getIElectricItem(stack);
         if (container == null)
             return false;
@@ -78,15 +92,15 @@ public class Jetpack extends ArmorLogicSuite implements IJetpack {
     }
 
     @Override
-    public void drainEnergy(ItemStack stack, int amount) {
+    public void drainEnergy(@NotNull ItemStack stack, int amount) {
         IElectricItem container = getIElectricItem(stack);
         if (container == null)
             return;
-        container.discharge(amount, container.getTier(), true, false, false);
+        container.discharge(amount, tier, true, false, false);
     }
 
     @Override
-    public boolean hasEnergy(ItemStack stack) {
+    public boolean hasEnergy(@NotNull ItemStack stack) {
         IElectricItem container = getIElectricItem(stack);
         if (container == null)
             return false;
@@ -94,13 +108,12 @@ public class Jetpack extends ArmorLogicSuite implements IJetpack {
     }
 
     @Nullable
-    private static IElectricItem getIElectricItem(ItemStack stack) {
+    private static IElectricItem getIElectricItem(@NotNull ItemStack stack) {
         return GTCapabilityHelper.getElectricItem(stack);
     }
 
     @Override
-    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity,
-                                            EquipmentSlot slot, ArmorMaterial.Layer layer) {
+    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
         return GTCEu.id("textures/armor/jetpack.png");
     }
 
@@ -114,40 +127,43 @@ public class Jetpack extends ArmorLogicSuite implements IJetpack {
 
     @OnlyIn(Dist.CLIENT)
     @Override
-    public void drawHUD(ItemStack item, ArmorUtils.ModularHUD hud, GuiGraphics guiGraphics) {
-        addCapacityHUD(item, hud);
-
-        GTArmor data = item.get(GTDataComponents.ARMOR_DATA);
+    public void drawHUD(ItemStack item, GuiGraphics guiGraphics) {
+        addCapacityHUD(item, this.HUD);
+        CompoundTag data = item.getTag();
         if (data != null) {
-            Component status = IJetpack.isEngineEnabled(item) ?
-                    Component.translatable("hud.gtceu.armor.status.enabled") :
-                    Component.translatable("hud.gtceu.armor.status.disabled");
-            Component result = Component.translatable("hud.gtceu.armor.engine_enabled", status);
-            hud.newLine(result);
-
-            status = data.hover() ?
-                    Component.translatable("hud.gtceu.armor.status.enabled") :
-                    Component.translatable("hud.gtceu.armor.status.disabled");
-            result = Component.translatable("hud.gtceu.armor.hover_mode", status);
-            hud.newLine(result);
+            if (data.contains("enabled")) {
+                Component status = (data.getBoolean("enabled") ?
+                        Component.translatable("metaarmor.hud.status.enabled") :
+                        Component.translatable("metaarmor.hud.status.disabled"));
+                Component result = Component.translatable("metaarmor.hud.engine_enabled", status);
+                this.HUD.newString(result);
+            }
+            if (data.contains("hover")) {
+                Component status = (data.getBoolean("hover") ? Component.translatable("metaarmor.hud.status.enabled") :
+                        Component.translatable("metaarmor.hud.status.disabled"));
+                Component result = Component.translatable("metaarmor.hud.hover_mode", status);
+                this.HUD.newString(result);
+            }
         }
+        this.HUD.draw(guiGraphics);
+        this.HUD.reset();
     }
 
     @Override
     public void addInfo(ItemStack itemStack, List<Component> lines) {
         super.addInfo(itemStack, lines);
-        GTArmor data = itemStack.get(GTDataComponents.ARMOR_DATA);
-        if (data != null) {
-            Component state = IJetpack.isEngineEnabled(itemStack) ?
-                    Component.translatable("hud.gtceu.armor.status.enabled") :
-                    Component.translatable("hud.gtceu.armor.status.disabled");
-            lines.add(Component.translatable("hud.gtceu.armor.engine_enabled", state));
+        CompoundTag data = itemStack.getOrCreateTag();
 
-            state = Component.translatable("hud.gtceu.armor.status.disabled");
-            if (data.hover())
-                state = Component.translatable("hud.gtceu.armor.status.enabled");
-            lines.add(Component.translatable("hud.gtceu.armor.hover_mode", state));
-        }
+        Component state;
+        boolean enabled = !data.contains("enabled") || data.getBoolean("enabled");
+        state = enabled ? Component.translatable("metaarmor.hud.status.enabled") :
+                Component.translatable("metaarmor.hud.status.disabled");
+        lines.add(Component.translatable("metaarmor.hud.engine_enabled", state));
+
+        boolean hover = data.contains("hover") && data.getBoolean("hover");
+        state = hover ? Component.translatable("metaarmor.hud.status.enabled") :
+                Component.translatable("metaarmor.hud.status.disabled");
+        lines.add(Component.translatable("metaarmor.hud.hover_mode", state));
     }
 
     @Override

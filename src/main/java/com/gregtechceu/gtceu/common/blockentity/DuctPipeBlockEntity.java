@@ -3,10 +3,11 @@ package com.gregtechceu.gtceu.common.blockentity;
 import com.gregtechceu.gtceu.api.blockentity.PipeBlockEntity;
 import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
 import com.gregtechceu.gtceu.api.capability.IHazardParticleContainer;
+import com.gregtechceu.gtceu.api.capability.forge.GTCapability;
 import com.gregtechceu.gtceu.api.data.medicalcondition.MedicalCondition;
-import com.gregtechceu.gtceu.api.machine.MetaMachine;
-import com.gregtechceu.gtceu.common.machine.trait.hazard.EnvironmentalHazardCleanerTrait;
-import com.gregtechceu.gtceu.common.machine.trait.hazard.EnvironmentalHazardEmitterTrait;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.machine.feature.IEnvironmentalHazardCleaner;
+import com.gregtechceu.gtceu.api.machine.feature.IEnvironmentalHazardEmitter;
 import com.gregtechceu.gtceu.common.pipelike.duct.*;
 import com.gregtechceu.gtceu.utils.GTUtil;
 
@@ -15,8 +16,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.util.LazyOptional;
 
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.EnumMap;
@@ -31,18 +36,39 @@ public class DuctPipeBlockEntity extends PipeBlockEntity<DuctPipeType, DuctPipeP
     @Getter
     protected DuctNetHandler defaultHandler;
 
-    public DuctPipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
+    protected DuctPipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
         super(type, pos, blockState);
+    }
+
+    public static DuctPipeBlockEntity create(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
+        return new DuctPipeBlockEntity(type, pos, blockState);
+    }
+
+    public static void onBlockEntityRegister(BlockEntityType<DuctPipeBlockEntity> ductBlockEntityBlockEntityType) {}
+
+    @Override
+    public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
+        if (cap == GTCapability.CAPABILITY_HAZARD_CONTAINER) {
+            if (getLevel().isClientSide())
+                return GTCapability.CAPABILITY_HAZARD_CONTAINER.orEmpty(cap, LazyOptional.of(() -> clientCapability));
+
+            if (handlers.isEmpty()) {
+                initHandlers();
+            }
+            checkNetwork();
+            return GTCapability.CAPABILITY_HAZARD_CONTAINER.orEmpty(cap,
+                    LazyOptional.of(() -> handlers.getOrDefault(side, defaultHandler)));
+        } else if (cap == GTCapability.CAPABILITY_COVERABLE) {
+            return GTCapability.CAPABILITY_COVERABLE.orEmpty(cap, LazyOptional.of(this::getCoverContainer));
+        } else if (cap == GTCapability.CAPABILITY_TOOLABLE) {
+            return GTCapability.CAPABILITY_TOOLABLE.orEmpty(cap, LazyOptional.of(() -> this));
+        }
+        return super.getCapability(cap, side);
     }
 
     @Override
     public boolean canHaveBlockedFaces() {
         return false;
-    }
-
-    public void ensureHandlersInitialized() {
-        if (getHandlers().isEmpty())
-            initHandlers();
     }
 
     public void initHandlers() {
@@ -71,11 +97,11 @@ public class DuctPipeBlockEntity extends PipeBlockEntity<DuctPipeType, DuctPipeP
             return null;
         }
         DuctPipeNet currentPipeNet = this.currentPipeNet.get();
-        if (currentPipeNet != null && currentPipeNet.isValid() && currentPipeNet.containsNode(this.getBlockPos())) {
+        if (currentPipeNet != null && currentPipeNet.isValid() && currentPipeNet.containsNode(getPipePos())) {
             return currentPipeNet;
         }
-        LevelDuctPipeNet worldNet = (LevelDuctPipeNet) getPipeBlock().getWorldPipeNet((ServerLevel) this.getLevel());
-        currentPipeNet = worldNet.getNetFromPos(this.getBlockPos());
+        LevelDuctPipeNet worldNet = (LevelDuctPipeNet) getPipeBlock().getWorldPipeNet((ServerLevel) getPipeLevel());
+        currentPipeNet = worldNet.getNetFromPos(getPipePos());
         if (currentPipeNet != null) {
             this.currentPipeNet = new WeakReference<>(currentPipeNet);
         }
@@ -89,11 +115,11 @@ public class DuctPipeBlockEntity extends PipeBlockEntity<DuctPipeType, DuctPipeP
                 return false;
             }
             BlockPos relative = getBlockPos().relative(side);
-            MetaMachine adjacent = MetaMachine.getMachine(level, relative);
-            return GTCapabilityHelper.getHazardContainer(level, relative, side.getOpposite()) != null ||
-                    (adjacent != null &&
-                            (adjacent.getTrait(EnvironmentalHazardEmitterTrait.class) != null ||
-                                    adjacent.getTrait(EnvironmentalHazardCleanerTrait.class) != null));
+            return GTCapabilityHelper.getHazardContainer(level, relative, side.getOpposite()) !=
+                    null ||
+                    (level.getBlockEntity(relative) instanceof IMachineBlockEntity machineBlockEntity &&
+                            (machineBlockEntity.getMetaMachine() instanceof IEnvironmentalHazardCleaner ||
+                                    machineBlockEntity.getMetaMachine() instanceof IEnvironmentalHazardEmitter));
         }
         return false;
     }

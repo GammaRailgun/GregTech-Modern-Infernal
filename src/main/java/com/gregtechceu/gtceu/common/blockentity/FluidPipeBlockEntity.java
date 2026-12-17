@@ -2,8 +2,8 @@ package com.gregtechceu.gtceu.common.blockentity;
 
 import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.blockentity.PipeBlockEntity;
-import com.gregtechceu.gtceu.api.capability.GTCapability;
 import com.gregtechceu.gtceu.api.capability.ICoverable;
+import com.gregtechceu.gtceu.api.capability.forge.GTCapability;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.cover.CoverBehavior;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.FluidPipeProperties;
@@ -11,45 +11,50 @@ import com.gregtechceu.gtceu.api.fluids.FluidConstants;
 import com.gregtechceu.gtceu.api.fluids.FluidState;
 import com.gregtechceu.gtceu.api.fluids.GTFluid;
 import com.gregtechceu.gtceu.api.fluids.attribute.FluidAttribute;
-import com.gregtechceu.gtceu.api.item.tool.GTToolType;
-import com.gregtechceu.gtceu.api.item.tool.ToolHelper;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
 import com.gregtechceu.gtceu.api.machine.feature.IDataInfoProvider;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
+import com.gregtechceu.gtceu.api.misc.IOFluidHandlerList;
 import com.gregtechceu.gtceu.api.transfer.fluid.CustomFluidTank;
 import com.gregtechceu.gtceu.api.transfer.fluid.IFluidHandlerModifiable;
 import com.gregtechceu.gtceu.common.cover.FluidFilterCover;
 import com.gregtechceu.gtceu.common.cover.PumpCover;
 import com.gregtechceu.gtceu.common.cover.data.ManualIOMode;
-import com.gregtechceu.gtceu.common.item.behavior.PortableScannerBehavior;
+import com.gregtechceu.gtceu.common.item.PortableScannerBehavior;
 import com.gregtechceu.gtceu.common.pipelike.fluidpipe.FluidPipeType;
 import com.gregtechceu.gtceu.common.pipelike.fluidpipe.PipeTankList;
-import com.gregtechceu.gtceu.utils.*;
+import com.gregtechceu.gtceu.utils.EntityDamageUtil;
+import com.gregtechceu.gtceu.utils.FormattingUtil;
+import com.gregtechceu.gtceu.utils.GTTransferUtils;
+import com.gregtechceu.gtceu.utils.GTUtil;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
-import com.mojang.datafixers.util.Pair;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -66,7 +71,6 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
     public byte lastReceivedFrom = 0, oldLastReceivedFrom = 0;
     private PipeTankList pipeTankList;
     private final EnumMap<Direction, PipeTankList> tankLists = new EnumMap<>(Direction.class);
-    @SaveField(nbtKey = "Fluids")
     private CustomFluidTank[] fluidTanks;
     private long timer = 0L;
     private final int offset = GTValues.RNG.nextInt(20);
@@ -75,8 +79,9 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
 
     public FluidPipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
         super(type, pos, blockState);
-        createTanksList();
     }
+
+    public static void onBlockEntityRegister(BlockEntityType<FluidPipeBlockEntity> fluidPipeBlockEntityBlockEntityType) {}
 
     public long getOffsetTimer() {
         return timer + offset;
@@ -118,6 +123,28 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
             }
         }
         return fluid -> true;
+    }
+
+    @NotNull
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction facing) {
+        if (capability == ForgeCapabilities.FLUID_HANDLER) {
+            if (facing != null && isConnected(facing)) {
+                PipeTankList tankList = getTankList(facing);
+                if (tankList == null)
+                    return LazyOptional.empty();
+
+                IOFluidHandlerList list = new IOFluidHandlerList(List.of(tankList), IO.BOTH,
+                        getFluidCapFilter(facing, IO.IN), getFluidCapFilter(facing, IO.OUT));
+                return ForgeCapabilities.FLUID_HANDLER.orEmpty(capability,
+                        LazyOptional.of(() -> list));
+            }
+        } else if (capability == GTCapability.CAPABILITY_COVERABLE) {
+            return GTCapability.CAPABILITY_COVERABLE.orEmpty(capability, LazyOptional.of(this::getCoverContainer));
+        } else if (capability == GTCapability.CAPABILITY_TOOLABLE) {
+            return GTCapability.CAPABILITY_TOOLABLE.orEmpty(capability, LazyOptional.of(() -> this));
+        }
+        return super.getCapability(capability, facing);
     }
 
     public int getCapacityPerTank() {
@@ -171,8 +198,10 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
                 continue;
             }
 
-            IFluidHandler fluidHandler = getLevel().getCapability(Capabilities.FluidHandler.BLOCK,
-                    getBlockPos().relative(facing), facing.getOpposite());
+            BlockEntity neighbor = getNeighbor(facing);
+            if (neighbor == null) continue;
+            IFluidHandler fluidHandler = neighbor.getCapability(ForgeCapabilities.FLUID_HANDLER, facing.getOpposite())
+                    .resolve().orElse(null);
             if (fluidHandler == null) continue;
 
             IFluidHandlerModifiable pipeTank = tank;
@@ -184,8 +213,8 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
                 // Shutter covers return null capability when active, so check here to prevent NPE
                 if (pipeTank == null || checkForPumpCover(cover)) continue;
             } else {
-                ICoverable coverable = getLevel().getCapability(GTCapability.CAPABILITY_COVERABLE,
-                        getBlockPos().relative(facing), facing.getOpposite());
+                ICoverable coverable = neighbor.getCapability(GTCapability.CAPABILITY_COVERABLE, facing.getOpposite())
+                        .resolve().orElse(null);
                 if (coverable != null) {
                     cover = coverable.getCoverAtSide(facing.getOpposite());
                     if (checkForPumpCover(cover)) continue;
@@ -289,7 +318,7 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
                             boolean isShattering, boolean isMelting) {
         // prevent the sound from spamming when filled from anything not a pipe
         if (getOffsetTimer() % 10 == 0) {
-            level.playSound(null, this.getBlockPos(), SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 1.0F);
+            level.playSound(null, this.getPipePos(), SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 1.0F);
         }
 
         if (isLeaking) {
@@ -301,8 +330,8 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
 
             // apply heat damage in area surrounding the pipe
             if (getOffsetTimer() % 20 == 0) {
-                List<LivingEntity> entities = this.getLevel().getEntitiesOfClass(LivingEntity.class,
-                        new AABB(this.getBlockPos()).inflate(2));
+                List<LivingEntity> entities = getPipeLevel().getEntitiesOfClass(LivingEntity.class,
+                        new AABB(getPipePos()).inflate(2));
                 for (LivingEntity entityLivingBase : entities) {
                     EntityDamageUtil.applyTemperatureDamage(entityLivingBase,
                             stack.getFluid().getFluidType().getTemperature(stack),
@@ -317,7 +346,7 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
         }
 
         if (isCorroding) {
-            FluidPipeBlockEntity.spawnParticles(this.getLevel(), this.getBlockPos(), Direction.UP, ParticleTypes.CRIT,
+            FluidPipeBlockEntity.spawnParticles(getPipeLevel(), getPipePos(), Direction.UP, ParticleTypes.CRIT,
                     3 + GTValues.RNG.nextInt(2));
 
             // voids 25%
@@ -325,8 +354,8 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
 
             // apply chemical damage in area surrounding the pipe
             if (getOffsetTimer() % 20 == 0) {
-                List<LivingEntity> entities = this.getLevel().getEntitiesOfClass(LivingEntity.class,
-                        new AABB(this.getBlockPos()).inflate(1));
+                List<LivingEntity> entities = getPipeLevel().getEntitiesOfClass(LivingEntity.class,
+                        new AABB(getPipePos()).inflate(1));
                 for (LivingEntity entityLivingBase : entities) {
                     EntityDamageUtil.applyChemicalDamage(entityLivingBase, 2);
                 }
@@ -335,7 +364,7 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
             // 1/10 chance to void everything and destroy the pipe
             if (GTValues.RNG.nextInt(10) == 0) {
                 stack.setAmount(0);
-                level.removeBlock(this.getBlockPos(), false);
+                level.removeBlock(getPipePos(), false);
             }
         }
 
@@ -353,8 +382,8 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
 
             // apply heat damage in area surrounding the pipe
             if (isMelting && getOffsetTimer() % 20 == 0) {
-                List<LivingEntity> entities = this.getLevel().getEntitiesOfClass(LivingEntity.class,
-                        new AABB(this.getBlockPos()).inflate(2));
+                List<LivingEntity> entities = getPipeLevel().getEntitiesOfClass(LivingEntity.class,
+                        new AABB(getPipePos()).inflate(2));
                 for (LivingEntity entityLivingBase : entities) {
                     EntityDamageUtil.applyTemperatureDamage(entityLivingBase,
                             stack.getFluid().getFluidType().getTemperature(stack),
@@ -378,8 +407,8 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
 
             // apply frost damage in area surrounding the pipe
             if (getOffsetTimer() % 20 == 0) {
-                List<LivingEntity> entities = this.getLevel().getEntitiesOfClass(LivingEntity.class,
-                        new AABB(this.getBlockPos()).inflate(2));
+                List<LivingEntity> entities = getPipeLevel().getEntitiesOfClass(LivingEntity.class,
+                        new AABB(getPipePos()).inflate(2));
                 for (LivingEntity entityLivingBase : entities) {
                     EntityDamageUtil.applyTemperatureDamage(entityLivingBase,
                             stack.getFluid().getFluidType().getTemperature(stack),
@@ -399,6 +428,11 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
         if (facing != null) {
             lastReceivedFrom |= (1 << facing.ordinal());
         }
+    }
+
+    public FluidStack getContainedFluid(int channel) {
+        if (channel < 0 || channel >= getFluidTanks().length) return null;
+        return getFluidTanks()[channel].getFluid();
     }
 
     private void createTanksList() {
@@ -442,31 +476,32 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
     }
 
     @Override
-    public Pair<@Nullable GTToolType, InteractionResult> onToolClick(ExtendedUseOnContext context) {
-        var player = context.getPlayer();
-        if (player == null) return Pair.of(null, InteractionResult.PASS);
+    public void saveCustomPersistedData(CompoundTag tag, boolean forDrop) {
+        super.saveCustomPersistedData(tag, forDrop);
+        ListTag list = new ListTag();
+        for (int i = 0; i < getFluidTanks().length; i++) {
+            FluidStack stack1 = getContainedFluid(i);
+            CompoundTag fluidTag = new CompoundTag();
+            if (stack1 == null || stack1.getAmount() <= 0)
+                fluidTag.putBoolean("isNull", true);
+            else
+                stack1.writeToNBT(fluidTag);
+            list.add(fluidTag);
+        }
+        tag.put("Fluids", list);
+    }
 
-        Pair result = super.onToolClick(context);
-        if (result.getSecond() != InteractionResult.PASS) return result;
-
-        var toolType = context.getToolType();
-        var stack = context.getItemInHand();
-
-        if (toolType.contains(GTToolType.PLUNGER)) {
-            boolean didEmpty = false;
-            for (CustomFluidTank pipeTank : getFluidTanks()) {
-                FluidStack drained = pipeTank.drain(pipeTank.getFluidAmount(), IFluidHandler.FluidAction.SIMULATE);
-                if (!drained.isEmpty()) {
-                    pipeTank.drain(pipeTank.getFluidAmount(), IFluidHandler.FluidAction.EXECUTE);
-                    didEmpty = true;
-                }
-            }
-            if (didEmpty) {
-                ToolHelper.onActionDone(player, stack, level, context.getClickLocation());
-                return Pair.of(GTToolType.PLUNGER, InteractionResult.sidedSuccess(isRemote()));
+    @Override
+    public void loadCustomPersistedData(CompoundTag nbt) {
+        super.loadCustomPersistedData(nbt);
+        ListTag list = nbt.getList("Fluids", Tag.TAG_COMPOUND);
+        createTanksList();
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag tag = list.getCompound(i);
+            if (!tag.getBoolean("isNull")) {
+                fluidTanks[i].setFluid(FluidStack.loadFluidStackFromNBT(tag));
             }
         }
-        return Pair.of(null, InteractionResult.PASS);
     }
 
     public static void spawnParticles(Level worldIn, BlockPos pos, Direction direction, ParticleOptions particleType,
@@ -507,7 +542,7 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
                 boolean allTanksEmpty = true;
                 for (int i = 0; i < fluids.length; i++) {
                     if (fluids[i] != null) {
-                        if (fluids[i].isEmpty()) {
+                        if (fluids[i].getFluid() == null || fluids[i].isEmpty()) {
                             continue;
                         }
 
@@ -517,7 +552,7 @@ public class FluidPipeBlockEntity extends PipeBlockEntity<FluidPipeType, FluidPi
                                         .withStyle(ChatFormatting.GREEN),
                                 Component.translatable(FormattingUtil.formatNumbers(getCapacityPerTank()))
                                         .withStyle(ChatFormatting.YELLOW),
-                                fluids[i].getHoverName().copy()
+                                fluids[i].getDisplayName().copy()
                                         .withStyle(ChatFormatting.GOLD)));
                     }
                 }

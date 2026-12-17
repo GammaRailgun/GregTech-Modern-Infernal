@@ -1,71 +1,85 @@
 package com.gregtechceu.gtceu.api.machine.steam;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
+import com.gregtechceu.gtceu.api.gui.GuiTextures;
+import com.gregtechceu.gtceu.api.gui.UITemplate;
+import com.gregtechceu.gtceu.api.gui.widget.TankWidget;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
-import com.gregtechceu.gtceu.api.machine.feature.*;
-import com.gregtechceu.gtceu.api.machine.mui.MachineUIPanelBuilder;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.feature.IDataInfoProvider;
+import com.gregtechceu.gtceu.api.machine.feature.IExplosionMachine;
+import com.gregtechceu.gtceu.api.machine.feature.IInteractedMachine;
+import com.gregtechceu.gtceu.api.machine.feature.IUIMachine;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.modifier.ModifierFunction;
 import com.gregtechceu.gtceu.api.recipe.modifier.RecipeModifier;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
-import com.gregtechceu.gtceu.common.item.behavior.PortableScannerBehavior;
-import com.gregtechceu.gtceu.common.mui.GTGuiTextures;
+import com.gregtechceu.gtceu.common.item.PortableScannerBehavior;
 import com.gregtechceu.gtceu.config.ConfigHolder;
-import com.gregtechceu.gtceu.utils.*;
+import com.gregtechceu.gtceu.utils.FormattingUtil;
+import com.gregtechceu.gtceu.utils.GTTransferUtils;
 
+import com.lowdragmc.lowdraglib.gui.modular.ModularUI;
+import com.lowdragmc.lowdraglib.gui.texture.ProgressTexture;
+import com.lowdragmc.lowdraglib.gui.widget.ImageWidget;
+import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
+import com.lowdragmc.lowdraglib.gui.widget.ProgressWidget;
+import com.lowdragmc.lowdraglib.syncdata.ISubscription;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
+import net.minecraft.MethodsReturnNonnullByDefault;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
 
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.drawable.UITexture;
-import brachy.modularui.drawable.progress.ProgressDrawable;
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.DoubleSyncValue;
-import brachy.modularui.value.sync.FluidSlotSyncHandler;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.widget.ParentWidget;
-import brachy.modularui.widgets.ProgressWidget;
-import brachy.modularui.widgets.layout.Flow;
-import brachy.modularui.widgets.slot.FluidSlot;
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * The base class for steam boilers
- */
-public abstract class SteamBoilerMachine extends SteamWorkableMachine
-                                         implements IMuiMachine, IDataInfoProvider {
+import javax.annotation.ParametersAreNonnullByDefault;
 
-    @SaveField
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
+public abstract class SteamBoilerMachine extends SteamWorkableMachine
+                                         implements IUIMachine, IExplosionMachine, IDataInfoProvider,
+                                         IInteractedMachine {
+
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(SteamBoilerMachine.class,
+            SteamWorkableMachine.MANAGED_FIELD_HOLDER);
+
+    @Persisted
     public final NotifiableFluidTank waterTank;
-    @SaveField
-    @SyncToClient
+    @Persisted
+    @DescSynced
     @Getter
     private int currentTemperature;
-    @SaveField
+    @Persisted
     @Getter
     private int timeBeforeCoolingDown;
     @Getter
@@ -75,27 +89,36 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
     @Nullable
     protected ISubscription steamTankSubs;
 
-    public SteamBoilerMachine(BlockEntityCreationInfo info, boolean isHighPressure) {
-        super(info, isHighPressure, new RecipeLogic(),
-                new NotifiableFluidTank(1, 16 * FluidType.BUCKET_VOLUME, IO.OUT));
-        this.waterTank = attachTrait(createWaterTank());
+    public SteamBoilerMachine(IMachineBlockEntity holder, boolean isHighPressure, Object... args) {
+        super(holder, isHighPressure, args);
+        this.waterTank = createWaterTank(args);
         this.waterTank.setFilter(fluid -> fluid.getFluid().is(GTMaterials.Water.getFluidTag()));
     }
 
     //////////////////////////////////////
     // ***** Initialization *****//
     //////////////////////////////////////
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
 
-    protected NotifiableFluidTank createWaterTank() {
-        return new NotifiableFluidTank(1, 16 * FluidType.BUCKET_VOLUME, IO.IN);
+    @Override
+    protected NotifiableFluidTank createSteamTank(Object... args) {
+        return new NotifiableFluidTank(this, 1, 16 * FluidType.BUCKET_VOLUME, IO.OUT);
+    }
+
+    protected NotifiableFluidTank createWaterTank(@SuppressWarnings("unused") Object... args) {
+        return new NotifiableFluidTank(this, 1, 16 * FluidType.BUCKET_VOLUME, IO.IN);
     }
 
     @Override
     public void onLoad() {
         super.onLoad();
-
-        scheduleForNextServerTick(this::updateAutoOutputSubscription);
-        scheduleForNextServerTick(this::updateSteamSubscription);
+        if (getLevel() instanceof ServerLevel serverLevel) {
+            serverLevel.getServer().tell(new TickTask(0, this::updateAutoOutputSubscription));
+        }
+        updateSteamSubscription();
         steamTankSubs = steamTank.addChangedListener(this::updateAutoOutputSubscription);
     }
 
@@ -125,7 +148,7 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
 
     protected void updateAutoOutputSubscription() {
         if (Direction.stream().filter(direction -> direction != getFrontFacing() && direction != Direction.DOWN)
-                .anyMatch(direction -> GTTransferUtils.hasAdjacentFluidHandler(getLevel(), getBlockPos(), direction))) {
+                .anyMatch(direction -> GTTransferUtils.hasAdjacentFluidHandler(getLevel(), getPos(), direction))) {
             autoOutputSubs = subscribeServerTick(autoOutputSubs, this::autoOutput);
         } else if (autoOutputSubs != null) {
             autoOutputSubs.unsubscribe();
@@ -137,7 +160,7 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
         if (getOffsetTimer() % 5 == 0) {
             steamTank.exportToNearby(Direction.stream()
                     .filter(direction -> direction != getFrontFacing() && direction != Direction.DOWN)
-                    .filter(direction -> GTTransferUtils.hasAdjacentFluidHandler(getLevel(), getBlockPos(), direction))
+                    .filter(direction -> GTTransferUtils.hasAdjacentFluidHandler(getLevel(), getPos(), direction))
                     .toArray(Direction[]::new));
             updateAutoOutputSubscription();
         }
@@ -157,23 +180,22 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
     }
 
     protected void updateCurrentTemperature() {
+        if (timeBeforeCoolingDown == 0) {
+            if (currentTemperature > 0) {
+                currentTemperature -= getCoolDownRate();
+                timeBeforeCoolingDown = getCooldownInterval();
+            }
+        } else --timeBeforeCoolingDown;
+
         if (recipeLogic.isWorking()) {
             if (getOffsetTimer() % 12 == 0) {
-                if (currentTemperature < getMaxTemperature()) {
+                if (currentTemperature < getMaxTemperature())
                     if (isHighPressure) {
                         currentTemperature++;
                     } else if (getOffsetTimer() % 24 == 0) {
                         currentTemperature++;
                     }
-                }
             }
-        } else if (timeBeforeCoolingDown == 0) {
-            if (currentTemperature > 0) {
-                currentTemperature -= getCoolDownRate();
-                timeBeforeCoolingDown = getCooldownInterval();
-            }
-        } else {
-            --timeBeforeCoolingDown;
         }
 
         if (getOffsetTimer() % 10 == 0) {
@@ -187,14 +209,12 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
                             FluidAction.EXECUTE);
                 }
                 if (this.hasNoWater && hasDrainedWater) {
-                    GTUtil.doExplosion(getLevel(), getBlockPos(), 2.0f);
-                } else {
-                    this.hasNoWater = !hasDrainedWater;
-                }
+                    doExplosion(2.0f);
+                } else this.hasNoWater = !hasDrainedWater;
                 if (filledSteam == 0 && hasDrainedWater && getLevel() instanceof ServerLevel serverLevel) {
-                    final float x = getBlockPos().getX() + 0.5F;
-                    final float y = getBlockPos().getY() + 0.5F;
-                    final float z = getBlockPos().getZ() + 0.5F;
+                    final float x = getPos().getX() + 0.5F;
+                    final float y = getPos().getY() + 0.5F;
+                    final float z = getPos().getZ() + 0.5F;
 
                     serverLevel.sendParticles(ParticleTypes.CLOUD,
                             x + getFrontFacing().getStepX() * 0.6,
@@ -213,12 +233,9 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
                     // bypass capability check for special case behavior
                     steamTank.drainInternal(FluidType.BUCKET_VOLUME * 4, FluidAction.EXECUTE);
                 }
-            } else {
-                this.hasNoWater = false;
-            }
+            } else this.hasNoWater = false;
         }
         updateSteamSubscription();
-        syncDataHolder.markClientSyncFieldDirty("currentTemperature");
     }
 
     protected int getCooldownInterval() {
@@ -255,7 +272,7 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
      * @param recipe  recipe
      * @return A {@link ModifierFunction} for the given Steam Boiler
      */
-    public static ModifierFunction recipeModifier(MetaMachine machine, GTRecipe recipe) {
+    public static ModifierFunction recipeModifier(@NotNull MetaMachine machine, @NotNull GTRecipe recipe) {
         if (!(machine instanceof SteamBoilerMachine boilerMachine)) {
             return RecipeModifier.nullWrongType(SteamBoilerMachine.class, machine);
         }
@@ -287,25 +304,20 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
     //////////////////////////////////////
 
     @Override
-    protected InteractionResult onSoftMalletClick(ExtendedUseOnContext context) {
-        if (!isRemote()) {
-            context.getPlayer().sendSystemMessage(Component.translatable("behaviour.soft_hammer.ignored"));
-        }
-        return InteractionResult.sidedSuccess(getLevel().isClientSide);
+    protected InteractionResult onSoftMalletClick(Player playerIn, InteractionHand hand, Direction gridSide,
+                                                  BlockHitResult hitResult) {
+        return InteractionResult.PASS;
     }
 
     @Override
-    public InteractionResult onUseWithItem(ExtendedUseOnContext context) {
-        if (FluidUtil.getFluidHandler(context.getItemInHand()).isPresent()) {
-            if (isRemote()) {
+    public InteractionResult onUse(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand,
+                                   BlockHitResult hit) {
+        if (!isRemote()) {
+            if (FluidUtil.interactWithFluidHandler(player, hand, waterTank)) {
                 return InteractionResult.SUCCESS;
             }
-            if (FluidUtil.interactWithFluidHandler(context.getPlayer(), context.getHand(), waterTank)) {
-                return InteractionResult.CONSUME;
-            }
-            return InteractionResult.PASS;
         }
-        return super.onUseWithItem(context);
+        return IInteractedMachine.super.onUse(state, world, pos, player, hand, hit);
     }
 
     //////////////////////////////////////
@@ -313,41 +325,27 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
     //////////////////////////////////////
 
     @Override
-    public MachineUIPanelBuilder getPanelBuilder(PosGuiData data, PanelSyncManager syncManager, UISettings settings) {
-        return MachineUIPanelBuilder.defaultSteamMachinePanelBuilder(this);
-    }
-
-    @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        UITexture progressTexture = isHighPressure() ? GTGuiTextures.PROGRESS_BAR_BOILER_EMPTY_STEEL :
-                GTGuiTextures.PROGRESS_BAR_BOILER_EMPTY_BRONZE;
-
-        DoubleSyncValue tempPercentage = syncManager.getOrCreateSyncHandler("tempPercentage", DoubleSyncValue.class,
-                () -> new DoubleSyncValue(this::getTemperaturePercent));
-
-        mainWidget.child(Flow.row()
-                .top(12)
-                .left(50)
-                .coverChildren()
-                .childPadding(10)
-                .child(new FluidSlot()
-                        .syncHandler(new FluidSlotSyncHandler(waterTank.getStorages()[0]))
-                        .size(14, 54)
-                        .alwaysShowFull(true))
-                .child(new FluidSlot()
-                        .syncHandler(new FluidSlotSyncHandler(steamTank.getStorages()[0])
-                                .canFillSlot(false).canDrainSlot(true))
-                        .alwaysShowFull(true)
-                        .size(14, 54))
-                .child(new ProgressWidget()
-                        .texture(progressTexture,
-                                GTGuiTextures.PROGRESS_BAR_BOILER_HEAT, ProgressDrawable.Direction.UP)
-                        .size(14, 54)
-                        .value(tempPercentage)
-                        .tooltipAutoUpdate(true)
-                        .tooltipBuilder((r) -> r.addLine(Text
-                                .lang("gtceu.fluid.temperature", getCurrentTemperature())))));
+    public ModularUI createUI(Player entityPlayer) {
+        return new ModularUI(176, 166, this, entityPlayer)
+                .background(GuiTextures.BACKGROUND_STEAM.get(isHighPressure))
+                .widget(new LabelWidget(6, 6, getBlockState().getBlock().getDescriptionId()))
+                .widget(new ProgressWidget(this::getTemperaturePercent, 96, 26, 10, 54)
+                        .setProgressTexture(GuiTextures.PROGRESS_BAR_BOILER_EMPTY.get(isHighPressure),
+                                GuiTextures.PROGRESS_BAR_BOILER_HEAT)
+                        .setFillDirection(ProgressTexture.FillDirection.DOWN_TO_UP)
+                        .setDynamicHoverTips(pct -> I18n.get("gtceu.multiblock.large_boiler.temperature",
+                                currentTemperature + 274, getMaxTemperature() + 274)))
+                .widget(new TankWidget(waterTank.getStorages()[0], 83, 26, 10, 54, false, true)
+                        .setShowAmount(false)
+                        .setFillDirection(ProgressTexture.FillDirection.DOWN_TO_UP)
+                        .setBackground(GuiTextures.PROGRESS_BAR_BOILER_EMPTY.get(isHighPressure)))
+                .widget(new TankWidget(steamTank.getStorages()[0], 70, 26, 10, 54, true, false)
+                        .setShowAmount(false)
+                        .setFillDirection(ProgressTexture.FillDirection.DOWN_TO_UP)
+                        .setBackground(GuiTextures.PROGRESS_BAR_BOILER_EMPTY.get(isHighPressure)))
+                .widget(new ImageWidget(43, 44, 18, 18, GuiTextures.CANISTER_OVERLAY_STEAM.get(isHighPressure)))
+                .widget(UITemplate.bindPlayerInventory(entityPlayer.getInventory(),
+                        GuiTextures.SLOT_STEAM.get(isHighPressure), 7, 84, true));
     }
 
     //////////////////////////////////////
@@ -357,7 +355,7 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
     @Override
     public void animateTick(RandomSource random) {
         if (isActive()) {
-            final BlockPos pos = getBlockPos();
+            final BlockPos pos = getPos();
             float x = pos.getX() + 0.5F;
             float z = pos.getZ() + 0.5F;
 
@@ -383,6 +381,7 @@ public abstract class SteamBoilerMachine extends SteamWorkableMachine
         getLevel().addParticle(ParticleTypes.FLAME, x, y, z, 0, 0, 0);
     }
 
+    @NotNull
     @Override
     public List<Component> getDataInfo(PortableScannerBehavior.DisplayMode mode) {
         if (mode == PortableScannerBehavior.DisplayMode.SHOW_ALL ||

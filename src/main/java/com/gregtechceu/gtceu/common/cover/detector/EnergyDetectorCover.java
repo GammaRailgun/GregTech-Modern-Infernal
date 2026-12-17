@@ -50,7 +50,6 @@ public class EnergyDetectorCover extends DetectorCover {
 
     @Nullable
     protected IEnergyInfoProvider getEnergyInfoProvider() {
-        return GTCapabilityHelper.getEnergyInfoProvider(coverHolder.getLevel(), coverHolder.getBlockPos(),
-                attachedSide);
+        return GTCapabilityHelper.getEnergyInfoProvider(coverHolder.getLevel(), coverHolder.getPos(), attachedSide);
     }
 }

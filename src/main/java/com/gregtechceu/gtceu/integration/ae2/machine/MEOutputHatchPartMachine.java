@@ -1,54 +1,48 @@
 package com.gregtechceu.gtceu.integration.ae2.machine;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
+import com.gregtechceu.gtceu.api.machine.feature.IMachineLife;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
-import com.gregtechceu.gtceu.api.recipe.ingredient.IntProviderFluidIngredient;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
+import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 import com.gregtechceu.gtceu.api.transfer.fluid.CustomFluidTank;
-import com.gregtechceu.gtceu.integration.ae2.gui.AEKeyStorageSyncHandler;
-import com.gregtechceu.gtceu.integration.ae2.gui.AEStackDisplayWidget;
-import com.gregtechceu.gtceu.integration.ae2.gui.ScrollPreservingGrid;
+import com.gregtechceu.gtceu.integration.ae2.gui.widget.list.AEListGridWidget;
 import com.gregtechceu.gtceu.integration.ae2.utils.KeyStorage;
-import com.gregtechceu.gtceu.utils.FormattingUtil;
 import com.gregtechceu.gtceu.utils.GTMath;
 
+import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
+import com.lowdragmc.lowdraglib.gui.widget.Widget;
+import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
 import net.minecraft.MethodsReturnNonnullByDefault;
-import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import net.minecraftforge.fluids.FluidStack;
 
 import appeng.api.config.Actionable;
 import appeng.api.stacks.AEFluidKey;
-import appeng.api.stacks.AEKey;
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.BooleanSyncValue;
-import brachy.modularui.value.sync.DynamicLinkedSyncHandler;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.widget.ParentWidget;
-import brachy.modularui.widget.scroll.VerticalScrollData;
-import brachy.modularui.widgets.dynamic.DynamicWidget;
-import brachy.modularui.widgets.layout.Flow;
-import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.List;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
 @MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
-public class MEOutputHatchPartMachine extends MEHatchPartMachine {
+public class MEOutputHatchPartMachine extends MEHatchPartMachine implements IMachineLife {
 
-    @SaveField
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
+            MEOutputHatchPartMachine.class, MEHatchPartMachine.MANAGED_FIELD_HOLDER);
+
+    @Persisted
     private KeyStorage internalBuffer; // Do not use KeyCounter, use our simple implementation
 
-    public MEOutputHatchPartMachine(BlockEntityCreationInfo info) {
-        super(info, IO.OUT);
+    public MEOutputHatchPartMachine(IMachineBlockEntity holder, Object... args) {
+        super(holder, IO.OUT, args);
     }
 
     /////////////////////////////////
@@ -56,14 +50,19 @@ public class MEOutputHatchPartMachine extends MEHatchPartMachine {
     /////////////////////////////////
 
     @Override
-    protected NotifiableFluidTank createTank(int initialCapacity, int slots) {
+    protected NotifiableFluidTank createTank(int initialCapacity, int slots, Object... args) {
         this.internalBuffer = new KeyStorage();
-        return new InaccessibleInfiniteTank();
+        return new InaccessibleInfiniteTank(this);
     }
 
     @Override
-    public void onMachineDestroyed() {
-        super.onMachineDestroyed();
+    public void onLoad() {
+        super.onLoad();
+        if (isRemote()) return;
+    }
+
+    @Override
+    public void onMachineRemoved() {
         var grid = getMainNode().getGrid();
         if (grid != null && !internalBuffer.isEmpty()) {
             for (var entry : internalBuffer) {
@@ -71,6 +70,11 @@ public class MEOutputHatchPartMachine extends MEHatchPartMachine {
                         Actionable.MODULATE, actionSource);
             }
         }
+    }
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     /////////////////////////////////
@@ -99,64 +103,25 @@ public class MEOutputHatchPartMachine extends MEHatchPartMachine {
     ///////////////////////////////
 
     @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        BooleanSyncValue isOnlineValue = new BooleanSyncValue(this::isOnline, this::setOnline);
-        syncManager.syncValue("is_online", isOnlineValue);
+    public Widget createUIWidget() {
+        WidgetGroup group = new WidgetGroup(0, 0, 170, 65);
+        // ME Network status
+        group.addWidget(new LabelWidget(5, 0, () -> this.isOnline ?
+                "gtceu.gui.me_network.online" :
+                "gtceu.gui.me_network.offline"));
+        group.addWidget(new LabelWidget(5, 10, "gtceu.gui.waiting_list"));
+        // display list
+        group.addWidget(new AEListGridWidget.Fluid(5, 20, 3, this.internalBuffer));
 
-        var flow = Flow.col().coverChildren();
-
-        flow.child(Text.dynamic(() -> isOnlineValue.getBoolValue() ?
-                Component.translatable("gtceu.gui.me_network.online") :
-                Component.translatable("gtceu.gui.me_network.offline"))
-                .asWidget().marginTop(2).marginBottom(4));
-
-        var storageSyncHandler = new AEKeyStorageSyncHandler(internalBuffer);
-        syncManager.syncValue("ae_output_display", storageSyncHandler);
-
-        int[] savedScroll = { 0 };
-        var dynamicHandler = new DynamicLinkedSyncHandler<>(storageSyncHandler)
-                .widgetProvider((sm, value) -> {
-                    var col = Flow.col().leftRel(0.5f).coverChildrenHeight();
-                    var list = value.getValue();
-                    if (list.isEmpty()) return col.child(Text.lang("gtceu.gui.waiting_list_empty").asWidget());
-                    col.child(Text.lang("gtceu.gui.waiting_list").asWidget().margin(0, 2));
-                    col.child(new ScrollPreservingGrid(savedScroll)
-                            .size(167, 70)
-                            .scrollable(new VerticalScrollData())
-                            .gridOfSizeWidth(9, 1, (x, y, index) -> {
-                                var widget = new AEStackDisplayWidget(list, index);
-                                var row = Flow.row()
-                                        .coverChildrenHeight()
-                                        .child(widget);
-                                if (index >= list.size()) return row;
-                                var entry = list.get(index);
-                                return row
-                                        .child(Text.str("%sB %s", FormattingUtil.formatNumbers(entry.amount()),
-                                                entry.what().getDisplayName()).asWidget());
-                            }));
-                    return col;
-                });
-
-        flow.child(new DynamicWidget<>()
-                .syncHandler(dynamicHandler)
-                .size(167, 80));
-
-        mainWidget.child(flow);
-    }
-
-    // for Jade Provider
-
-    public Iterator<Object2LongMap.Entry<AEKey>> storageIterator() {
-        return internalBuffer.iterator();
+        return group;
     }
 
     private class InaccessibleInfiniteTank extends NotifiableFluidTank {
 
         FluidStorageDelegate storage;
 
-        public InaccessibleInfiniteTank() {
-            super(List.of(new FluidStorageDelegate()), IO.OUT, IO.NONE);
+        public InaccessibleInfiniteTank(MetaMachine holder) {
+            super(holder, List.of(new FluidStorageDelegate()), IO.OUT, IO.NONE);
             internalBuffer.setOnContentsChanged(this::onContentsChanged);
             storage = (FluidStorageDelegate) getStorages()[0];
             allowSameFluids = true;
@@ -168,7 +133,7 @@ public class MEOutputHatchPartMachine extends MEHatchPartMachine {
         }
 
         @Override
-        public List<Object> getContents() {
+        public @NotNull List<Object> getContents() {
             return Collections.emptyList();
         }
 
@@ -183,12 +148,12 @@ public class MEOutputHatchPartMachine extends MEHatchPartMachine {
         }
 
         @Override
-        public FluidStack getFluidInTank(int tank) {
+        public @NotNull FluidStack getFluidInTank(int tank) {
             return FluidStack.EMPTY;
         }
 
         @Override
-        public void setFluidInTank(int tank, FluidStack fluidStack) {}
+        public void setFluidInTank(int tank, @NotNull FluidStack fluidStack) {}
 
         @Override
         public int getTankCapacity(int tank) {
@@ -196,39 +161,34 @@ public class MEOutputHatchPartMachine extends MEHatchPartMachine {
         }
 
         @Override
-        public boolean isFluidValid(int tank, FluidStack stack) {
+        public boolean isFluidValid(int tank, @NotNull FluidStack stack) {
             return true;
         }
 
         @Override
-        public List<SizedFluidIngredient> handleRecipeInner(IO io, GTRecipe recipe, List<SizedFluidIngredient> left,
-                                                            boolean simulate) {
+        @Nullable
+        public List<FluidIngredient> handleRecipeInner(IO io, GTRecipe recipe, List<FluidIngredient> left,
+                                                       boolean simulate) {
             if (io != IO.OUT) return left;
             FluidAction action = simulate ? FluidAction.SIMULATE : FluidAction.EXECUTE;
-            for (var it = left.listIterator(); it.hasNext();) {
+            for (var it = left.iterator(); it.hasNext();) {
                 var ingredient = it.next();
-                if (ingredient.ingredient().hasNoFluids()) {
+                if (ingredient.isEmpty()) {
                     it.remove();
                     continue;
                 }
 
-                FluidStack[] fluids;
-                if (ingredient.ingredient() instanceof IntProviderFluidIngredient provider && simulate) {
-                    fluids = new FluidStack[] { provider.getMaxSizeStack() };
-                } else {
-                    fluids = ingredient.getFluids();
-                }
+                var fluids = ingredient.getStacks();
                 if (fluids.length == 0 || fluids[0].isEmpty()) {
                     it.remove();
                     continue;
                 }
-                FluidStack output = fluids[0];
-                int remainingAmount = ingredient.amount() - storage.fill(output, action);
 
-                if (remainingAmount > 0) it.set(new SizedFluidIngredient(ingredient.ingredient(), remainingAmount));
-                else it.remove();
+                FluidStack output = fluids[0];
+                ingredient.shrink(storage.fill(output, action));
+                if (ingredient.getAmount() <= 0) it.remove();
             }
-            return left;
+            return left.isEmpty() ? null : left;
         }
     }
 
@@ -250,7 +210,7 @@ public class MEOutputHatchPartMachine extends MEHatchPartMachine {
 
         @Override
         public int fill(FluidStack resource, FluidAction action) {
-            var key = AEFluidKey.of(resource);
+            var key = AEFluidKey.of(resource.getFluid(), resource.getTag());
             int amount = resource.getAmount();
             int oldValue = GTMath.saturatedCast(internalBuffer.storage.getOrDefault(key, 0));
             int changeValue = Math.min(Integer.MAX_VALUE - oldValue, amount);

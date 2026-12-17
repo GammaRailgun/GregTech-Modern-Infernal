@@ -1,12 +1,8 @@
 package com.gregtechceu.gtceu.client.util;
 
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelBakery;
-import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.client.resources.model.UnbakedModel;
-import net.neoforged.bus.api.Event;
-import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.event.TextureStitchEvent;
+import net.minecraftforge.eventbus.api.Event;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -19,24 +15,24 @@ public interface AssetEventListener<T extends Event> {
         return null;
     }
 
-    @FunctionalInterface
-    interface AtlasStitched extends AssetEventListener<TextureAtlasStitchedEvent> {
+    interface AtlasStitched extends AssetEventListener<TextureStitchEvent.Post> {
 
         @Override
         @Nullable
-        default Class<TextureAtlasStitchedEvent> eventClass() {
-            return TextureAtlasStitchedEvent.class;
+        default Class<TextureStitchEvent.Post> eventClass() {
+            return TextureStitchEvent.Post.class;
         }
     }
 
-    @FunctionalInterface
-    interface BakedModelReplacement {
+    interface ModifyBakingResult extends AssetEventListener<ModelEvent.ModifyBakingResult> {
 
-        BakedModel modifyBakedModel(ModelResourceLocation modelLocation, BakedModel model,
-                                    @Nullable UnbakedModel rootModel, ModelBakery modelBakery);
+        @Override
+        @Nullable
+        default Class<ModelEvent.ModifyBakingResult> eventClass() {
+            return ModelEvent.ModifyBakingResult.class;
+        }
     }
 
-    @FunctionalInterface
     interface RegisterAdditional extends AssetEventListener<ModelEvent.RegisterAdditional> {
 
         @Override

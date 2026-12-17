@@ -51,7 +51,7 @@ public class CoverSolarPanel extends CoverBehavior {
 
     protected void update() {
         Level level = coverHolder.getLevel();
-        BlockPos blockPos = coverHolder.getBlockPos();
+        BlockPos blockPos = coverHolder.getPos();
         if (GTUtil.canSeeSunClearly(level, blockPos)) {
             IEnergyContainer energyContainer = getEnergyContainer();
             if (energyContainer != null) {
@@ -62,6 +62,6 @@ public class CoverSolarPanel extends CoverBehavior {
 
     @Nullable
     protected IEnergyContainer getEnergyContainer() {
-        return GTCapabilityHelper.getEnergyContainer(coverHolder.getLevel(), coverHolder.getBlockPos(), attachedSide);
+        return GTCapabilityHelper.getEnergyContainer(coverHolder.getLevel(), coverHolder.getPos(), attachedSide);
     }
 }

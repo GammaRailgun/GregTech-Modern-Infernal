@@ -1,5 +1,7 @@
 package com.gregtechceu.gtceu.common.data.materials;
 
+import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.HazardProperty;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.ToolProperty;
 import com.gregtechceu.gtceu.api.fluids.FluidBuilder;
@@ -9,565 +11,629 @@ import com.gregtechceu.gtceu.common.data.GTMedicalConditions;
 
 import static com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialFlags.*;
 import static com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialIconSet.*;
-import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.dustSmall;
-import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.dustTiny;
+import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
 import static com.gregtechceu.gtceu.common.data.GTMaterials.*;
-import static com.gregtechceu.gtceu.common.registry.GTRegistration.REGISTRATE;
 
 public class UnknownCompositionMaterials {
 
     public static void register() {
-        WoodGas = REGISTRATE.material("wood_gas", builder -> builder
+        WoodGas = new Material.Builder(GTCEu.id("wood_gas"))
                 .gas()
-                .color(0xDECD87).secondaryColor(0xdeb287));
+                .color(0xDECD87).secondaryColor(0xdeb287)
+                .buildAndRegister();
 
-        WoodVinegar = REGISTRATE.material("wood_vinegar", builder -> builder
+        WoodVinegar = new Material.Builder(GTCEu.id("wood_vinegar"))
                 .fluid()
-                .color(0xD45500).secondaryColor(0x905800));
+                .color(0xD45500).secondaryColor(0x905800)
+                .buildAndRegister();
 
-        WoodTar = REGISTRATE.material("wood_tar", builder -> builder
+        WoodTar = new Material.Builder(GTCEu.id("wood_tar"))
                 .fluid()
                 .color(0x3a271a).secondaryColor(0x28170B)
-                .flags(STICKY, FLAMMABLE));
+                .flags(STICKY, FLAMMABLE).buildAndRegister();
 
-        CharcoalByproducts = REGISTRATE.material("charcoal_byproducts", builder -> builder
-                .fluid().color(0x784421));
+        CharcoalByproducts = new Material.Builder(GTCEu.id("charcoal_byproducts"))
+                .fluid().color(0x784421).buildAndRegister();
 
-        Biomass = REGISTRATE.material("biomass", builder -> builder
-                .liquid(new FluidBuilder().customStill()).color(0x00FF00));
+        Biomass = new Material.Builder(GTCEu.id("biomass"))
+                .liquid(new FluidBuilder().customStill()).color(0x00FF00).buildAndRegister();
 
-        BioDiesel = REGISTRATE.material("bio_diesel", builder -> builder
+        BioDiesel = new Material.Builder(GTCEu.id("bio_diesel"))
                 .fluid().color(0xFF8000)
-                .flags(FLAMMABLE, EXPLOSIVE));
+                .flags(FLAMMABLE, EXPLOSIVE).buildAndRegister();
 
-        FermentedBiomass = REGISTRATE.material("fermented_biomass", builder -> builder
+        FermentedBiomass = new Material.Builder(GTCEu.id("fermented_biomass"))
                 .liquid(new FluidBuilder().temperature(300))
-                .color(0x445500));
+                .color(0x445500)
+                .buildAndRegister();
 
-        Creosote = REGISTRATE.material("creosote", builder -> builder
+        Creosote = new Material.Builder(GTCEu.id("creosote"))
                 .liquid(new FluidBuilder().block().customStill().burnTime(6400)).color(0x804000)
-                .flags(STICKY));
+                .flags(STICKY).buildAndRegister();
 
-        Diesel = REGISTRATE.material("diesel", builder -> builder
-                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE, EXPLOSIVE));
+        Diesel = new Material.Builder(GTCEu.id("diesel"))
+                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE, EXPLOSIVE).buildAndRegister();
 
-        RocketFuel = REGISTRATE.material("rocket_fuel", builder -> builder
-                .fluid().flags(FLAMMABLE, EXPLOSIVE).color(0xBDB78C));
+        RocketFuel = new Material.Builder(GTCEu.id("rocket_fuel"))
+                .fluid().flags(FLAMMABLE, EXPLOSIVE).color(0xBDB78C).buildAndRegister();
 
-        Glue = REGISTRATE.material("glue", builder -> builder
-                .liquid(new FluidBuilder().customStill()).flags(STICKY));
+        Glue = new Material.Builder(GTCEu.id("glue"))
+                .liquid(new FluidBuilder().customStill()).flags(STICKY).buildAndRegister();
 
-        Lubricant = REGISTRATE.material("lubricant", builder -> builder
-                .liquid(new FluidBuilder().customStill()));
+        Lubricant = new Material.Builder(GTCEu.id("lubricant"))
+                .liquid(new FluidBuilder().customStill()).buildAndRegister();
 
-        McGuffium239 = REGISTRATE.material("mc_guffium_239", builder -> builder
-                .liquid(new FluidBuilder().customStill()));
+        McGuffium239 = new Material.Builder(GTCEu.id("mc_guffium_239"))
+                .liquid(new FluidBuilder().customStill()).buildAndRegister();
 
-        IndiumConcentrate = REGISTRATE.material("indium_concentrate", builder -> builder
+        IndiumConcentrate = new Material.Builder(GTCEu.id("indium_concentrate"))
                 .liquid(new FluidBuilder().attribute(FluidAttributes.ACID))
-                .color(0x0E2950));
+                .color(0x0E2950).buildAndRegister();
 
-        SeedOil = REGISTRATE.material("seed_oil", builder -> builder
+        SeedOil = new Material.Builder(GTCEu.id("seed_oil"))
                 .liquid(new FluidBuilder().customStill())
                 .color(0xFFFFFF)
-                .flags(STICKY, FLAMMABLE));
+                .flags(STICKY, FLAMMABLE).buildAndRegister();
 
-        DrillingFluid = REGISTRATE.material("drilling_fluid", builder -> builder
-                .fluid().color(0xFFFFAA));
+        DrillingFluid = new Material.Builder(GTCEu.id("drilling_fluid"))
+                .fluid().color(0xFFFFAA).buildAndRegister();
 
-        ConstructionFoam = REGISTRATE.material("construction_foam", builder -> builder
-                .fluid().color(0x808080));
+        ConstructionFoam = new Material.Builder(GTCEu.id("construction_foam"))
+                .fluid().color(0x808080).buildAndRegister();
 
-        SulfuricHeavyFuel = REGISTRATE.material("sulfuric_heavy_fuel", builder -> builder
-                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE));
+        SulfuricHeavyFuel = new Material.Builder(GTCEu.id("sulfuric_heavy_fuel"))
+                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE).buildAndRegister();
 
-        HeavyFuel = REGISTRATE.material("heavy_fuel", builder -> builder
-                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE));
+        HeavyFuel = new Material.Builder(GTCEu.id("heavy_fuel"))
+                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE).buildAndRegister();
 
-        LightlyHydroCrackedHeavyFuel = REGISTRATE.material("lightly_hydro_cracked_heavy_fuel", builder -> builder
+        LightlyHydroCrackedHeavyFuel = new Material.Builder(GTCEu.id("lightly_hydro_cracked_heavy_fuel"))
+                .langValue("Lightly Hydro-Cracked Heavy Fuel")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .color(0xFFFF00).flags(FLAMMABLE));
+                .color(0xFFFF00).flags(FLAMMABLE).buildAndRegister();
 
-        SeverelyHydroCrackedHeavyFuel = REGISTRATE.material("severely_hydro_cracked_heavy_fuel", builder -> builder
+        SeverelyHydroCrackedHeavyFuel = new Material.Builder(GTCEu.id("severely_hydro_cracked_heavy_fuel"))
+                .langValue("Severely Hydro-Cracked Heavy Fuel")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .color(0xFFFF00).flags(FLAMMABLE));
+                .color(0xFFFF00).flags(FLAMMABLE).buildAndRegister();
 
-        LightlySteamCrackedHeavyFuel = REGISTRATE.material("lightly_steam_cracked_heavy_fuel", builder -> builder
+        LightlySteamCrackedHeavyFuel = new Material.Builder(GTCEu.id("lightly_steam_cracked_heavy_fuel"))
+                .langValue("Lightly Steam-Cracked Heavy Fuel")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .flags(FLAMMABLE));
+                .flags(FLAMMABLE).buildAndRegister();
 
-        SeverelySteamCrackedHeavyFuel = REGISTRATE.material("severely_steam_cracked_heavy_fuel", builder -> builder
+        SeverelySteamCrackedHeavyFuel = new Material.Builder(GTCEu.id("severely_steam_cracked_heavy_fuel"))
+                .langValue("Severely Steam-Cracked Heavy Fuel")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .flags(FLAMMABLE));
+                .flags(FLAMMABLE).buildAndRegister();
 
-        SulfuricLightFuel = REGISTRATE.material("sulfuric_light_fuel", builder -> builder
+        SulfuricLightFuel = new Material.Builder(GTCEu.id("sulfuric_light_fuel"))
                 .liquid(new FluidBuilder()
                         .customStill())
-                .flags(FLAMMABLE));
+                .flags(FLAMMABLE).buildAndRegister();
 
-        LightFuel = REGISTRATE.material("light_fuel", builder -> builder
-                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE));
+        LightFuel = new Material.Builder(GTCEu.id("light_fuel"))
+                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE).buildAndRegister();
 
-        LightlyHydroCrackedLightFuel = REGISTRATE.material("lightly_hydro_cracked_light_fuel", builder -> builder
-                .liquid(new FluidBuilder()
-                        .temperature(775)
-                        .customStill())
-                .color(0xB7AF08).flags(FLAMMABLE));
-
-        SeverelyHydroCrackedLightFuel = REGISTRATE.material("severely_hydro_cracked_light_fuel", builder -> builder
+        LightlyHydroCrackedLightFuel = new Material.Builder(GTCEu.id("lightly_hydro_cracked_light_fuel"))
+                .langValue("Lightly Hydro-Cracked Light Fuel")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .color(0xB7AF08).flags(FLAMMABLE));
+                .color(0xB7AF08).flags(FLAMMABLE).buildAndRegister();
 
-        LightlySteamCrackedLightFuel = REGISTRATE.material("lightly_steam_cracked_light_fuel", builder -> builder
+        SeverelyHydroCrackedLightFuel = new Material.Builder(GTCEu.id("severely_hydro_cracked_light_fuel"))
+                .langValue("Severely Hydro-Cracked Light Fuel")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .flags(FLAMMABLE));
+                .color(0xB7AF08).flags(FLAMMABLE).buildAndRegister();
 
-        SeverelySteamCrackedLightFuel = REGISTRATE.material("severely_steam_cracked_light_fuel", builder -> builder
+        LightlySteamCrackedLightFuel = new Material.Builder(GTCEu.id("lightly_steam_cracked_light_fuel"))
+                .langValue("Lightly Steam-Cracked Light Fuel")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .flags(FLAMMABLE));
+                .flags(FLAMMABLE).buildAndRegister();
 
-        SulfuricNaphtha = REGISTRATE.material("sulfuric_naphtha", builder -> builder
-                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE));
-
-        Naphtha = REGISTRATE.material("naphtha", builder -> builder
-                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE));
-
-        LightlyHydroCrackedNaphtha = REGISTRATE.material("lightly_hydro_cracked_naphtha", builder -> builder
+        SeverelySteamCrackedLightFuel = new Material.Builder(GTCEu.id("severely_steam_cracked_light_fuel"))
+                .langValue("Severely Steam-Cracked Light Fuel")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .color(0xBFB608).flags(FLAMMABLE));
+                .flags(FLAMMABLE).buildAndRegister();
 
-        SeverelyHydroCrackedNaphtha = REGISTRATE.material("severely_hydro_cracked_naphtha", builder -> builder
+        SulfuricNaphtha = new Material.Builder(GTCEu.id("sulfuric_naphtha"))
+                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE).buildAndRegister();
+
+        Naphtha = new Material.Builder(GTCEu.id("naphtha"))
+                .liquid(new FluidBuilder().customStill()).flags(FLAMMABLE).buildAndRegister();
+
+        LightlyHydroCrackedNaphtha = new Material.Builder(GTCEu.id("lightly_hydro_cracked_naphtha"))
+                .langValue("Lightly Hydro-Cracked Naphtha")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .color(0xBFB608).flags(FLAMMABLE));
+                .color(0xBFB608).flags(FLAMMABLE).buildAndRegister();
 
-        LightlySteamCrackedNaphtha = REGISTRATE.material("lightly_steam_cracked_naphtha", builder -> builder
+        SeverelyHydroCrackedNaphtha = new Material.Builder(GTCEu.id("severely_hydro_cracked_naphtha"))
+                .langValue("Severely Hydro-Cracked Naphtha")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .color(0xBFB608).flags(FLAMMABLE));
+                .color(0xBFB608).flags(FLAMMABLE).buildAndRegister();
 
-        SeverelySteamCrackedNaphtha = REGISTRATE.material("severely_steam_cracked_naphtha", builder -> builder
+        LightlySteamCrackedNaphtha = new Material.Builder(GTCEu.id("lightly_steam_cracked_naphtha"))
+                .langValue("Lightly Steam-Cracked Naphtha")
                 .liquid(new FluidBuilder()
                         .temperature(775)
                         .customStill())
-                .color(0xBFB608).flags(FLAMMABLE));
+                .color(0xBFB608).flags(FLAMMABLE).buildAndRegister();
 
-        SulfuricGas = REGISTRATE.material("sulfuric_gas", builder -> builder
+        SeverelySteamCrackedNaphtha = new Material.Builder(GTCEu.id("severely_steam_cracked_naphtha"))
+                .langValue("Severely Steam-Cracked Naphtha")
+                .liquid(new FluidBuilder()
+                        .temperature(775)
+                        .customStill())
+                .color(0xBFB608).flags(FLAMMABLE).buildAndRegister();
+
+        SulfuricGas = new Material.Builder(GTCEu.id("sulfuric_gas"))
                 .gas(new FluidBuilder().customStill())
-                .color(0xECDCCC));
+                .color(0xECDCCC).buildAndRegister();
 
-        RefineryGas = REGISTRATE.material("refinery_gas", builder -> builder
+        RefineryGas = new Material.Builder(GTCEu.id("refinery_gas"))
                 .gas(new FluidBuilder().customStill())
                 .color(0xB4B4B4)
-                .flags(FLAMMABLE));
+                .flags(FLAMMABLE)
+                .buildAndRegister();
 
-        LightlyHydroCrackedGas = REGISTRATE.material("lightly_hydro_cracked_gas", builder -> builder
+        LightlyHydroCrackedGas = new Material.Builder(GTCEu.id("lightly_hydro_cracked_gas"))
+                .langValue("Lightly Hydro-Cracked Gas")
                 .gas(new FluidBuilder().temperature(775))
                 .color(0xA0A0A0)
-                .flags(FLAMMABLE));
+                .flags(FLAMMABLE)
+                .buildAndRegister();
 
-        SeverelyHydroCrackedGas = REGISTRATE.material("severely_hydro_cracked_gas", builder -> builder
+        SeverelyHydroCrackedGas = new Material.Builder(GTCEu.id("severely_hydro_cracked_gas"))
+                .langValue("Severely Hydro-Cracked Gas")
                 .gas(new FluidBuilder().temperature(775))
                 .color(0xC8C8C8)
-                .flags(FLAMMABLE));
+                .flags(FLAMMABLE)
+                .buildAndRegister();
 
-        LightlySteamCrackedGas = REGISTRATE.material("lightly_steam_cracked_gas", builder -> builder
+        LightlySteamCrackedGas = new Material.Builder(GTCEu.id("lightly_steam_cracked_gas"))
+                .langValue("Lightly Steam-Cracked Gas")
                 .gas(new FluidBuilder().temperature(775))
                 .color(0xE0E0E0)
-                .flags(FLAMMABLE));
+                .flags(FLAMMABLE)
+                .buildAndRegister();
 
-        SeverelySteamCrackedGas = REGISTRATE.material("severely_steam_cracked_gas", builder -> builder
+        SeverelySteamCrackedGas = new Material.Builder(GTCEu.id("severely_steam_cracked_gas"))
+                .langValue("Severely Steam-Cracked Gas")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0xE0E0E0).flags(FLAMMABLE));
+                .color(0xE0E0E0).flags(FLAMMABLE).buildAndRegister();
 
-        HydroCrackedEthane = REGISTRATE.material("hydro_cracked_ethane", builder -> builder
+        HydroCrackedEthane = new Material.Builder(GTCEu.id("hydro_cracked_ethane"))
+                .langValue("Hydro-Cracked Ethane")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0x9696BC).flags(FLAMMABLE));
+                .color(0x9696BC).flags(FLAMMABLE).buildAndRegister();
 
-        HydroCrackedEthylene = REGISTRATE.material("hydro_cracked_ethylene", builder -> builder
+        HydroCrackedEthylene = new Material.Builder(GTCEu.id("hydro_cracked_ethylene"))
+                .langValue("Hydro-Cracked Ethylene")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0xA3A3A0).flags(FLAMMABLE));
+                .color(0xA3A3A0).flags(FLAMMABLE).buildAndRegister();
 
-        HydroCrackedPropene = REGISTRATE.material("hydro_cracked_propene", builder -> builder
+        HydroCrackedPropene = new Material.Builder(GTCEu.id("hydro_cracked_propene"))
+                .langValue("Hydro-Cracked Propene")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0xBEA540).flags(FLAMMABLE));
+                .color(0xBEA540).flags(FLAMMABLE).buildAndRegister();
 
-        HydroCrackedPropane = REGISTRATE.material("hydro_cracked_propane", builder -> builder
+        HydroCrackedPropane = new Material.Builder(GTCEu.id("hydro_cracked_propane"))
+                .langValue("Hydro-Cracked Propane")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0xBEA540).flags(FLAMMABLE));
+                .color(0xBEA540).flags(FLAMMABLE).buildAndRegister();
 
-        HydroCrackedButane = REGISTRATE.material("hydro_cracked_butane", builder -> builder
+        HydroCrackedButane = new Material.Builder(GTCEu.id("hydro_cracked_butane"))
+                .langValue("Hydro-Cracked Butane")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0x852C18).flags(FLAMMABLE));
+                .color(0x852C18).flags(FLAMMABLE).buildAndRegister();
 
-        HydroCrackedButene = REGISTRATE.material("hydro_cracked_butene", builder -> builder
+        HydroCrackedButene = new Material.Builder(GTCEu.id("hydro_cracked_butene"))
+                .langValue("Hydro-Cracked Butene")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0x993E05).flags(FLAMMABLE));
+                .color(0x993E05).flags(FLAMMABLE).buildAndRegister();
 
-        HydroCrackedButadiene = REGISTRATE.material("hydro_cracked_butadiene", builder -> builder
+        HydroCrackedButadiene = new Material.Builder(GTCEu.id("hydro_cracked_butadiene"))
+                .langValue("Hydro-Cracked Butadiene")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0xAD5203).flags(FLAMMABLE));
+                .color(0xAD5203).flags(FLAMMABLE).buildAndRegister();
 
-        SteamCrackedEthane = REGISTRATE.material("steam_cracked_ethane", builder -> builder
+        SteamCrackedEthane = new Material.Builder(GTCEu.id("steam_cracked_ethane"))
+                .langValue("Steam-Cracked Ethane")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0x9696BC).flags(FLAMMABLE));
+                .color(0x9696BC).flags(FLAMMABLE).buildAndRegister();
 
-        SteamCrackedEthylene = REGISTRATE.material("steam_cracked_ethylene", builder -> builder
+        SteamCrackedEthylene = new Material.Builder(GTCEu.id("steam_cracked_ethylene"))
+                .langValue("Steam-Cracked Ethylene")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0xA3A3A0).flags(FLAMMABLE));
+                .color(0xA3A3A0).flags(FLAMMABLE).buildAndRegister();
 
-        SteamCrackedPropene = REGISTRATE.material("steam_cracked_propene", builder -> builder
+        SteamCrackedPropene = new Material.Builder(GTCEu.id("steam_cracked_propene"))
+                .langValue("Steam-Cracked Propene")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0xBEA540).flags(FLAMMABLE));
+                .color(0xBEA540).flags(FLAMMABLE).buildAndRegister();
 
-        SteamCrackedPropane = REGISTRATE.material("steam_cracked_propane", builder -> builder
+        SteamCrackedPropane = new Material.Builder(GTCEu.id("steam_cracked_propane"))
+                .langValue("Steam-Cracked Propane")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0xBEA540).flags(FLAMMABLE));
+                .color(0xBEA540).flags(FLAMMABLE).buildAndRegister();
 
-        SteamCrackedButane = REGISTRATE.material("steam_cracked_butane", builder -> builder
+        SteamCrackedButane = new Material.Builder(GTCEu.id("steam_cracked_butane"))
+                .langValue("Steam-Cracked Butane")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0x852C18).flags(FLAMMABLE));
+                .color(0x852C18).flags(FLAMMABLE).buildAndRegister();
 
-        SteamCrackedButene = REGISTRATE.material("steam_cracked_butene", builder -> builder
+        SteamCrackedButene = new Material.Builder(GTCEu.id("steam_cracked_butene"))
+                .langValue("Steam-Cracked Butene")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0x993E05).flags(FLAMMABLE));
+                .color(0x993E05).flags(FLAMMABLE).buildAndRegister();
 
-        SteamCrackedButadiene = REGISTRATE.material("steam_cracked_butadiene", builder -> builder
+        SteamCrackedButadiene = new Material.Builder(GTCEu.id("steam_cracked_butadiene"))
+                .langValue("Steam-Cracked Butadiene")
                 .gas(new FluidBuilder().temperature(775))
-                .color(0xAD5203).flags(FLAMMABLE));
+                .color(0xAD5203).flags(FLAMMABLE).buildAndRegister();
 
-        LPG = REGISTRATE.material("lpg", builder -> builder
+        LPG = new Material.Builder(GTCEu.id("lpg"))
+                .langValue("LPG")
                 .liquid(new FluidBuilder().customStill())
-                .color(0xFCFCAC).flags(FLAMMABLE, EXPLOSIVE));
+                .color(0xFCFCAC).flags(FLAMMABLE, EXPLOSIVE).buildAndRegister();
 
-        RawGrowthMedium = REGISTRATE.material("raw_growth_medium", builder -> builder
-                .fluid().color(0xA47351));
+        RawGrowthMedium = new Material.Builder(GTCEu.id("raw_growth_medium"))
+                .fluid().color(0xA47351).buildAndRegister();
 
-        SterileGrowthMedium = REGISTRATE.material("sterilized_growth_medium", builder -> builder
-                .fluid().color(0xAC876E));
+        SterileGrowthMedium = new Material.Builder(GTCEu.id("sterilized_growth_medium"))
+                .fluid().color(0xAC876E).buildAndRegister();
 
-        Oil = REGISTRATE.material("oil", builder -> builder
+        Oil = new Material.Builder(GTCEu.id("oil"))
                 .liquid(new FluidBuilder().block().customStill())
                 .color(0x0A0A0A)
-                .flags(STICKY, FLAMMABLE));
+                .flags(STICKY, FLAMMABLE)
+                .buildAndRegister();
 
-        HeavyOil = REGISTRATE.material("heavy_oil", builder -> builder
+        OilHeavy = new Material.Builder(GTCEu.id("oil_heavy"))
+                .langValue("Heavy Oil")
                 .liquid(new FluidBuilder().block().customStill())
                 .color(0x0A0A0A)
-                .flags(STICKY, FLAMMABLE));
+                .flags(STICKY, FLAMMABLE)
+                .buildAndRegister();
 
-        RawOil = REGISTRATE.material("raw_oil", builder -> builder
+        RawOil = new Material.Builder(GTCEu.id("oil_medium"))
+                .langValue("Raw Oil")
                 .liquid(new FluidBuilder().block().customStill())
                 .color(0x0A0A0A)
-                .flags(STICKY, FLAMMABLE));
+                .flags(STICKY, FLAMMABLE)
+                .buildAndRegister();
 
-        LightOil = REGISTRATE.material("light_oil", builder -> builder
+        OilLight = new Material.Builder(GTCEu.id("oil_light"))
+                .langValue("Light Oil")
                 .liquid(new FluidBuilder().block().customStill())
                 .color(0x0A0A0A)
-                .flags(STICKY, FLAMMABLE));
+                .flags(STICKY, FLAMMABLE)
+                .buildAndRegister();
 
-        NaturalGas = REGISTRATE.material("natural_gas", builder -> builder
+        NaturalGas = new Material.Builder(GTCEu.id("natural_gas"))
                 .gas(new FluidBuilder().block().customStill())
-                .flags(FLAMMABLE, EXPLOSIVE));
+                .flags(FLAMMABLE, EXPLOSIVE).buildAndRegister();
 
-        Bacteria = REGISTRATE.material("bacteria", builder -> builder
-                .fluid().color(0x808000));
+        Bacteria = new Material.Builder(GTCEu.id("bacteria"))
+                .fluid().color(0x808000).buildAndRegister();
 
-        BacterialSludge = REGISTRATE.material("bacterial_sludge", builder -> builder
-                .fluid().color(0x355E3B));
+        BacterialSludge = new Material.Builder(GTCEu.id("bacterial_sludge"))
+                .fluid().color(0x355E3B).buildAndRegister();
 
-        EnrichedBacterialSludge = REGISTRATE.material("enriched_bacterial_sludge", builder -> builder
-                .fluid().color(0x7FFF00));
+        EnrichedBacterialSludge = new Material.Builder(GTCEu.id("enriched_bacterial_sludge"))
+                .fluid().color(0x7FFF00).buildAndRegister();
 
-        Mutagen = REGISTRATE.material("mutagen", builder -> builder
-                .fluid().color(0x00FF7F));
+        Mutagen = new Material.Builder(GTCEu.id("mutagen"))
+                .fluid().color(0x00FF7F).buildAndRegister();
 
-        GelatinMixture = REGISTRATE.material("gelatin_mixture", builder -> builder
-                .fluid().color(0x588BAE));
+        GelatinMixture = new Material.Builder(GTCEu.id("gelatin_mixture"))
+                .fluid().color(0x588BAE).buildAndRegister();
 
-        RawGasoline = REGISTRATE.material("raw_gasoline", builder -> builder
-                .fluid().color(0xFF6400).flags(FLAMMABLE));
+        RawGasoline = new Material.Builder(GTCEu.id("raw_gasoline"))
+                .fluid().color(0xFF6400).flags(FLAMMABLE).buildAndRegister();
 
-        Gasoline = REGISTRATE.material("gasoline", builder -> builder
-                .fluid().color(0xFAA500).flags(FLAMMABLE, EXPLOSIVE));
+        Gasoline = new Material.Builder(GTCEu.id("gasoline"))
+                .fluid().color(0xFAA500).flags(FLAMMABLE, EXPLOSIVE).buildAndRegister();
 
-        HighOctaneGasoline = REGISTRATE.material("high_octane_gasoline", builder -> builder
-                .fluid().color(0xFFA500).flags(FLAMMABLE, EXPLOSIVE));
+        HighOctaneGasoline = new Material.Builder(GTCEu.id("high_octane_gasoline"))
+                .fluid().color(0xFFA500).flags(FLAMMABLE, EXPLOSIVE).buildAndRegister();
 
-        CoalGas = REGISTRATE.material("coal_gas", builder -> builder
-                .gas().color(0x333333));
+        CoalGas = new Material.Builder(GTCEu.id("coal_gas"))
+                .gas().color(0x333333).buildAndRegister();
 
-        CoalTar = REGISTRATE.material("coal_tar", builder -> builder
-                .fluid().color(0x1A1A1A).flags(STICKY, FLAMMABLE));
+        CoalTar = new Material.Builder(GTCEu.id("coal_tar"))
+                .fluid().color(0x1A1A1A).flags(STICKY, FLAMMABLE).buildAndRegister();
 
-        Gunpowder = REGISTRATE.material("gunpowder", builder -> builder
+        Gunpowder = new Material.Builder(GTCEu.id("gunpowder"))
                 .dust(0)
                 .color(0xa4a4a4).secondaryColor(0x767676).iconSet(ROUGH)
                 .flags(FLAMMABLE, EXPLOSIVE, NO_SMELTING, NO_SMASHING)
-                .components(Saltpeter, 2, Sulfur, 1, Carbon, 3));
+                .components(Saltpeter, 2, Sulfur, 1, Coal, 3)
+                .buildAndRegister();
 
-        Oilsands = REGISTRATE.material("oilsands", builder -> builder
+        Oilsands = new Material.Builder(GTCEu.id("oilsands"))
                 .dust(1).ore()
                 .color(0xe3c78a).secondaryColor(0x161e22).iconSet(SAND)
-                .flags(FLAMMABLE));
+                .flags(FLAMMABLE)
+                .buildAndRegister();
 
-        RareEarth = REGISTRATE.material("rare_earth", builder -> builder
+        RareEarth = new Material.Builder(GTCEu.id("rare_earth"))
                 .dust(0)
-                .color(0xffdc88).secondaryColor(0xe99673).iconSet(FINE));
+                .color(0xffdc88).secondaryColor(0xe99673).iconSet(FINE)
+                .buildAndRegister();
 
-        Stone = REGISTRATE.material("stone", builder -> builder
+        Stone = new Material.Builder(GTCEu.id("stone"))
                 .dust(2)
                 .color(0x8f8f8f).secondaryColor(0x898989).iconSet(ROUGH)
-                .flags(MORTAR_GRINDABLE, GENERATE_GEAR, NO_SMASHING, NO_SMELTING));
+                .flags(MORTAR_GRINDABLE, GENERATE_GEAR, NO_SMASHING, NO_SMELTING)
+                .buildAndRegister();
 
-        Lava = REGISTRATE.material("lava", builder -> builder
-                .fluid().color(0xFF4000));
+        Lava = new Material.Builder(GTCEu.id("lava"))
+                .fluid().color(0xFF4000).buildAndRegister();
 
-        Netherite = REGISTRATE.material("netherite", builder -> builder
+        Netherite = new Material.Builder(GTCEu.id("netherite"))
                 .ingot().color(0x4b4042).secondaryColor(0x474447)
-                .flags(FIRE_RESISTANT)
                 .toolStats(ToolProperty.Builder.of(10.0F, 4.0F, 2032, 4)
-                        .enchantability(21).build()));
+                        .enchantability(21).build())
+                .buildAndRegister();
 
-        Glowstone = REGISTRATE.material("glowstone", builder -> builder
+        Glowstone = new Material.Builder(GTCEu.id("glowstone"))
                 .dust(1)
                 .liquid(new FluidBuilder().temperature(500))
                 .color(0xfcb34c).secondaryColor(0xce7533).iconSet(SHINY)
                 .flags(NO_SMASHING, GENERATE_PLATE, EXCLUDE_PLATE_COMPRESSOR_RECIPE,
-                        EXCLUDE_BLOCK_CRAFTING_BY_HAND_RECIPES));
+                        EXCLUDE_BLOCK_CRAFTING_BY_HAND_RECIPES)
+                .buildAndRegister();
 
-        NetherStar = REGISTRATE.material("nether_star", builder -> builder
+        NetherStar = new Material.Builder(GTCEu.id("nether_star"))
                 .gem(4)
                 .color(0xfeffc6).secondaryColor(0x7fd7e2)
                 .iconSet(NETHERSTAR)
-                .flags(NO_SMASHING, NO_SMELTING, GENERATE_LENS));
+                .flags(NO_SMASHING, NO_SMELTING, GENERATE_LENS)
+                .buildAndRegister();
 
-        Endstone = REGISTRATE.material("endstone", builder -> builder
+        Endstone = new Material.Builder(GTCEu.id("endstone"))
                 .dust(1)
                 .color(0xf6fabd).secondaryColor(0xc5be8b).iconSet(ROUGH)
-                .flags(NO_SMASHING));
+                .flags(NO_SMASHING)
+                .buildAndRegister();
 
-        Netherrack = REGISTRATE.material("netherrack", builder -> builder
+        Netherrack = new Material.Builder(GTCEu.id("netherrack"))
                 .dust(1)
                 .color(0x7c4249).secondaryColor(0x400b0b).iconSet(ROUGH)
-                .flags(NO_SMASHING, FLAMMABLE));
+                .flags(NO_SMASHING, FLAMMABLE)
+                .buildAndRegister();
 
-        CetaneBoostedDiesel = REGISTRATE.material("cetane_boosted_diesel", builder -> builder
+        CetaneBoostedDiesel = new Material.Builder(GTCEu.id("cetane_boosted_diesel"))
                 .liquid(new FluidBuilder().customStill())
                 .color(0xC8FF00)
-                .flags(FLAMMABLE, EXPLOSIVE));
+                .flags(FLAMMABLE, EXPLOSIVE)
+                .buildAndRegister();
 
-        Collagen = REGISTRATE.material("collagen", builder -> builder
+        Collagen = new Material.Builder(GTCEu.id("collagen"))
                 .dust(1)
-                .color(0xffadb7).secondaryColor(0x80471C).iconSet(ROUGH));
+                .color(0xffadb7).secondaryColor(0x80471C).iconSet(ROUGH)
+                .buildAndRegister();
 
-        Gelatin = REGISTRATE.material("gelatin", builder -> builder
+        Gelatin = new Material.Builder(GTCEu.id("gelatin"))
                 .dust(1)
-                .color(0xfaf7cb).secondaryColor(0x693d00).iconSet(ROUGH));
+                .color(0xfaf7cb).secondaryColor(0x693d00).iconSet(ROUGH)
+                .buildAndRegister();
 
-        Agar = REGISTRATE.material("agar", builder -> builder
+        Agar = new Material.Builder(GTCEu.id("agar"))
                 .dust(1)
-                .color(0xbdd168).secondaryColor(0x403218).iconSet(ROUGH));
+                .color(0xbdd168).secondaryColor(0x403218).iconSet(ROUGH)
+                .buildAndRegister();
 
-        Milk = REGISTRATE.material("milk", builder -> builder
+        Milk = new Material.Builder(GTCEu.id("milk"))
                 .liquid(new FluidBuilder()
                         .temperature(295)
                         .customStill())
-                .color(0xfffbf0).secondaryColor(0xf6eac8).iconSet(FINE));
+                .color(0xfffbf0).secondaryColor(0xf6eac8).iconSet(FINE)
+                .buildAndRegister();
 
-        Cocoa = REGISTRATE.material("cocoa", builder -> builder
+        Cocoa = new Material.Builder(GTCEu.id("cocoa"))
                 .dust(0)
-                .color(0x976746).secondaryColor(0x301a0a).iconSet(FINE));
+                .color(0x976746).secondaryColor(0x301a0a).iconSet(FINE)
+                .buildAndRegister();
 
-        Wheat = REGISTRATE.material("wheat", builder -> builder
+        Wheat = new Material.Builder(GTCEu.id("wheat"))
                 .dust(0)
-                .color(0xdcbb65).secondaryColor(0x565138).iconSet(FINE));
+                .color(0xdcbb65).secondaryColor(0x565138).iconSet(FINE)
+                .buildAndRegister();
 
-        Meat = REGISTRATE.material("meat", builder -> builder
+        Meat = new Material.Builder(GTCEu.id("meat"))
                 .dust(1)
-                .color(0xe85048).secondaryColor(0x470a06).iconSet(SAND));
+                .color(0xe85048).secondaryColor(0x470a06).iconSet(SAND)
+                .buildAndRegister();
 
-        Wood = REGISTRATE.material("wood", builder -> builder
+        Wood = new Material.Builder(GTCEu.id("wood"))
                 .wood()
                 .color(0xc29f6d).secondaryColor(0x643200).iconSet(WOOD)
                 .fluidPipeProperties(340, 5, false)
                 .toolStats(ToolProperty.Builder.of(1.0F, 1.0F, 128, 1, GTToolType.SOFT_MALLET).build())
                 .flags(GENERATE_PLATE, GENERATE_ROD, GENERATE_BOLT_SCREW, GENERATE_LONG_ROD, FLAMMABLE, GENERATE_GEAR,
-                        GENERATE_FRAME));
+                        GENERATE_FRAME)
+                .buildAndRegister();
 
-        Paper = REGISTRATE.material("paper", builder -> builder
+        Paper = new Material.Builder(GTCEu.id("paper"))
                 .dust(0)
                 .color(0xF9F9F9).secondaryColor(0xECECEC).iconSet(DULL)
                 .flags(GENERATE_PLATE, FLAMMABLE, NO_SMELTING, NO_SMASHING,
-                        MORTAR_GRINDABLE, EXCLUDE_PLATE_COMPRESSOR_RECIPE));
+                        MORTAR_GRINDABLE, EXCLUDE_PLATE_COMPRESSOR_RECIPE)
+                .buildAndRegister();
 
-        FishOil = REGISTRATE.material("fish_oil", builder -> builder
+        FishOil = new Material.Builder(GTCEu.id("fish_oil"))
                 .fluid()
                 .color(0xDCC15D)
-                .flags(STICKY, FLAMMABLE));
+                .flags(STICKY, FLAMMABLE)
+                .buildAndRegister();
 
-        RubySlurry = REGISTRATE.material("ruby_slurry", builder -> builder
-                .fluid().color(0xff6464));
+        RubySlurry = new Material.Builder(GTCEu.id("ruby_slurry"))
+                .fluid().color(0xff6464).buildAndRegister();
 
-        SapphireSlurry = REGISTRATE.material("sapphire_slurry", builder -> builder
-                .fluid().color(0x6464c8));
+        SapphireSlurry = new Material.Builder(GTCEu.id("sapphire_slurry"))
+                .fluid().color(0x6464c8).buildAndRegister();
 
-        GreenSapphireSlurry = REGISTRATE.material("green_sapphire_slurry", builder -> builder
-                .fluid().color(0x64c882));
+        GreenSapphireSlurry = new Material.Builder(GTCEu.id("green_sapphire_slurry"))
+                .fluid().color(0x64c882).buildAndRegister();
 
         // These colors are much nicer looking than those in MC's EnumDyeColor
-        DyeBlack = REGISTRATE.material("black_dye", builder -> builder
-                .fluid().color(0x202020));
+        DyeBlack = new Material.Builder(GTCEu.id("black_dye"))
+                .fluid().color(0x202020).buildAndRegister();
 
-        DyeRed = REGISTRATE.material("red_dye", builder -> builder
-                .fluid().color(0xFF0000));
+        DyeRed = new Material.Builder(GTCEu.id("red_dye"))
+                .fluid().color(0xFF0000).buildAndRegister();
 
-        DyeGreen = REGISTRATE.material("green_dye", builder -> builder
-                .fluid().color(0x00FF00));
+        DyeGreen = new Material.Builder(GTCEu.id("green_dye"))
+                .fluid().color(0x00FF00).buildAndRegister();
 
-        DyeBrown = REGISTRATE.material("brown_dye", builder -> builder
-                .fluid().color(0x604000));
+        DyeBrown = new Material.Builder(GTCEu.id("brown_dye"))
+                .fluid().color(0x604000).buildAndRegister();
 
-        DyeBlue = REGISTRATE.material("blue_dye", builder -> builder
-                .fluid().color(0x0020FF));
+        DyeBlue = new Material.Builder(GTCEu.id("blue_dye"))
+                .fluid().color(0x0020FF).buildAndRegister();
 
-        DyePurple = REGISTRATE.material("purple_dye", builder -> builder
-                .fluid().color(0x800080));
+        DyePurple = new Material.Builder(GTCEu.id("purple_dye"))
+                .fluid().color(0x800080).buildAndRegister();
 
-        DyeCyan = REGISTRATE.material("cyan_dye", builder -> builder
-                .fluid().color(0x00FFFF));
+        DyeCyan = new Material.Builder(GTCEu.id("cyan_dye"))
+                .fluid().color(0x00FFFF).buildAndRegister();
 
-        DyeLightGray = REGISTRATE.material("light_gray_dye", builder -> builder
-                .fluid().color(0xC0C0C0));
+        DyeLightGray = new Material.Builder(GTCEu.id("light_gray_dye"))
+                .fluid().color(0xC0C0C0).buildAndRegister();
 
-        DyeGray = REGISTRATE.material("gray_dye", builder -> builder
-                .fluid().color(0x808080));
+        DyeGray = new Material.Builder(GTCEu.id("gray_dye"))
+                .fluid().color(0x808080).buildAndRegister();
 
-        DyePink = REGISTRATE.material("pink_dye", builder -> builder
-                .fluid().color(0xFFC0C0));
+        DyePink = new Material.Builder(GTCEu.id("pink_dye"))
+                .fluid().color(0xFFC0C0).buildAndRegister();
 
-        DyeLime = REGISTRATE.material("lime_dye", builder -> builder
-                .fluid().color(0x80FF80));
+        DyeLime = new Material.Builder(GTCEu.id("lime_dye"))
+                .fluid().color(0x80FF80).buildAndRegister();
 
-        DyeYellow = REGISTRATE.material("yellow_dye", builder -> builder
-                .fluid().color(0xFFFF00));
+        DyeYellow = new Material.Builder(GTCEu.id("yellow_dye"))
+                .fluid().color(0xFFFF00).buildAndRegister();
 
-        DyeLightBlue = REGISTRATE.material("light_blue_dye", builder -> builder
-                .fluid().color(0x6080FF));
+        DyeLightBlue = new Material.Builder(GTCEu.id("light_blue_dye"))
+                .fluid().color(0x6080FF).buildAndRegister();
 
-        DyeMagenta = REGISTRATE.material("magenta_dye", builder -> builder
-                .fluid().color(0xFF00FF));
+        DyeMagenta = new Material.Builder(GTCEu.id("magenta_dye"))
+                .fluid().color(0xFF00FF).buildAndRegister();
 
-        DyeOrange = REGISTRATE.material("orange_dye", builder -> builder
-                .fluid().color(0xFF8000));
+        DyeOrange = new Material.Builder(GTCEu.id("orange_dye"))
+                .fluid().color(0xFF8000).buildAndRegister();
 
-        DyeWhite = REGISTRATE.material("white_dye", builder -> builder
-                .fluid().color(0xFFFFFF));
+        DyeWhite = new Material.Builder(GTCEu.id("white_dye"))
+                .fluid().color(0xFFFFFF).buildAndRegister();
 
-        ImpureEnrichedNaquadahSolution = REGISTRATE.material("impure_enriched_naquadah_solution", builder -> builder
-                .fluid().color(0x388438));
+        ImpureEnrichedNaquadahSolution = new Material.Builder(GTCEu.id("impure_enriched_naquadah_solution"))
+                .fluid().color(0x388438).buildAndRegister();
 
-        EnrichedNaquadahSolution = REGISTRATE.material("enriched_naquadah_solution", builder -> builder
-                .fluid().color(0x3AAD3A));
+        EnrichedNaquadahSolution = new Material.Builder(GTCEu.id("enriched_naquadah_solution"))
+                .fluid().color(0x3AAD3A).buildAndRegister();
 
-        AcidicEnrichedNaquadahSolution = REGISTRATE.material("acidic_enriched_naquadah_solution", builder -> builder
+        AcidicEnrichedNaquadahSolution = new Material.Builder(GTCEu.id("acidic_enriched_naquadah_solution"))
                 .liquid(new FluidBuilder().attribute(FluidAttributes.ACID))
-                .color(0x3DD63D));
+                .color(0x3DD63D).buildAndRegister();
 
-        EnrichedNaquadahWaste = REGISTRATE.material("enriched_naquadah_waste", builder -> builder
-                .fluid().color(0x355B35));
+        EnrichedNaquadahWaste = new Material.Builder(GTCEu.id("enriched_naquadah_waste"))
+                .fluid().color(0x355B35).buildAndRegister();
 
-        ImpureNaquadriaSolution = REGISTRATE.material("impure_naquadria_solution", builder -> builder
-                .fluid().color(0x518451));
+        ImpureNaquadriaSolution = new Material.Builder(GTCEu.id("impure_naquadria_solution"))
+                .fluid().color(0x518451).buildAndRegister();
 
-        NaquadriaSolution = REGISTRATE.material("naquadria_solution", builder -> builder
-                .fluid().color(0x61AD61));
+        NaquadriaSolution = new Material.Builder(GTCEu.id("naquadria_solution"))
+                .fluid().color(0x61AD61).buildAndRegister();
 
-        AcidicNaquadriaSolution = REGISTRATE.material("acidic_naquadria_solution", builder -> builder
+        AcidicNaquadriaSolution = new Material.Builder(GTCEu.id("acidic_naquadria_solution"))
                 .liquid(new FluidBuilder().attribute(FluidAttributes.ACID))
-                .color(0x70D670));
+                .color(0x70D670).buildAndRegister();
 
-        NaquadriaWaste = REGISTRATE.material("naquadria_waste", builder -> builder
-                .fluid().color(0x425B42));
+        NaquadriaWaste = new Material.Builder(GTCEu.id("naquadria_waste"))
+                .fluid().color(0x425B42).buildAndRegister();
 
-        Lapotron = REGISTRATE.material("lapotron", builder -> builder
+        Lapotron = new Material.Builder(GTCEu.id("lapotron"))
                 .gem()
                 .color(0x7497ea).secondaryColor(0x1c0b39).iconSet(DIAMOND)
-                .flags(DISABLE_MATERIAL_RECIPES)
-                .ignoredTagPrefixes(dustTiny, dustSmall));
+                .flags(NO_UNIFICATION)
+                .ignoredTagPrefixes(dustTiny, dustSmall)
+                .buildAndRegister();
 
-        TreatedWood = REGISTRATE.material("treated_wood", builder -> builder
+        TreatedWood = new Material.Builder(GTCEu.id("treated_wood"))
                 .wood()
                 .color(0x644218).secondaryColor(0x4e0b00).iconSet(WOOD)
                 .fluidPipeProperties(340, 10, false)
-                .flags(GENERATE_PLATE, FLAMMABLE, GENERATE_ROD, GENERATE_FRAME));
+                .flags(GENERATE_PLATE, FLAMMABLE, GENERATE_ROD, GENERATE_FRAME)
+                .buildAndRegister();
 
-        UUMatter = REGISTRATE.material("uu_matter", builder -> builder
+        UUMatter = new Material.Builder(GTCEu.id("uu_matter"))
+                .langValue("UU-Matter")
                 .liquid(new FluidBuilder()
                         .temperature(300)
-                        .customStill()));
+                        .customStill())
+                .buildAndRegister();
 
-        PCBCoolant = REGISTRATE.material("pcb_coolant", builder -> builder
+        PCBCoolant = new Material.Builder(GTCEu.id("pcb_coolant"))
+                .langValue("PCB Coolant")
                 .fluid().color(0xD5D69C)
-                .hazard(HazardProperty.HazardTrigger.INHALATION, GTMedicalConditions.CARCINOGEN));
+                .hazard(HazardProperty.HazardTrigger.INHALATION, GTMedicalConditions.CARCINOGEN)
+                .buildAndRegister();
 
-        Sculk = REGISTRATE.material("sculk", builder -> builder
+        Sculk = new Material.Builder(GTCEu.id("sculk"))
                 .dust(1)
-                .color(0x015a5c).secondaryColor(0x001616).iconSet(ROUGH));
+                .color(0x015a5c).secondaryColor(0x001616).iconSet(ROUGH)
+                .buildAndRegister();
 
-        Wax = REGISTRATE.material("wax", builder -> builder
-                .gem().fluid()
+        Wax = new Material.Builder(GTCEu.id("wax"))
+                .ingot().fluid()
                 .color(0xfabf29)
-                .flags(NO_SMELTING));
+                .flags(NO_SMELTING)
+                .buildAndRegister();
 
-        BauxiteSlurry = REGISTRATE.material("bauxite_slurry", builder -> builder
+        BauxiteSlurry = new Material.Builder(GTCEu.id("bauxite_slurry"))
                 .fluid()
-                .color(0x051650));
+                .color(0x051650)
+                .buildAndRegister();
 
-        CrackedBauxiteSlurry = REGISTRATE.material("cracked_bauxite_slurry", builder -> builder
-                .liquid(775)
-                .color(0x052C50));
+        CrackedBauxiteSlurry = new Material.Builder(GTCEu.id("cracked_bauxite_slurry"))
+                .liquid(new FluidBuilder()
+                        .temperature(775))
+                .color(0x052C50)
+                .buildAndRegister();
 
-        BauxiteSludge = REGISTRATE.material("bauxite_sludge", builder -> builder
+        BauxiteSludge = new Material.Builder(GTCEu.id("bauxite_sludge"))
                 .fluid()
-                .color(0x563D2D));
+                .color(0x563D2D)
+                .buildAndRegister();
 
-        DecalcifiedBauxiteSludge = REGISTRATE.material("decalcified_bauxite_sludge", builder -> builder
+        DecalcifiedBauxiteSludge = new Material.Builder(GTCEu.id("decalcified_bauxite_sludge"))
                 .fluid()
-                .color(0x6F2DA8));
+                .color(0x6F2DA8)
+                .buildAndRegister();
 
-        BauxiteSlag = REGISTRATE.material("bauxite_slag", builder -> builder
+        BauxiteSlag = new Material.Builder(GTCEu.id("bauxite_slag"))
                 .dust()
-                .color(0x6F2DA8).iconSet(SAND));
-
-        RareEarthSludgeMixture = REGISTRATE.material("rare_earth_sludge_mixture", builder -> builder
-                .liquid()
-                .color(0xF0C267));
-
-        LightRareEarthSludge = REGISTRATE.material("light_rare_earth_sludge", builder -> builder
-                .dust()
-                .color(0x47464A).secondaryColor(0x44315E).iconSet(ROUGH));
-
-        HeavyRareEarthSludge = REGISTRATE.material("heavy_rare_earth_sludge", builder -> builder
-                .dust()
-                .color(0x47464A).secondaryColor(0x6F2DA8).iconSet(ROUGH));
+                .color(0x6F2DA8).iconSet(SAND)
+                .buildAndRegister();
     }
 }

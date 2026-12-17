@@ -2,22 +2,20 @@ package com.gregtechceu.gtceu.data.recipe.misc;
 
 import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
+import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.MaterialRegistryEntry;
-import com.gregtechceu.gtceu.common.data.GCYMRecipeTypes;
-import com.gregtechceu.gtceu.common.data.GTItems;
-import com.gregtechceu.gtceu.common.data.GTMachines;
-import com.gregtechceu.gtceu.common.data.GTMaterials;
-import com.gregtechceu.gtceu.common.data.GTRecipeTypes;
+import com.gregtechceu.gtceu.common.data.*;
 import com.gregtechceu.gtceu.common.data.machines.GTMultiMachines;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.data.recipe.CustomTags;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 
 import org.jetbrains.annotations.NotNull;
+
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
@@ -26,7 +24,8 @@ import static com.gregtechceu.gtceu.common.data.GTBlocks.CASING_TEMPERED_GLASS;
 import static com.gregtechceu.gtceu.common.data.GTItems.*;
 import static com.gregtechceu.gtceu.common.data.GTMachines.*;
 import static com.gregtechceu.gtceu.common.data.GTMaterials.*;
-import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.*;
+import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.ASSEMBLER_RECIPES;
+import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.MIXER_RECIPES;
 import static com.gregtechceu.gtceu.common.data.machines.GCYMMachines.*;
 import static com.gregtechceu.gtceu.data.recipe.CustomTags.*;
 
@@ -34,12 +33,12 @@ public class GCYMRecipes {
 
     private GCYMRecipes() {}
 
-    public static void init(RecipeOutput provider) {
+    public static void init(Consumer<FinishedRecipe> provider) {
         registerManualRecipes(provider);
         registerMachineRecipes(provider);
     }
 
-    private static void registerManualRecipes(RecipeOutput provider) {
+    private static void registerManualRecipes(Consumer<FinishedRecipe> provider) {
         registerPartsRecipes(provider);
         registerMultiblockControllerRecipes(provider);
         registerFormulaic(provider);
@@ -55,7 +54,7 @@ public class GCYMRecipes {
                 .save(provider);
     }
 
-    private static void registerMultiblockControllerRecipes(RecipeOutput provider) {
+    private static void registerMultiblockControllerRecipes(Consumer<FinishedRecipe> provider) {
         VanillaRecipeHelper.addShapedRecipe(provider, true, "large_macerator", LARGE_MACERATION_TOWER.asStack(), "PCP",
                 "BXB", "MKM", 'C', CustomTags.IV_CIRCUITS, 'P', new MaterialEntry(plate, TungstenCarbide), 'B',
                 ELECTRIC_PISTON_IV.asStack(), 'M', ELECTRIC_MOTOR_IV.asStack(), 'X', MACERATOR[IV].asStack(), 'K',
@@ -106,12 +105,11 @@ public class GCYMRecipes {
         VanillaRecipeHelper.addShapedRecipe(provider, true, "blast_alloy_smelter", BLAST_ALLOY_SMELTER.asStack(), "TCT",
                 "WXW", "TCT", 'C', CustomTags.EV_CIRCUITS, 'T', new MaterialEntry(plate, TantalumCarbide), 'W',
                 new MaterialEntry(cableGtSingle, Aluminium), 'X', ALLOY_SMELTER[EV].asStack());
-        VanillaRecipeHelper.addShapedRecipe(provider, true, "rotary_hearth_furnace", ROTARY_HEARTH_FURNACE.asStack(),
-                "PCP", "FSF", "DWD",
-                'C', ZPM_CIRCUITS, 'S', GTMultiMachines.ELECTRIC_BLAST_FURNACE.asStack(),
-                'F', FIELD_GENERATOR_ZPM.asStack(), 'P', new MaterialEntry(spring, Naquadah),
-                'D', new MaterialEntry(plateDense, NaquadahAlloy),
-                'W', new MaterialEntry(wireGtQuadruple, RutheniumTriniumAmericiumNeutronate));
+        VanillaRecipeHelper.addShapedRecipe(provider, true, "mega_blast_furnace", MEGA_BLAST_FURNACE.asStack(), "PCP",
+                "FSF", "DWD", 'C', ZPM_CIRCUITS, 'S', GTMultiMachines.ELECTRIC_BLAST_FURNACE.asStack(), 'F',
+                FIELD_GENERATOR_ZPM.asStack(), 'P', new MaterialEntry(spring, Naquadah), 'D',
+                new MaterialEntry(plateDense, NaquadahAlloy), 'W',
+                new MaterialEntry(wireGtQuadruple, RutheniumTriniumAmericiumNeutronate));
         VanillaRecipeHelper.addShapedRecipe(provider, true, "mega_vacuum_freezer", MEGA_VACUUM_FREEZER.asStack(), "PCP",
                 "FSF", "DWD", 'C', ZPM_CIRCUITS, 'S', GTMultiMachines.VACUUM_FREEZER.asStack(), 'F',
                 FIELD_GENERATOR_ZPM.asStack(), 'P',
@@ -153,17 +151,9 @@ public class GCYMRecipes {
                 "MKM", 'Z', CustomTags.IV_CIRCUITS, 'W', WIREMILL[IV].asStack(), 'P',
                 new MaterialEntry(plate, HSLASteel), 'S', new MaterialEntry(spring, HSLASteel), 'M',
                 ELECTRIC_MOTOR_IV.asStack(), 'K', new MaterialEntry(cableGtSingle, Platinum));
-        VanillaRecipeHelper.addShapedRecipe(provider, true, "large_welder", LARGE_WELDER.asStack(), "PZP", "CWC",
-                "MKM", 'Z', CustomTags.IV_CIRCUITS, 'W', WELDER[IV].asStack(), 'P',
-                new MaterialEntry(plate, HSLASteel), 'C', MOLYBDENUM_DISILICIDE_COIL_BLOCK.asStack(), 'M',
-                ELECTRIC_PISTON_IV.asStack(), 'K', new MaterialEntry(cableGtSingle, Platinum));
-        VanillaRecipeHelper.addShapedRecipe(provider, true, "large_spooler", LARGE_SPOOLER.asStack(), "PZP", "SWS",
-                "MKM", 'Z', CustomTags.IV_CIRCUITS, 'W', SPOOLER[IV].asStack(), 'P',
-                new MaterialEntry(plate, HSLASteel), 'S', new MaterialEntry(spring, HSLASteel), 'M',
-                ELECTRIC_MOTOR_IV.asStack(), 'K', new MaterialEntry(cableGtSingle, Platinum));
     }
 
-    private static void registerPartsRecipes(RecipeOutput provider) {
+    private static void registerPartsRecipes(Consumer<FinishedRecipe> provider) {
         VanillaRecipeHelper.addShapedRecipe(provider, "crushing_wheels", CRUSHING_WHEELS.asStack(2), "TTT", "UCU",
                 "UMU", 'T', new MaterialEntry(gearSmall, TungstenCarbide), 'U', ChemicalHelper.get(gear, Ultimet),
                 'C', CASING_SECURE_MACERATION.asStack(), 'M', ELECTRIC_MOTOR_IV.asStack());
@@ -191,20 +181,19 @@ public class GCYMRecipes {
                 'C', new MaterialEntry(cableGtDouble, YttriumBariumCuprate));
     }
 
-    private static void registerMachineRecipes(RecipeOutput provider) {
+    private static void registerMachineRecipes(Consumer<FinishedRecipe> provider) {
         registerAssemblerRecipes(provider);
-        registerWelderRecipes(provider);
         registerMixerRecipes(provider);
     }
 
-    private static void registerAssemblerRecipes(RecipeOutput provider) {
+    private static void registerAssemblerRecipes(Consumer<FinishedRecipe> provider) {
         ASSEMBLER_RECIPES.recipeBuilder("crushing_wheels")
                 .inputItems(gearSmall, TungstenCarbide, 2)
                 .inputItems(gear, Ultimet, 3)
                 .inputItems(CASING_SECURE_MACERATION.asStack())
                 .inputItems(ELECTRIC_MOTOR_IV.asStack())
                 .outputItems(CRUSHING_WHEELS.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
         ASSEMBLER_RECIPES.recipeBuilder("slicing_blades")
@@ -213,7 +202,7 @@ public class GCYMRecipes {
                 .inputItems(CASING_SHOCK_PROOF.asStack())
                 .inputItems(ELECTRIC_MOTOR_IV.asStack())
                 .outputItems(SLICING_BLADES.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
         ASSEMBLER_RECIPES.recipeBuilder("electrolytic_cell")
@@ -222,15 +211,15 @@ public class GCYMRecipes {
                 .inputItems(CASING_NONCONDUCTING.asStack())
                 .inputItems(CustomTags.IV_CIRCUITS)
                 .outputItems(ELECTROLYTIC_CELL.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
-        SPOOLING_RECIPES.recipeBuilder("mds_coil_block")
+        ASSEMBLER_RECIPES.recipeBuilder("mds_coil_block")
                 .inputItems(ring, MolybdenumDisilicide, 32)
                 .inputItems(foil, Graphene, 16)
                 .inputFluids(HSLASteel, L)
                 .outputItems(MOLYBDENUM_DISILICIDE_COIL_BLOCK.asStack(1))
-                .duration(500).EUt(VA[EV])
+                .duration(500).EUt(1920)
                 .addMaterialInfo(true, true).save(provider);
 
         ASSEMBLER_RECIPES.recipeBuilder("heat_vent")
@@ -239,101 +228,99 @@ public class GCYMRecipes {
                 .inputItems(rotor, Titanium, 1)
                 .inputItems(rodLong, MolybdenumDisilicide, 1)
                 .outputItems(HEAT_VENT.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
-    }
 
-    private static void registerWelderRecipes(RecipeOutput provider) {
-        WELDER_RECIPES.recipeBuilder("casing_hsla_nonconducting")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_hsla_nonconducting")
                 .inputItems(plate, HSLASteel, 6)
                 .inputItems(frameGt, HSLASteel)
                 .circuitMeta(6)
                 .outputItems(CASING_NONCONDUCTING.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_incoloy_vibration_safe")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_incoloy_vibration_safe")
                 .inputItems(plate, IncoloyMA956, 6)
                 .inputItems(frameGt, IncoloyMA956)
                 .circuitMeta(6)
                 .outputItems(CASING_VIBRATION_SAFE.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .EUt(VH[LV]).duration(50)
+                .EUt(16).duration(50)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_watertight")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_watertight")
                 .inputItems(plate, WatertightSteel, 6)
                 .inputItems(frameGt, WatertightSteel)
                 .circuitMeta(6)
                 .outputItems(CASING_WATERTIGHT.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_secure_maceration")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_secure_maceration")
                 .inputItems(plate, Zeron100, 6)
                 .inputItems(frameGt, Titanium)
                 .circuitMeta(6)
                 .outputItems(CASING_SECURE_MACERATION.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .EUt(VH[LV]).duration(50)
+                .EUt(16).duration(50)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_high_temperature_smelting")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_high_temperature_smelting")
                 .inputItems(plate, TitaniumCarbide, 4)
                 .inputItems(plate, HSLASteel, 2)
                 .inputItems(frameGt, TungstenCarbide)
                 .circuitMeta(6)
                 .outputItems(CASING_HIGH_TEMPERATURE_SMELTING.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_reaction_safe_mixing")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_reaction_safe_mixing")
                 .inputItems(TagPrefix.plate, GTMaterials.HastelloyX, 6)
                 .inputItems(TagPrefix.frameGt, GTMaterials.MaragingSteel300)
                 .circuitMeta(6)
                 .outputItems(CASING_REACTION_SAFE.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_laser_safe_engraving")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_laser_safe_engraving")
                 .inputItems(plate, TitaniumTungstenCarbide, 6)
                 .inputItems(frameGt, Titanium).circuitMeta(6)
                 .outputItems(CASING_LASER_SAFE_ENGRAVING.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_large_scale_assembling")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_large_scale_assembling")
                 .inputItems(plate, Stellite100, 6)
                 .inputItems(frameGt, Tungsten)
                 .circuitMeta(6)
                 .outputItems(CASING_LARGE_SCALE_ASSEMBLING.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_shock_proof")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_shock_proof")
                 .inputItems(plate, HastelloyC276, 6)
                 .inputItems(frameGt, HastelloyC276)
                 .circuitMeta(6)
                 .outputItems(CASING_SHOCK_PROOF.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_corrosion_proof")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_corrosion_proof")
                 .inputItems(plate, CobaltBrass, 6)
                 .inputItems(frameGt, HSLASteel)
                 .circuitMeta(6)
                 .outputItems(CASING_CORROSION_PROOF.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
 
-        WELDER_RECIPES.recipeBuilder("casing_stress_proof")
+        ASSEMBLER_RECIPES.recipeBuilder("casing_stress_proof")
                 .inputItems(plate, MaragingSteel300, 6)
                 .inputItems(frameGt, StainlessSteel)
                 .circuitMeta(6)
                 .outputItems(CASING_STRESS_PROOF.asStack(ConfigHolder.INSTANCE.recipes.casingsPerCraft))
-                .duration(50).EUt(VH[LV])
+                .duration(50).EUt(16)
                 .addMaterialInfo(true).save(provider);
     }
 
-    private static void registerMixerRecipes(RecipeOutput provider) {
+    private static void registerMixerRecipes(Consumer<FinishedRecipe> provider) {
         MIXER_RECIPES.recipeBuilder("tantalum_carbide")
                 .inputItems(dust, Tantalum)
                 .inputItems(dust, Carbon)
@@ -366,7 +353,7 @@ public class GCYMRecipes {
                 .save(provider);
     }
 
-    private static void registerFormulaic(RecipeOutput provider) {
+    private static void registerFormulaic(Consumer<FinishedRecipe> provider) {
         registerBinaryAlloy(GTMaterials.Copper, 3, GTMaterials.Tin, 1,
                 GTMaterials.Bronze, 4, 400, provider);
         registerBinaryAlloy(GTMaterials.Copper, 3, GTMaterials.Zinc, 1,
@@ -399,7 +386,7 @@ public class GCYMRecipes {
                 GTMaterials.Lead, 1, GTMaterials.Potin, 9, 400, provider);
     }
 
-    private static void registerManual(RecipeOutput provider) {
+    private static void registerManual(Consumer<FinishedRecipe> provider) {
         // NZF
         GCYMRecipeTypes.ALLOY_BLAST_RECIPES.recipeBuilder("nickel_zinc_ferrite")
                 .inputItems(TagPrefix.dust, GTMaterials.Nickel)
@@ -414,11 +401,11 @@ public class GCYMRecipes {
                 .save(provider);
     }
 
-    private static void registerBinaryAlloy(@NotNull MaterialRegistryEntry input1, int input1Amount,
-                                            @NotNull MaterialRegistryEntry input2, int input2Amount,
-                                            @NotNull MaterialRegistryEntry output, int outputAmount,
+    private static void registerBinaryAlloy(@NotNull Material input1, int input1Amount,
+                                            @NotNull Material input2, int input2Amount,
+                                            @NotNull Material output, int outputAmount,
                                             int duration,
-                                            RecipeOutput provider) {
+                                            Consumer<FinishedRecipe> provider) {
         GCYMRecipeTypes.ALLOY_BLAST_RECIPES.recipeBuilder(output.getName())
                 .inputItems(TagPrefix.dust, input1, input1Amount)
                 .inputItems(TagPrefix.dust, input2, input2Amount)
@@ -431,12 +418,12 @@ public class GCYMRecipes {
     }
 
     @SuppressWarnings("SameParameterValue")
-    private static void registerTrinaryAlloy(@NotNull MaterialRegistryEntry input1, int input1Amount,
-                                             @NotNull MaterialRegistryEntry input2, int input2Amount,
-                                             @NotNull MaterialRegistryEntry input3, int input3Amount,
-                                             @NotNull MaterialRegistryEntry output, int outputAmount,
+    private static void registerTrinaryAlloy(@NotNull Material input1, int input1Amount,
+                                             @NotNull Material input2, int input2Amount,
+                                             @NotNull Material input3, int input3Amount,
+                                             @NotNull Material output, int outputAmount,
                                              int duration,
-                                             RecipeOutput provider) {
+                                             Consumer<FinishedRecipe> provider) {
         GCYMRecipeTypes.ALLOY_BLAST_RECIPES.recipeBuilder(output.getName())
                 .inputItems(TagPrefix.dust, input1, input1Amount)
                 .inputItems(TagPrefix.dust, input2, input2Amount)

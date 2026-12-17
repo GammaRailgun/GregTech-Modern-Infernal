@@ -1,21 +1,22 @@
 package com.gregtechceu.gtceu.common.data;
 
 import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.block.MaterialBlock;
 import com.gregtechceu.gtceu.api.block.MaterialPipeBlock;
-import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
+import com.gregtechceu.gtceu.api.data.chemical.material.registry.MaterialRegistry;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.item.MaterialBlockItem;
 import com.gregtechceu.gtceu.api.item.MaterialPipeBlockItem;
 import com.gregtechceu.gtceu.api.item.SurfaceRockBlockItem;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.api.registry.registrate.GTRegistrate;
 import com.gregtechceu.gtceu.common.block.*;
 import com.gregtechceu.gtceu.common.pipelike.cable.Insulation;
 import com.gregtechceu.gtceu.common.pipelike.fluidpipe.FluidPipeType;
 import com.gregtechceu.gtceu.common.pipelike.item.ItemPipeType;
+import com.gregtechceu.gtceu.utils.FormattingUtil;
 
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.level.block.Block;
@@ -27,7 +28,6 @@ import com.google.common.collect.Table;
 import com.tterrag.registrate.providers.ProviderType;
 import com.tterrag.registrate.util.entry.BlockEntry;
 import com.tterrag.registrate.util.nullness.NonNullBiConsumer;
-import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Map;
 
@@ -47,11 +47,6 @@ public class GTMaterialBlocks {
             .builder();
 
     // Reference Tables
-
-    /**
-     * Use {@link ChemicalHelper#getBlock(TagPrefix, Material)} instead.
-     */
-    @ApiStatus.Internal
     public static Table<TagPrefix, Material, BlockEntry<? extends Block>> MATERIAL_BLOCKS;
     public static Map<Material, BlockEntry<SurfaceRockBlock>> SURFACE_ROCK_BLOCKS;
     public static Table<TagPrefix, Material, BlockEntry<CableBlock>> CABLE_BLOCKS;
@@ -62,12 +57,14 @@ public class GTMaterialBlocks {
     public static void generateMaterialBlocks() {
         GTCEu.LOGGER.debug("Generating GTCEu Material Blocks...");
 
-        for (TagPrefix tagPrefix : GTRegistries.TAG_PREFIXES) {
+        for (TagPrefix tagPrefix : TagPrefix.values()) {
             if (!TagPrefix.ORES.containsKey(tagPrefix) && tagPrefix.doGenerateBlock()) {
-                for (Material material : GTRegistries.MATERIALS) {
-                    if (tagPrefix.doGenerateBlock(material)) {
-                        registerMaterialBlock(tagPrefix, material,
-                                GTRegistrate.createIgnoringListenerErrors(material.getModid()));
+                for (MaterialRegistry registry : GTCEuAPI.materialManager.getRegistries()) {
+                    GTRegistrate registrate = registry.getRegistrate();
+                    for (Material material : registry.getAllMaterials()) {
+                        if (tagPrefix.doGenerateBlock(material)) {
+                            registerMaterialBlock(tagPrefix, material, registrate);
+                        }
                     }
                 }
             }
@@ -97,9 +94,12 @@ public class GTMaterialBlocks {
     // Material Ore Blocks
     public static void generateOreBlocks() {
         GTCEu.LOGGER.debug("Generating GTCEu Ore Blocks...");
-        for (Material material : GTRegistries.MATERIALS) {
-            if (allowOreBlock(material)) {
-                registerOreBlock(material, GTRegistrate.createIgnoringListenerErrors(material.getModid()));
+        for (MaterialRegistry registry : GTCEuAPI.materialManager.getRegistries()) {
+            GTRegistrate registrate = registry.getRegistrate();
+            for (Material material : registry.getAllMaterials()) {
+                if (allowOreBlock(material)) {
+                    registerOreBlock(material, registrate);
+                }
             }
         }
         GTCEu.LOGGER.debug("Generating GTCEu Ore Blocks... Complete!");
@@ -115,8 +115,8 @@ public class GTMaterialBlocks {
             var oreTag = ore.getKey();
             final TagPrefix.OreType oreType = ore.getValue();
             String typePrefix = "";
-            if (oreTag != TagPrefix.ore.value()) {
-                typePrefix = oreTag.name + "_";
+            if (oreTag != TagPrefix.ore) {
+                typePrefix = FormattingUtil.toLowerCaseUnderscore(oreTag.name) + "_";
             }
             var entry = registrate.block("%s%s_ore".formatted(typePrefix, material.getName()),
                     properties -> oreTag.blockConstructor().create(properties, oreTag, material))
@@ -142,21 +142,18 @@ public class GTMaterialBlocks {
         }
     }
 
-    public static void buildMaterialBlockTable() {
-        MATERIAL_BLOCKS = MATERIAL_BLOCKS_BUILDER.build();
-        MATERIAL_BLOCKS_BUILDER = null;
-    }
-
     // Material Ore Indicator Piles
     public static void generateOreIndicators() {
         GTCEu.LOGGER.debug("Generating GTCEu Surface Rock Indicator Blocks...");
-        for (Material material : GTRegistries.MATERIALS) {
-            if (allowOreIndicator(material)) {
-                registerOreIndicator(material, GTRegistrate.createIgnoringListenerErrors(material.getModid()));
+        for (MaterialRegistry registry : GTCEuAPI.materialManager.getRegistries()) {
+            GTRegistrate registrate = registry.getRegistrate();
+            for (Material material : registry.getAllMaterials()) {
+                if (allowOreIndicator(material)) {
+                    registerOreIndicator(material, registrate);
+                }
             }
         }
         SURFACE_ROCK_BLOCKS = SURFACE_ROCK_BLOCKS_BUILDER.build();
-        SURFACE_ROCK_BLOCKS_BUILDER = null;
         GTCEu.LOGGER.debug("Generating GTCEu Surface Rock Indicator Blocks... Complete!");
     }
 
@@ -169,7 +166,7 @@ public class GTMaterialBlocks {
                 .block("%s_indicator".formatted(material.getName()), p -> new SurfaceRockBlock(p, material))
                 .initialProperties(() -> Blocks.GRAVEL)
                 .properties(p -> p.noLootTable().strength(0.25f))
-                .transform(GTBlocks.unificationBlock(TagPrefix.surfaceRock.value(), material))
+                .transform(GTBlocks.unificationBlock(TagPrefix.surfaceRock, material))
                 .setData(ProviderType.LANG, NonNullBiConsumer.noop())
                 .setData(ProviderType.LOOT, NonNullBiConsumer.noop())
                 .setData(ProviderType.BLOCKSTATE, NonNullBiConsumer.noop())
@@ -187,21 +184,22 @@ public class GTMaterialBlocks {
     public static void generateCableBlocks() {
         GTCEu.LOGGER.debug("Generating GTCEu Cable/Wire Blocks...");
         for (Insulation insulation : Insulation.values()) {
-            for (Material material : GTRegistries.MATERIALS) {
-                if (allowCableBlock(material, insulation)) {
-                    registerCableBlock(material, insulation,
-                            GTRegistrate.createIgnoringListenerErrors(material.getModid()));
+            for (MaterialRegistry registry : GTCEuAPI.materialManager.getRegistries()) {
+                GTRegistrate registrate = registry.getRegistrate();
+                for (Material material : registry.getAllMaterials()) {
+                    if (allowCableBlock(material, insulation)) {
+                        registerCableBlock(material, insulation, registrate);
+                    }
                 }
             }
         }
         CABLE_BLOCKS = CABLE_BLOCKS_BUILDER.build();
-        CABLE_BLOCKS_BUILDER = null;
         GTCEu.LOGGER.debug("Generating GTCEu Cable/Wire Blocks... Complete!");
     }
 
     private static boolean allowCableBlock(Material material, Insulation insulation) {
-        return material.hasProperty(PropertyKey.WIRE) && !insulation.tagPrefix.value().isIgnored(material) &&
-                !(insulation.isCable() && material.getProperty(PropertyKey.WIRE).isSuperconductor());
+        return material.hasProperty(PropertyKey.WIRE) && !insulation.tagPrefix.isIgnored(material) &&
+                !(insulation.isCable && material.getProperty(PropertyKey.WIRE).isSuperconductor());
     }
 
     private static void registerCableBlock(Material material, Insulation insulation, GTRegistrate registrate) {
@@ -210,7 +208,7 @@ public class GTMaterialBlocks {
                         p -> new CableBlock(p, insulation, material))
                 .initialProperties(() -> Blocks.IRON_BLOCK)
                 .properties(p -> p.dynamicShape().noOcclusion().noLootTable().forceSolidOn())
-                .transform(GTBlocks.unificationBlock(insulation.tagPrefix.value(), material))
+                .transform(GTBlocks.unificationBlock(insulation.tagPrefix, material))
                 .blockstate(NonNullBiConsumer.noop())
                 .setData(ProviderType.LANG, NonNullBiConsumer.noop())
                 .setData(ProviderType.LOOT, NonNullBiConsumer.noop())
@@ -222,27 +220,28 @@ public class GTMaterialBlocks {
                 .color(() -> MaterialPipeBlockItem::tintColor)
                 .build()
                 .register();
-        CABLE_BLOCKS_BUILDER.put(insulation.tagPrefix.value(), material, entry);
+        CABLE_BLOCKS_BUILDER.put(insulation.tagPrefix, material, entry);
     }
 
     // Material Fluid Pipe Blocks
     public static void generateFluidPipeBlocks() {
         GTCEu.LOGGER.debug("Generating GTCEu Fluid Pipe Blocks...");
         for (var fluidPipeType : FluidPipeType.values()) {
-            for (Material material : GTRegistries.MATERIALS) {
-                if (allowFluidPipeBlock(material, fluidPipeType)) {
-                    registerFluidPipeBlock(material, fluidPipeType,
-                            GTRegistrate.createIgnoringListenerErrors(material.getModid()));
+            for (MaterialRegistry registry : GTCEuAPI.materialManager.getRegistries()) {
+                GTRegistrate registrate = registry.getRegistrate();
+                for (Material material : registry.getAllMaterials()) {
+                    if (allowFluidPipeBlock(material, fluidPipeType)) {
+                        registerFluidPipeBlock(material, fluidPipeType, registrate);
+                    }
                 }
             }
         }
         FLUID_PIPE_BLOCKS = FLUID_PIPE_BLOCKS_BUILDER.build();
-        FLUID_PIPE_BLOCKS_BUILDER = null;
         GTCEu.LOGGER.debug("Generating GTCEu Fluid Pipe Blocks... Complete!");
     }
 
     private static boolean allowFluidPipeBlock(Material material, FluidPipeType fluidPipeType) {
-        return material.hasProperty(PropertyKey.FLUID_PIPE) && !fluidPipeType.tagPrefix.value().isIgnored(material);
+        return material.hasProperty(PropertyKey.FLUID_PIPE) && !fluidPipeType.tagPrefix.isIgnored(material);
     }
 
     private static void registerFluidPipeBlock(Material material, FluidPipeType fluidPipeType,
@@ -257,7 +256,7 @@ public class GTMaterialBlocks {
                     }
                     return p.dynamicShape().noOcclusion().noLootTable().forceSolidOn();
                 })
-                .transform(GTBlocks.unificationBlock(fluidPipeType.tagPrefix.value(), material))
+                .transform(GTBlocks.unificationBlock(fluidPipeType.tagPrefix, material))
                 .blockstate(NonNullBiConsumer.noop())
                 .setData(ProviderType.LANG, NonNullBiConsumer.noop())
                 .setData(ProviderType.LOOT, NonNullBiConsumer.noop())
@@ -269,27 +268,28 @@ public class GTMaterialBlocks {
                 .color(() -> MaterialPipeBlockItem::tintColor)
                 .build()
                 .register();
-        FLUID_PIPE_BLOCKS_BUILDER.put(fluidPipeType.tagPrefix.value(), material, entry);
+        FLUID_PIPE_BLOCKS_BUILDER.put(fluidPipeType.tagPrefix, material, entry);
     }
 
     // Material Item Pipe Blocks
     public static void generateItemPipeBlocks() {
         GTCEu.LOGGER.debug("Generating GTCEu Item Pipe Blocks...");
         for (var itemPipeType : ItemPipeType.values()) {
-            for (Material material : GTRegistries.MATERIALS) {
-                if (allowItemPipeBlock(material, itemPipeType)) {
-                    registerItemPipeBlock(material, itemPipeType,
-                            GTRegistrate.createIgnoringListenerErrors(material.getModid()));
+            for (MaterialRegistry registry : GTCEuAPI.materialManager.getRegistries()) {
+                GTRegistrate registrate = registry.getRegistrate();
+                for (Material material : registry.getAllMaterials()) {
+                    if (allowItemPipeBlock(material, itemPipeType)) {
+                        registerItemPipeBlock(material, itemPipeType, registrate);
+                    }
                 }
             }
         }
         ITEM_PIPE_BLOCKS = ITEM_PIPE_BLOCKS_BUILDER.build();
-        ITEM_PIPE_BLOCKS_BUILDER = null;
         GTCEu.LOGGER.debug("Generating GTCEu Item Pipe Blocks... Complete!");
     }
 
     private static boolean allowItemPipeBlock(Material material, ItemPipeType itemPipeType) {
-        return material.hasProperty(PropertyKey.ITEM_PIPE) && !itemPipeType.getTagPrefix().value().isIgnored(material);
+        return material.hasProperty(PropertyKey.ITEM_PIPE) && !itemPipeType.getTagPrefix().isIgnored(material);
     }
 
     private static void registerItemPipeBlock(Material material, ItemPipeType itemPipeType, GTRegistrate registrate) {
@@ -303,7 +303,7 @@ public class GTMaterialBlocks {
                     }
                     return p.dynamicShape().noOcclusion().noLootTable().forceSolidOn();
                 })
-                .transform(GTBlocks.unificationBlock(itemPipeType.getTagPrefix().value(), material))
+                .transform(GTBlocks.unificationBlock(itemPipeType.getTagPrefix(), material))
                 .blockstate(NonNullBiConsumer.noop())
                 .setData(ProviderType.LANG, NonNullBiConsumer.noop())
                 .setData(ProviderType.LOOT, NonNullBiConsumer.noop())
@@ -315,6 +315,6 @@ public class GTMaterialBlocks {
                 .color(() -> MaterialPipeBlockItem::tintColor)
                 .build()
                 .register();
-        ITEM_PIPE_BLOCKS_BUILDER.put(itemPipeType.getTagPrefix().value(), material, entry);
+        ITEM_PIPE_BLOCKS_BUILDER.put(itemPipeType.getTagPrefix(), material, entry);
     }
 }

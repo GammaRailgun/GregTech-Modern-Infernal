@@ -22,10 +22,9 @@ public interface RecipeModifier {
     /**
      * Get the ModifierFunction for the given state
      * 
-     * @param machine the machine that is running the recipe
-     * @param recipe  recipe to run found from search
+     * @param machine the machine which is requesting the modifier
+     * @param recipe  the recipe - will not be mutated
      * @return A {@link ModifierFunction} describing how the recipe should be modified
-     *         ModifierFunction.cancel(reason) -- the recipe can not run due to this reason
      */
     @Contract(pure = true)
     @NotNull

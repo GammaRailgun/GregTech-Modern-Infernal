@@ -1,16 +1,20 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.part;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.IDataInfoProvider;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.TieredIOPartMachine;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableLaserContainer;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.common.item.behavior.PortableScannerBehavior;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableLaserContainer;
+import com.gregtechceu.gtceu.common.item.PortableScannerBehavior;
+
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.BlockHitResult;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -18,27 +22,44 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
 public class LaserHatchPartMachine extends TieredIOPartMachine implements IDataInfoProvider {
 
-    @SaveField
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(LaserHatchPartMachine.class,
+            TieredIOPartMachine.MANAGED_FIELD_HOLDER);
+
+    @Persisted
     private NotifiableLaserContainer buffer;
 
-    public LaserHatchPartMachine(BlockEntityCreationInfo info, IO io, int tier, int amperage) {
-        super(info, tier, io);
+    public LaserHatchPartMachine(IMachineBlockEntity holder, IO io, int tier, int amperage) {
+        super(holder, tier, io);
         if (io == IO.OUT) {
-            this.buffer = attachTrait(NotifiableLaserContainer.emitterContainer(GTValues.V[tier] * 64L * amperage,
-                    GTValues.V[tier], amperage));
+            this.buffer = NotifiableLaserContainer.emitterContainer(this, GTValues.V[tier] * 64L * amperage,
+                    GTValues.V[tier], amperage);
             this.buffer.setSideOutputCondition(s -> s == getFrontFacing());
         } else {
-            this.buffer = attachTrait(NotifiableLaserContainer.receiverContainer(GTValues.V[tier] * 64L * amperage,
-                    GTValues.V[tier], amperage));
+            this.buffer = NotifiableLaserContainer.receiverContainer(this, GTValues.V[tier] * 64L * amperage,
+                    GTValues.V[tier], amperage);
             this.buffer.setSideInputCondition(s -> s == getFrontFacing());
         }
     }
 
     @Override
-    public boolean canShared(MultiblockControllerMachine controller, String substructureName) {
+    public boolean shouldOpenUI(Player player, InteractionHand hand, BlockHitResult hit) {
         return false;
+    }
+
+    @Override
+    public boolean canShared() {
+        return false;
+    }
+
+    @Override
+    @NotNull
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     @NotNull

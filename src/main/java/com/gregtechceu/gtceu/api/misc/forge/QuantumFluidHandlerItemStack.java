@@ -1,19 +1,25 @@
 package com.gregtechceu.gtceu.api.misc.forge;
 
-import com.gregtechceu.gtceu.api.item.datacomponents.LargeFluidContent;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
 import com.gregtechceu.gtceu.utils.GTMath;
 
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.capabilities.ICapabilityProvider;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandlerItem;
 
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-public class QuantumFluidHandlerItemStack implements IFluidHandlerItem {
+public class QuantumFluidHandlerItemStack implements IFluidHandlerItem, ICapabilityProvider {
 
+    private final LazyOptional<IFluidHandlerItem> holder = LazyOptional.of(() -> this);
     @Getter
     protected @NotNull ItemStack container;
     protected long capacity;
@@ -31,21 +37,32 @@ public class QuantumFluidHandlerItemStack implements IFluidHandlerItem {
     // For Fluid IO, clamping to int is fine.
     // For internal structures, make sure to use getFluidAmount() alongside this.
     public @NotNull FluidStack getFluid() {
-        LargeFluidContent content = this.container.getOrDefault(GTDataComponents.LARGE_FLUID_CONTENT,
-                LargeFluidContent.EMPTY);
-        if (content.amount() <= 0L || content.stored().isEmpty()) {
+        CompoundTag tagCompound = this.container.getTag();
+        if (tagCompound == null || !tagCompound.contains("stored") || !tagCompound.contains("storedAmount")) {
             return FluidStack.EMPTY;
         }
-        return content.stored().copyWithAmount(GTMath.saturatedCast(content.amount()));
+        FluidStack stack = FluidStack.loadFluidStackFromNBT(tagCompound.getCompound("stored"));
+        if (!stack.isEmpty()) {
+            stack.setAmount(GTMath.saturatedCast(tagCompound.getLong("storedAmount")));
+        }
+        return stack;
     }
 
     public long getFluidAmount() {
-        return this.container.getOrDefault(GTDataComponents.LARGE_FLUID_CONTENT, LargeFluidContent.EMPTY).amount();
+        CompoundTag tagCompound = this.container.getTag();
+        if (tagCompound == null || !tagCompound.contains("storedAmount")) return 0;
+        return tagCompound.getLong("storedAmount");
     }
 
     private void setFluid(FluidStack fluid, long amount) {
         fluid.setAmount(GTMath.saturatedCast(amount));
-        this.container.set(GTDataComponents.LARGE_FLUID_CONTENT, new LargeFluidContent(fluid.copy(), amount));
+
+        CompoundTag fluidTag = new CompoundTag();
+        fluid.writeToNBT(fluidTag);
+
+        CompoundTag containerTag = this.container.getOrCreateTag();
+        containerTag.put("stored", fluidTag);
+        containerTag.putLong("storedAmount", amount);
     }
 
     @Override
@@ -83,7 +100,8 @@ public class QuantumFluidHandlerItemStack implements IFluidHandlerItem {
             }
 
             return fillAmount;
-        } else if (FluidStack.isSameFluidSameComponents(contained, resource)) {
+        } else if (contained.isFluidEqual(resource)) {
+
             int fillAmount = Math.min(GTMath.saturatedCast(this.capacity - amount), resource.getAmount());
             if (doFill.execute() && fillAmount > 0) {
                 long fluidAmountAfterFill = amount + (long) fillAmount;
@@ -98,13 +116,8 @@ public class QuantumFluidHandlerItemStack implements IFluidHandlerItem {
 
     @Override
     public @NotNull FluidStack drain(FluidStack resource, IFluidHandler.FluidAction action) {
-        if (container.getCount() != 1 || resource.isEmpty()) {
-            return FluidStack.EMPTY;
-        }
-        if (!FluidStack.isSameFluidSameComponents(this.getFluid(), resource)) {
-            return FluidStack.EMPTY;
-        }
-        return this.drain(resource.getAmount(), action);
+        return this.container.getCount() == 1 && !resource.isEmpty() && resource.isFluidEqual(this.getFluid()) ?
+                this.drain(resource.getAmount(), action) : FluidStack.EMPTY;
     }
 
     @Override
@@ -144,6 +157,12 @@ public class QuantumFluidHandlerItemStack implements IFluidHandlerItem {
     }
 
     protected void setContainerToEmpty() {
-        this.container.remove(GTDataComponents.LARGE_FLUID_CONTENT);
+        this.container.removeTagKey("stored");
+        this.container.removeTagKey("storedAmount");
+    }
+
+    @Override
+    public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction facing) {
+        return ForgeCapabilities.FLUID_HANDLER_ITEM.orEmpty(capability, this.holder);
     }
 }

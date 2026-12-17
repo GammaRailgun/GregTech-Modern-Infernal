@@ -1,28 +1,24 @@
 package com.gregtechceu.gtceu.api.machine.multiblock.part;
 
-import com.gregtechceu.gtceu.GTCEu;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.capability.recipe.IRecipeHandler;
-import com.gregtechceu.gtceu.api.machine.MachineDefinition;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.WorkableMultiblockMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.property.GTMachineModelProperties;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.IRecipeHandlerTrait;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerList;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
-import com.gregtechceu.gtceu.api.recipe.GTRecipe;
-import com.gregtechceu.gtceu.api.recipe.modifier.ModifierFunction;
-import com.gregtechceu.gtceu.api.sync_system.annotations.ClientFieldChangeListener;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
+import com.gregtechceu.gtceu.api.machine.trait.IRecipeHandlerTrait;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeHandlerList;
 import com.gregtechceu.gtceu.client.model.machine.MachineRenderState;
 
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.UpdateListener;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
@@ -31,88 +27,72 @@ import org.jetbrains.annotations.MustBeInvokedByOverriders;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.SortedSet;
 
-/**
- * The base class for all multiblock parts
- */
-public class MultiblockPartMachine extends MetaMachine {
+import javax.annotation.ParametersAreNonnullByDefault;
 
-    static final Set<MachineDefinition> MACHINES_LOGGING_FAILURES = new HashSet<>();
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
+public class MultiblockPartMachine extends MetaMachine implements IMultiPart {
 
-    @SyncToClient
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(MultiblockPartMachine.class,
+            MetaMachine.MANAGED_FIELD_HOLDER);
+
+    @DescSynced
+    @UpdateListener(methodName = "onControllersUpdated")
     protected final Set<BlockPos> controllerPositions = new ObjectOpenHashSet<>(8);
-    protected final SortedSet<MultiblockControllerMachine> controllers = new ReferenceLinkedOpenHashSet<>(8);
-    protected @Nullable String substructureName;
+    protected final SortedSet<IMultiController> controllers = new ReferenceLinkedOpenHashSet<>(8);
 
     private @Nullable RecipeHandlerList handlerList;
 
-    public MultiblockPartMachine(BlockEntityCreationInfo info) {
-        super(info);
+    public MultiblockPartMachine(IMachineBlockEntity holder) {
+        super(holder);
     }
 
     //////////////////////////////////////
     // ***** Initialization ******//
     //////////////////////////////////////
 
-    /**
-     * Gets all controllers this multiblock part belongs to.
-     *
-     * @return An unmodifiable set containing the controllers.
-     */
-    @UnmodifiableView
-    public SortedSet<MultiblockControllerMachine> getControllers() {
-        synchronized (controllers) {
-            // Necessary to rebuild the set of controllers on client-side
-            if (controllers.size() != controllerPositions.size()) {
-                onControllersUpdated();
-            }
-            return Collections.unmodifiableSortedSet(new ReferenceLinkedOpenHashSet<>(controllers));
-        }
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
-    /**
-     * If this multiblock part belongs to a controller at the given position
-     *
-     * @param controllerPos Controller position
-     * @return If this multiblock part belongs to a controller at the given position
-     */
+    @Override
     public boolean hasController(BlockPos controllerPos) {
         return controllerPositions.contains(controllerPos);
     }
 
-    /**
-     * @return If this multiblock part belongs to a formed multiblock.
-     */
+    @Override
     public boolean isFormed() {
         return !controllerPositions.isEmpty();
     }
 
-    /**
-     * Gets the name of the main substructure this multiblock part is attached to.
-     * 
-     * @return The substructure name, or null.
-     */
-    public @Nullable String getSubstructureName() {
-        return substructureName;
-    }
-
     // Not sure if necessary, but added to match the Controller class
-    @ClientFieldChangeListener(fieldName = "controllerPositions")
-    public void onControllersUpdated() {
-        synchronized (controllers) {
-            controllers.clear();
-            for (BlockPos blockPos : controllerPositions) {
-                if (MetaMachine.getMachine(getLevel(), blockPos) instanceof MultiblockControllerMachine controller) {
-                    controllers.add(controller);
-                }
+    @SuppressWarnings("unused")
+    public void onControllersUpdated(Set<BlockPos> newPositions, Set<BlockPos> old) {
+        controllers.clear();
+        for (BlockPos blockPos : newPositions) {
+            if (MetaMachine.getMachine(getLevel(), blockPos) instanceof IMultiController controller) {
+                controllers.add(controller);
             }
         }
     }
 
-    /**
-     * Get all available recipe handlers for recipe logic.
-     */
+    @Override
+    @UnmodifiableView
+    public SortedSet<IMultiController> getControllers() {
+        // Necessary to rebuild the set of controllers on client-side
+        if (controllers.size() != controllerPositions.size()) {
+            onControllersUpdated(controllerPositions, Collections.emptySet());
+        }
+        return Collections.unmodifiableSortedSet(controllers);
+    }
+
     public List<RecipeHandlerList> getRecipeHandlers() {
         return List.of(getHandlerList());
     }
@@ -121,9 +101,11 @@ public class MultiblockPartMachine extends MetaMachine {
         if (handlerList == null) {
             List<IRecipeHandler<?>> handlers = new ArrayList<>();
             IO handlerIO = null;
-            for (var rht : getTraitHolder().getTraitsByInterface(IRecipeHandlerTrait.class)) {
-                if (handlerIO == null) handlerIO = rht.getHandlerIO();
-                handlers.add(rht);
+            for (var trait : traits) {
+                if (trait instanceof IRecipeHandlerTrait<?> rht) {
+                    if (handlerIO == null) handlerIO = rht.getHandlerIO();
+                    handlers.add(rht);
+                }
             }
 
             if (handlers.isEmpty()) {
@@ -139,174 +121,60 @@ public class MultiblockPartMachine extends MetaMachine {
     public void onUnload() {
         super.onUnload();
         if (getLevel() instanceof ServerLevel serverLevel) {
-            // Copy so we can call removedFromController (which mutates controllers) safely without CME
-            Set<MultiblockControllerMachine> toIter;
-            synchronized (controllers) {
-                toIter = new ObjectOpenHashSet<>(controllers);
-            }
-            for (MultiblockControllerMachine controller : toIter) {
-                if (serverLevel.isLoaded(controller.getBlockPos())) {
+            // Need to copy if > 1 so that we can call removedFromController safely without CME
+            Set<IMultiController> toIter = controllers.size() > 1 ? new ObjectOpenHashSet<>(controllers) : controllers;
+            for (IMultiController controller : toIter) {
+                if (serverLevel.isLoaded(controller.self().getPos())) {
                     removedFromController(controller);
                     controller.onPartUnload();
                 }
             }
         }
         controllerPositions.clear();
-        synchronized (controllers) {
-            controllers.clear();
-        }
-        substructureName = null;
-    }
-
-    /**
-     * @return If this multiblock part can be shared between multiple multiblocks.
-     */
-    public boolean canShared(MultiblockControllerMachine controller, String substructureName) {
-        return true;
-    }
-
-    /**
-     * Called when the controller's recipe logic status changes
-     * 
-     * @param oldStatus Old recipe logic status
-     * @param newStatus New recipe logic status
-     */
-    public void recipeLogicStatusChanged(RecipeLogic.Status oldStatus, RecipeLogic.Status newStatus) {}
-
-    /**
-     * Called when a recipe is about to be run by the controller, just before inputs are consumed.
-     *
-     * @return true to cancel the recipe, false to continue
-     *
-     * @see RecipeLogic#setupRecipe(GTRecipe)
-     */
-    public boolean beforeWorking(WorkableMultiblockMachine controller) {
-        return true;
-    }
-
-    /**
-     * Called every tick while the controller's recipe logic is working.
-     *
-     * @return true to interrupt and suspend the recipe, false to continue working
-     *
-     * @see RecipeLogic#handleRecipeWorking()
-     */
-    public boolean onWorking(WorkableMultiblockMachine controller) {
-        return true;
-    }
-
-    /**
-     * Called when the controller finishes a recipe, before outputs are produced.
-     *
-     * @see RecipeLogic#onRecipeFinish()
-     */
-    public void afterWorking(WorkableMultiblockMachine controller) {}
-
-    /**
-     * Override it to modify recipe on the fly e.g. applying overclock, change chance, etc
-     *
-     * @param recipe recipe to run found from search
-     * @return modified recipe.
-     *         null -- this recipe is unavailable
-     */
-    public @Nullable GTRecipe modifyRecipe(GTRecipe recipe) {
-        return recipe;
+        controllers.clear();
     }
 
     //////////////////////////////////////
     // *** Multiblock LifeCycle ***//
     //////////////////////////////////////
 
-    /**
-     * Called when this part is removed from a multiblock.
-     *
-     * @param controller The controller which this part has been removed from.
-     */
     @MustBeInvokedByOverriders
-    public void removedFromController(MultiblockControllerMachine controller) {
-        controllerPositions.remove(controller.getBlockPos());
-        boolean empty;
-        synchronized (controllers) {
-            controllers.remove(controller);
-            empty = controllers.isEmpty();
-        }
+    @Override
+    public void removedFromController(IMultiController controller) {
+        controllerPositions.remove(controller.self().getPos());
+        controllers.remove(controller);
 
-        if (empty) {
-            this.substructureName = null;
+        if (controllers.isEmpty()) {
             MachineRenderState renderState = getRenderState();
             if (renderState.hasProperty(GTMachineModelProperties.IS_FORMED)) {
                 setRenderState(renderState.setValue(GTMachineModelProperties.IS_FORMED, false));
             }
         }
-
-        getAllTraits().forEach(t -> t.removedFromController(controller));
-
-        syncDataHolder.markClientSyncFieldDirty("controllerPositions");
     }
 
-    /**
-     * Called when this part is added to a multiblock.
-     *
-     * @param controller The controller which this part has been added to
-     */
     @MustBeInvokedByOverriders
-    public void addedToController(MultiblockControllerMachine controller, String substructureName) {
-        controllerPositions.add(controller.getBlockPos());
-        synchronized (controllers) {
-            controllers.add(controller);
-        }
-        this.substructureName = substructureName;
+    @Override
+    public void addedToController(IMultiController controller) {
+        controllerPositions.add(controller.self().getPos());
+        controllers.add(controller);
 
-        syncDataHolder.markClientSyncFieldDirty("controllerPositions");
         MachineRenderState renderState = getRenderState();
         if (renderState.hasProperty(GTMachineModelProperties.IS_FORMED)) {
             setRenderState(renderState.setValue(GTMachineModelProperties.IS_FORMED, true));
         }
-
-        getAllTraits().forEach(t -> t.addedToController(controller));
     }
 
-    /**
-     * If this part's base model can be replaced by controller when it is formed.
-     */
+    @Override
     public boolean replacePartModelWhenFormed() {
         var renderState = getRenderState();
         return renderState.hasProperty(GTMachineModelProperties.IS_FORMED) &&
                 renderState.getValue(GTMachineModelProperties.IS_FORMED);
     }
 
-    /**
-     * Called to get block appearance when this multi part is in a formed multiblock.
-     *
-     * @see MetaMachine#getBlockAppearance(BlockState, BlockAndTintGetter, BlockPos, Direction, BlockState, BlockPos)
-     */
-    @Nullable
-    public BlockState getFormedAppearance(@Nullable BlockState sourceState, @Nullable BlockPos sourcePos,
-                                          Direction side) {
-        if (!replacePartModelWhenFormed()) return null;
-        for (MultiblockControllerMachine controller : getControllers()) {
-            var appearance = controller.getPartAppearance(this, side, sourceState, sourcePos);
-            if (appearance != null) return appearance;
-        }
-        return null;
-    }
-
     @Override
-    public BlockState getBlockAppearance(BlockState state, BlockAndTintGetter level, BlockPos pos, Direction side,
-                                         @Nullable BlockState sourceState, @Nullable BlockPos sourcePos) {
-        if (isFormed()) {
-            var appearance = getFormedAppearance(sourceState, sourcePos, side);
-            if (appearance != null) return appearance;
-        }
-        return super.getBlockAppearance(state, level, pos, side, sourceState, sourcePos);
-    }
-
-    public Component getFailReason() {
-        if (!MACHINES_LOGGING_FAILURES.contains(getDefinition())) {
-            GTCEu.LOGGER
-                    .warn(String.format("Multiblock Part failed without a failure reason! Part: %s", getDefinition()));
-            MACHINES_LOGGING_FAILURES.add(getDefinition());
-        }
-        return ModifierFunction.DEFAULT_FAILURE;
+    @Nullable
+    public BlockState getFormedAppearance(BlockState sourceState, BlockPos sourcePos, Direction side) {
+        if (!replacePartModelWhenFormed()) return null;
+        return IMultiPart.super.getFormedAppearance(sourceState, sourcePos, side);
     }
 }

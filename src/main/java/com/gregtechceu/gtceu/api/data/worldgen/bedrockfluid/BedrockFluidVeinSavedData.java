@@ -5,9 +5,9 @@ import com.gregtechceu.gtceu.api.data.worldgen.WorldGeneratorUtils;
 import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.utils.GTMath;
 
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -24,6 +24,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class BedrockFluidVeinSavedData extends SavedData {
 
     public static final int VEIN_CHUNK_SIZE = 8; // veins are 8x8 chunk squares
@@ -36,11 +40,8 @@ public class BedrockFluidVeinSavedData extends SavedData {
     private final ServerLevel serverLevel;
 
     public static BedrockFluidVeinSavedData getOrCreate(ServerLevel serverLevel) {
-        return serverLevel.getDataStorage()
-                .computeIfAbsent(
-                        new SavedData.Factory<>(() -> new BedrockFluidVeinSavedData(serverLevel),
-                                (tag, provider) -> new BedrockFluidVeinSavedData(serverLevel, tag)),
-                        "gtceu_bedrock_fluid");
+        return serverLevel.getDataStorage().computeIfAbsent(tag -> new BedrockFluidVeinSavedData(serverLevel, tag),
+                () -> new BedrockFluidVeinSavedData(serverLevel), "gtceu_bedrock_fluid");
     }
 
     public BedrockFluidVeinSavedData(ServerLevel serverLevel) {
@@ -53,13 +54,12 @@ public class BedrockFluidVeinSavedData extends SavedData {
         for (int i = 0; i < list.size(); ++i) {
             CompoundTag compoundTag = list.getCompound(i);
             var chunkPos = new ChunkPos(compoundTag.getLong("p"));
-            veinFluids.put(chunkPos, FluidVeinWorldEntry.readFromNBT(compoundTag.getCompound("d"),
-                    serverLevel.registryAccess()));
+            veinFluids.put(chunkPos, FluidVeinWorldEntry.readFromNBT(compoundTag.getCompound("d")));
         }
     }
 
     @Override
-    public CompoundTag save(CompoundTag nbt, HolderLookup.Provider provider) {
+    public CompoundTag save(CompoundTag nbt) {
         var oilList = new ListTag();
         for (var entry : veinFluids.entrySet()) {
             var tag = new CompoundTag();
@@ -82,10 +82,10 @@ public class BedrockFluidVeinSavedData extends SavedData {
      * @param chunkZ Z coordinate of desired chunk
      * @return The FluidVeinWorldInfo corresponding with the given chunk
      */
-    public @Nullable FluidVeinWorldEntry getFluidVeinWorldEntry(int chunkX, int chunkZ) {
+    public FluidVeinWorldEntry getFluidVeinWorldEntry(int chunkX, int chunkZ) {
         ChunkPos pos = new ChunkPos(chunkX, chunkZ);
         if (!veinFluids.containsKey(pos)) {
-            Holder<BedrockFluidDefinition> definition = null;
+            BedrockFluidDefinition definition = null;
             int query = RandomSource
                     .create(GTMath.hashLongs(serverLevel.getSeed(), getVeinCoord(chunkX), getVeinCoord(chunkZ)))
                     .nextInt();
@@ -93,40 +93,32 @@ public class BedrockFluidVeinSavedData extends SavedData {
             int totalWeight = getTotalWeight(biome);
             if (totalWeight > 0) {
                 int weight = Math.abs(query % totalWeight);
-                var registry = serverLevel.registryAccess()
-                        .registryOrThrow(GTRegistries.Keys.BEDROCK_FLUID)
-                        .asHolderIdMap();
-                for (var holder : registry) {
-                    var fluidDefinition = holder.value();
-                    if (!fluidDefinition.canGenerate()) {
-                        continue;
-                    }
+                for (var fluidDefinition : GTRegistries.BEDROCK_FLUID_DEFINITIONS) {
                     int veinWeight = fluidDefinition.getWeight() +
                             fluidDefinition.getBiomeWeightModifier().applyAsInt(biome);
-                    if (veinWeight > 0 && (fluidDefinition.getDimensionFilter().isEmpty() ||
+                    if (veinWeight > 0 && (fluidDefinition.getDimensionFilter() == null ||
                             fluidDefinition.getDimensionFilter().stream().anyMatch(
                                     dim -> WorldGeneratorUtils.isSameDimension(dim, serverLevel.dimension())))) {
                         weight -= veinWeight;
                         if (weight < 0) {
-                            definition = holder;
+                            definition = fluidDefinition;
                             break;
                         }
                     }
                 }
             }
 
-            var random = RandomSource.create(serverLevel.getSeed() ^ ChunkPos.asLong(chunkX, chunkZ));
+            var random = RandomSource.create(31L * 31 * chunkX + chunkZ * 31L + Long.hashCode(serverLevel.getSeed()));
 
             int maximumYield = 0;
             if (definition != null) {
-                var value = definition.value();
-                if (value.getMaximumYield() - value.getMinimumYield() <= 0) {
-                    maximumYield = value.getMinimumYield();
+                if (definition.getMaximumYield() - definition.getMinimumYield() <= 0) {
+                    maximumYield = definition.getMinimumYield();
                 } else {
-                    maximumYield = random.nextInt(value.getMaximumYield() - value.getMinimumYield()) +
-                            value.getMinimumYield();
+                    maximumYield = random.nextInt(definition.getMaximumYield() - definition.getMinimumYield()) +
+                            definition.getMinimumYield();
                 }
-                maximumYield = Math.min(maximumYield, value.getMaximumYield());
+                maximumYield = Math.min(maximumYield, definition.getMaximumYield());
             }
             veinFluids.put(pos, new FluidVeinWorldEntry(definition, maximumYield, MAXIMUM_VEIN_OPERATIONS));
             setDirty();
@@ -143,11 +135,8 @@ public class BedrockFluidVeinSavedData extends SavedData {
     public int getTotalWeight(Holder<Biome> biome) {
         return biomeWeights.computeIfAbsent(biome, b -> {
             int totalWeight = 0;
-            for (var definition : serverLevel.registryAccess().registryOrThrow(GTRegistries.Keys.BEDROCK_FLUID)) {
-                if (!definition.canGenerate()) {
-                    continue;
-                }
-                if (definition.getDimensionFilter().isEmpty() || definition.getDimensionFilter().stream()
+            for (var definition : GTRegistries.BEDROCK_FLUID_DEFINITIONS) {
+                if (definition.getDimensionFilter() == null || definition.getDimensionFilter().stream()
                         .anyMatch(dim -> WorldGeneratorUtils.isSameDimension(dim, serverLevel.dimension()))) {
                     totalWeight += definition.getBiomeWeightModifier().applyAsInt(biome);
                     totalWeight += definition.getWeight();
@@ -178,7 +167,7 @@ public class BedrockFluidVeinSavedData extends SavedData {
     public int getDepletedFluidYield(int chunkX, int chunkZ) {
         FluidVeinWorldEntry info = getFluidVeinWorldEntry(chunkX, chunkZ);
         if (info.getDefinition() == null) return 0;
-        return info.getDefinition().value().getDepletedYield();
+        return info.getDefinition().getDepletedYield();
     }
 
     /**
@@ -203,7 +192,7 @@ public class BedrockFluidVeinSavedData extends SavedData {
     public Fluid getFluidInChunk(int chunkX, int chunkZ) {
         FluidVeinWorldEntry info = getFluidVeinWorldEntry(chunkX, chunkZ);
         if (info.getDefinition() == null) return null;
-        return info.getDefinition().value().getStoredFluid();
+        return info.getDefinition().getStoredFluid().get();
     }
 
     /**
@@ -225,12 +214,10 @@ public class BedrockFluidVeinSavedData extends SavedData {
             return;
         }
 
-        if (info.getDefinition() == null)
-            return;
+        BedrockFluidDefinition definition = info.getDefinition();
 
-        BedrockFluidDefinition definition = info.getDefinition().value();
         // prevent division by zero, veins that never deplete don't need updating
-        if (definition.getDepletionChance() == 0)
+        if (definition == null || definition.getDepletionChance() == 0)
             return;
 
         if (definition.getDepletionChance() == 100 || GTValues.RNG.nextInt(100) <= definition.getDepletionChance()) {

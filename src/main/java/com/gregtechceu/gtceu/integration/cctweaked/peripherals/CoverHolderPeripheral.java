@@ -27,7 +27,7 @@ public class CoverHolderPeripheral implements GenericPeripheral {
         if (direction == null) return MethodResult.of(false, "invalid face");
         if (line < 1 || line > 100) return MethodResult.of(false, "line must be from 1 to 100 (inclusive)");
         if (coverable.getCoverAtSide(direction) instanceof IPlaceholderInfoProviderCover cover) {
-            cover.setComputerCraftTextBufferLine(line - 1, Component.literal(text));
+            cover.setDisplayTargetBufferLine(line, Component.literal(text));
             return MethodResult.of(true, "success");
         } else return MethodResult.of(false, "invalid cover");
     }
@@ -39,13 +39,12 @@ public class CoverHolderPeripheral implements GenericPeripheral {
         if (coverable.getCoverAtSide(direction) instanceof ComputerMonitorCover cover) {
             return MethodResult.of(true, PlaceholderHandler.processPlaceholders(text, new PlaceholderContext(
                     coverable.getLevel(),
-                    coverable.getBlockPos(),
+                    coverable.getPos(),
                     direction,
                     cover.itemStackHandler,
                     cover,
-                    null,
                     new MultiLineComponent(cover.getText()),
-                    cover.getPlaceholderUUID())).toString());
+                    cover.getPlaceholderUUID())));
         } else return MethodResult.of(false, "invalid cover");
     }
 }

@@ -1,17 +1,18 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.electric.gcym;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
-import com.gregtechceu.gtceu.api.multiblock.util.RelativeDirection;
+import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemHandlerHelper;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -27,13 +28,13 @@ public class LargeMacerationTowerMachine extends WorkableElectricMultiblockMachi
 
     private TickableSubscription hurtSub;
 
-    public LargeMacerationTowerMachine(BlockEntityCreationInfo info) {
-        super(info);
+    public LargeMacerationTowerMachine(IMachineBlockEntity holder) {
+        super(holder);
     }
 
     @Override
-    public void formStructure(@NotNull String substructureName) {
-        super.formStructure(substructureName);
+    public void onStructureFormed() {
+        super.onStructureFormed();
         updateBounds();
         for (var holder : getCapabilitiesFlat(IO.IN, ItemRecipeCapability.CAP)) {
             if (holder instanceof IItemHandler ih) {
@@ -44,8 +45,8 @@ public class LargeMacerationTowerMachine extends WorkableElectricMultiblockMachi
     }
 
     @Override
-    public void invalidateStructure(@NotNull String name) {
-        super.invalidateStructure(name);
+    public void onStructureInvalid() {
+        super.onStructureInvalid();
         unsubscribe(hurtSub);
         hurtSub = null;
         handlers.clear();
@@ -60,11 +61,9 @@ public class LargeMacerationTowerMachine extends WorkableElectricMultiblockMachi
     }
 
     private void updateBounds() {
-        var fl = RelativeDirection.offsetPos(getBlockPos(), getFrontFacing(), getUpwardsFacing(), isFlipped(), 1, 1,
-                -1);
-        var br = RelativeDirection.offsetPos(getBlockPos(), getFrontFacing(), getUpwardsFacing(), isFlipped(), 2, -2,
-                -4);
-        grindBound = AABB.encapsulatingFullBlocks(fl, br);
+        var fl = RelativeDirection.offsetPos(getPos(), getFrontFacing(), getUpwardsFacing(), isFlipped(), 1, 1, -1);
+        var br = RelativeDirection.offsetPos(getPos(), getFrontFacing(), getUpwardsFacing(), isFlipped(), 1, -2, -4);
+        grindBound = AABB.of(BoundingBox.fromCorners(fl, br));
     }
 
     private void spinWheels() {
@@ -87,7 +86,7 @@ public class LargeMacerationTowerMachine extends WorkableElectricMultiblockMachi
         for (ItemEntity item : itemEntities) {
             if (item.isRemoved()) continue;
             for (var holder : handlers) {
-                item.setItem(ItemHandlerHelper.insertItemStacked(holder, item.getItem(), false));
+                item.setItem(ItemHandlerHelper.insertItem(holder, item.getItem(), false));
                 if (item.getItem().isEmpty()) {
                     item.discard();
                     break;

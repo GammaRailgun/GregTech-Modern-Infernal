@@ -7,7 +7,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 
 public class AdvancedJetpack extends Jetpack {
@@ -18,37 +17,37 @@ public class AdvancedJetpack extends Jetpack {
 
     @Override
     public double getSprintEnergyModifier() {
-        return 4.0D / 3.0D;
+        return 2.5D;
     }
 
     @Override
     public double getSprintSpeedModifier() {
-        return 2.4D;
+        return 1.3D;
     }
 
     @Override
     public double getVerticalHoverSpeed() {
-        return 0.45D;
+        return 0.34D;
     }
 
     @Override
     public double getVerticalHoverSlowSpeed() {
-        return 0.0D;
+        return 0.03D;
     }
 
     @Override
     public double getVerticalAcceleration() {
-        return 0.15D;
+        return 0.13D;
     }
 
     @Override
     public double getVerticalSpeed() {
-        return 0.9D;
+        return 0.48D;
     }
 
     @Override
     public double getSidewaysSpeed() {
-        return 0.21D;
+        return 0.14D;
     }
 
     @Override
@@ -62,8 +61,7 @@ public class AdvancedJetpack extends Jetpack {
     }
 
     @Override
-    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot,
-                                            ArmorMaterial.Layer layer) {
+    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
         return GTCEu.id("textures/armor/advanced_jetpack.png");
     }
 }

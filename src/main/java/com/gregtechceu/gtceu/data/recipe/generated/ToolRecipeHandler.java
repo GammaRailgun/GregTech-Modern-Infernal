@@ -5,6 +5,7 @@ import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
 import com.gregtechceu.gtceu.api.capability.IElectricItem;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
+import com.gregtechceu.gtceu.api.data.chemical.material.MarkerMaterials;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.ToolProperty;
@@ -12,20 +13,18 @@ import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.item.tool.GTToolType;
 import com.gregtechceu.gtceu.api.item.tool.ToolHelper;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.common.data.GTItems;
 import com.gregtechceu.gtceu.common.data.GTMaterialItems;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
 import com.gregtechceu.gtceu.common.data.GTRecipeTypes;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.data.recipes.RecipeOutput;
-import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.data.recipes.FinishedRecipe;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.level.block.Blocks;
 
 import com.tterrag.registrate.util.entry.ItemEntry;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceArrayMap;
@@ -33,8 +32,7 @@ import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
 import org.apache.commons.lang3.ArrayUtils;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialFlags.*;
 import static com.gregtechceu.gtceu.api.data.tag.TagPrefix.*;
@@ -46,21 +44,15 @@ public final class ToolRecipeHandler {
             new ItemEntry[] { GTItems.POWER_UNIT_LV, GTItems.POWER_UNIT_MV, GTItems.POWER_UNIT_HV,
                     GTItems.POWER_UNIT_EV, GTItems.POWER_UNIT_IV });
 
-    public static final HashSet<Holder<Material>> softMaterials = new LinkedHashSet<>();
-
-    static {
-        softMaterials.add(GTMaterials.Wood);
-        softMaterials.add(GTMaterials.Rubber);
-        softMaterials.add(GTMaterials.Polyethylene);
-        softMaterials.add(GTMaterials.Polytetrafluoroethylene);
-        softMaterials.add(GTMaterials.Polybenzimidazole);
-        softMaterials.add(GTMaterials.SiliconeRubber);
-        softMaterials.add(GTMaterials.StyreneButadieneRubber);
-    }
+    public static final Material[] softMaterials = new Material[] {
+            GTMaterials.Wood, GTMaterials.Rubber, GTMaterials.Polyethylene,
+            GTMaterials.Polytetrafluoroethylene, GTMaterials.Polybenzimidazole,
+            GTMaterials.SiliconeRubber, GTMaterials.StyreneButadieneRubber
+    };
 
     private ToolRecipeHandler() {}
 
-    public static void run(@NotNull RecipeOutput provider, @NotNull Material material) {
+    public static void run(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         ToolProperty property = material.getProperty(PropertyKey.TOOL);
         if (property == null) {
             return;
@@ -70,20 +62,15 @@ public final class ToolRecipeHandler {
         processElectricTool(provider, property, material);
     }
 
-    private static void processTool(@NotNull RecipeOutput provider, @NotNull Material material) {
-        ItemStack stick = new ItemStack(Items.STICK);
-        MaterialEntry ingot = new MaterialEntry(
-                material.hasProperty(PropertyKey.GEM) ? TagPrefix.gem : TagPrefix.ingot, material);
-        addToolRecipe(provider, material, GTToolType.MORTAR, false,
-                " I ", "SIS", "SSS",
-                'I', ingot,
-                'S', new ItemStack(Blocks.STONE));
-
+    private static void processTool(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(plate)) {
             return;
         }
 
+        ItemStack stick = new ItemStack(Items.STICK);
         MaterialEntry plate = new MaterialEntry(TagPrefix.plate, material);
+        MaterialEntry ingot = new MaterialEntry(
+                material.hasProperty(PropertyKey.GEM) ? TagPrefix.gem : TagPrefix.ingot, material);
 
         if (material.hasFlag(GENERATE_PLATE)) {
             addToolRecipe(provider, material, GTToolType.MINING_HAMMER, true,
@@ -187,14 +174,7 @@ public final class ToolRecipeHandler {
                             'P', plate,
                             'T', new MaterialEntry(TagPrefix.screw, material),
                             'S', rod);
-
-                    addToolRecipe(provider, material, GTToolType.SHEARS, false,
-                            "PTP", "hRf", "SdS",
-                            'P', plate,
-                            'T', new MaterialEntry(TagPrefix.screw, material),
-                            'R', new MaterialEntry(TagPrefix.ring, material),
-                            'S', stick);
-                } else if (!softMaterials.contains(GTRegistries.MATERIALS.wrapAsHolder(material))) {
+                } else if (!ArrayUtils.contains(softMaterials, material)) {
                     GTCEu.LOGGER
                             .info("Did not find bolt for {}, skipping wirecutter recipe", material.getName());
                 }
@@ -211,16 +191,13 @@ public final class ToolRecipeHandler {
             addDyeableToolRecipe(provider, material, GTToolType.CROWBAR, true,
                     "hDS", "DSD", "SDf",
                     'S', rod);
-        } else if (!softMaterials.contains(GTRegistries.MATERIALS.wrapAsHolder(material))) {
-            GTCEu.LOGGER.warn(
-                    "Did not find rod for {}, skipping wirecutter, butchery knife, screwdriver, crowbar recipes",
-                    material.getName());
+        } else if (!ArrayUtils.contains(softMaterials, material)) {
+            GTCEu.LOGGER.warn("Did not find rod for " + material.getName() +
+                    ", skipping wirecutter, butchery knife, screwdriver, crowbar recipes");
         }
-
-        GTToolType.getTypes().forEach((s, gtToolType) -> addNetheriteToolRecipe(provider, gtToolType));
     }
 
-    private static void processElectricTool(@NotNull RecipeOutput provider, @NotNull ToolProperty property,
+    private static void processElectricTool(@NotNull Consumer<FinishedRecipe> provider, @NotNull ToolProperty property,
                                             @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(plate)) {
             return;
@@ -228,7 +205,7 @@ public final class ToolRecipeHandler {
 
         final int voltageMultiplier = material.getBlastTemperature() > 2800 ? GTValues.VA[GTValues.LV] :
                 GTValues.VA[GTValues.ULV];
-        Holder<TagPrefix> toolPrefix;
+        TagPrefix toolPrefix;
 
         if (material.hasFlag(GENERATE_PLATE)) {
             final MaterialEntry plate = new MaterialEntry(TagPrefix.plate, material);
@@ -258,9 +235,7 @@ public final class ToolRecipeHandler {
                         'S', steelPlate,
                         'R', steelRing);
 
-                addElectricToolRecipe(provider, toolPrefix,
-                        new GTToolType[] { GTToolType.CHAINSAW_LV, GTToolType.CHAINSAW_HV, GTToolType.CHAINSAW_IV },
-                        material);
+                addElectricToolRecipe(provider, toolPrefix, new GTToolType[] { GTToolType.CHAINSAW_LV }, material);
             }
 
             // wrench
@@ -295,9 +270,9 @@ public final class ToolRecipeHandler {
             }
 
             // buzzsaw
-            if (property.hasType(GTToolType.BUZZSAW_LV)) {
+            if (property.hasType(GTToolType.BUZZSAW)) {
                 toolPrefix = TagPrefix.toolHeadBuzzSaw;
-                addElectricToolRecipe(provider, toolPrefix, new GTToolType[] { GTToolType.BUZZSAW_LV }, material);
+                addElectricToolRecipe(provider, toolPrefix, new GTToolType[] { GTToolType.BUZZSAW }, material);
 
                 VanillaRecipeHelper.addShapedRecipe(provider, String.format("buzzsaw_blade_%s", material.getName()),
                         ChemicalHelper.get(toolPrefix, material),
@@ -312,35 +287,33 @@ public final class ToolRecipeHandler {
                             .EUt(8L * voltageMultiplier)
                             .save(provider);
                 } else {
-                    GTCEu.LOGGER.warn("Did not find gear for {}, skipping gear -> buzzsaw blade recipe",
-                            material.getName());
+                    GTCEu.LOGGER.warn("Did not find gear for " + material.getName() +
+                            ", skipping gear -> buzzsaw blade recipe");
                 }
             }
         } else {
-            GTCEu.LOGGER.warn(
-                    "Did not find plate for {}, skipping electric drill, chainsaw, wrench, wirecutter, buzzsaw recipe",
-                    material.getName());
+            GTCEu.LOGGER.warn("Did not find plate for " + material.getName() +
+                    ", skipping electric drill, chainsaw, wrench, wirecutter, buzzsaw recipe");
         }
 
         // screwdriver
         if (property.hasType(GTToolType.SCREWDRIVER_LV)) {
             if (material.hasFlag(GENERATE_LONG_ROD)) {
                 toolPrefix = TagPrefix.toolHeadScrewdriver;
-                addElectricToolRecipe(provider, toolPrefix, new GTToolType[] { GTToolType.SCREWDRIVER_LV,
-                        GTToolType.SCREWDRIVER_HV, GTToolType.SCREWDRIVER_IV }, material);
+                addElectricToolRecipe(provider, toolPrefix, new GTToolType[] { GTToolType.SCREWDRIVER_LV }, material);
 
                 VanillaRecipeHelper.addShapedRecipe(provider, String.format("screwdriver_tip_%s", material.getName()),
                         ChemicalHelper.get(toolPrefix, material),
                         "fR", " h",
                         'R', new MaterialEntry(TagPrefix.rodLong, material));
             } else {
-                GTCEu.LOGGER.warn("Did not find long rod for {}, skipping electric screwdriver recipe",
-                        material.getName());
+                GTCEu.LOGGER.warn("Did not find long rod for " + material.getName() +
+                        ", skipping electric screwdriver recipe");
             }
         }
     }
 
-    private static void addElectricToolRecipe(@NotNull RecipeOutput provider, @NotNull Holder<TagPrefix> toolHead,
+    private static void addElectricToolRecipe(@NotNull Consumer<FinishedRecipe> provider, @NotNull TagPrefix toolHead,
                                               @NotNull GTToolType @NotNull [] toolItems,
                                               @NotNull Material material) {
         for (GTToolType toolType : toolItems) {
@@ -361,20 +334,7 @@ public final class ToolRecipeHandler {
         }
     }
 
-    public static void addToolRecipe(@NotNull RecipeOutput provider, @NotNull Holder<Material> material,
-                                     @NotNull GTToolType tool, boolean mirrored, Object... recipe) {
-        ItemStack toolStack = ToolHelper.get(tool, material);
-        if (toolStack.isEmpty()) return;
-        if (mirrored) { // todo mirrored
-            VanillaRecipeHelper.addShapedRecipe(provider, String.format("%s_%s", tool.name, material.value().getName()),
-                    toolStack, recipe);
-        } else {
-            VanillaRecipeHelper.addShapedRecipe(provider, String.format("%s_%s", tool.name, material.value().getName()),
-                    toolStack, recipe);
-        }
-    }
-
-    public static void addToolRecipe(@NotNull RecipeOutput provider, @NotNull Material material,
+    public static void addToolRecipe(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material,
                                      @NotNull GTToolType tool, boolean mirrored, Object... recipe) {
         ItemStack toolStack = ToolHelper.get(tool, material);
         if (toolStack.isEmpty()) return;
@@ -387,13 +347,7 @@ public final class ToolRecipeHandler {
         }
     }
 
-    public static void addNetheriteToolRecipe(@NotNull RecipeOutput provider, @NotNull GTToolType tool) {
-        VanillaRecipeHelper.addToolUpgradingRecipe(provider, tool, GTMaterials.Netherite.value(),
-                GTMaterials.Diamond.value(),
-                Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, ChemicalHelper.get(ingot, GTMaterials.Netherite).getItem());
-    }
-
-    public static void addArmorRecipe(RecipeOutput provider, @NotNull Material material,
+    public static void addArmorRecipe(Consumer<FinishedRecipe> provider, @NotNull Material material,
                                       @NotNull ArmorItem.Type armor, Object... recipe) {
         ItemStack armorStack = ToolHelper.getArmor(armor, material);
         if (armorStack.isEmpty()) return;
@@ -404,22 +358,22 @@ public final class ToolRecipeHandler {
     /**
      * {@code D} is inferred as the dye key
      */
-    public static void addDyeableToolRecipe(@NotNull RecipeOutput provider, @NotNull Material material,
+    public static void addDyeableToolRecipe(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material,
                                             @NotNull GTToolType tool, boolean mirrored, Object... recipe) {
         ItemStack toolStack = ToolHelper.get(tool, material);
         if (toolStack.isEmpty()) return;
-        for (var color : DyeColor.values()) {
-            toolStack.set(DataComponents.DYED_COLOR, new DyedItemColor(color.getTextColor(), false));
+        for (var color : MarkerMaterials.Color.COLORS.entrySet()) {
+            ToolHelper.getToolTag(toolStack).putInt(ToolHelper.TINT_COLOR_KEY, color.getKey().getTextColor());
             Object[] recipeWithDye = ArrayUtils.addAll(recipe, 'D',
-                    color.getTag());
+                    new MaterialEntry(TagPrefix.dye, color.getValue()));
 
             if (mirrored) { // todo mirrored
                 VanillaRecipeHelper.addShapedRecipe(provider,
-                        String.format("%s_%s_%s", tool.name, material.getName(), color.getSerializedName()),
+                        String.format("%s_%s_%s", tool.name, material.getName(), color.getKey().getSerializedName()),
                         toolStack, recipeWithDye);
             } else {
                 VanillaRecipeHelper.addShapedRecipe(provider,
-                        String.format("%s_%s_%s", tool.name, material.getName(), color.getSerializedName()),
+                        String.format("%s_%s_%s", tool.name, material.getName(), color.getKey().getSerializedName()),
                         toolStack, recipeWithDye);
             }
         }

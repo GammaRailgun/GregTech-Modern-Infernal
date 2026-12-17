@@ -1,7 +1,7 @@
 {
-  "parent": "gtceu:block/cube_2_layer/all",
+  "parent": "gtceu:block/lamp",
   "textures": {
-    "bot_all": "gtceu:block/lamps/pink_on",
-    "top_all": "gtceu:block/lamps/pink_bloom"
+    "active": "gtceu:block/lamps/pink",
+    "active_overlay": "gtceu:block/lamps/pink_emissive"
   }
 }

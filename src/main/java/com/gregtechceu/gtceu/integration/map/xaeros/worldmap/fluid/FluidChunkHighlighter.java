@@ -2,7 +2,7 @@ package com.gregtechceu.gtceu.integration.map.xaeros.worldmap.fluid;
 
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
-import com.gregtechceu.gtceu.api.item.component.prospector.ProspectorMode;
+import com.gregtechceu.gtceu.api.gui.misc.ProspectorMode;
 import com.gregtechceu.gtceu.integration.map.GroupingMapRenderer;
 import com.gregtechceu.gtceu.integration.map.layer.builtin.FluidRenderLayer;
 import com.gregtechceu.gtceu.integration.map.xaeros.XaerosRenderer;
@@ -13,7 +13,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 
 import xaero.map.highlight.ChunkHighlighter;
 
@@ -52,7 +52,7 @@ public class FluidChunkHighlighter extends ChunkHighlighter {
 
         int color = IClientFluidTypeExtensions.of(vein.fluid()).getTintColor();
         Material material = ChemicalHelper.getMaterial(vein.fluid());
-        if (material != null) {
+        if (!material.isNull()) {
             color = material.getMaterialARGB();
         }
         color = (color & 0xFF) << 24 | (color >> 8 & 0xFF) << 16 | (color >> 16 & 0xFF) << 8;
@@ -112,20 +112,19 @@ public class FluidChunkHighlighter extends ChunkHighlighter {
         if (!isEnabled()) {
             return null;
         }
-        ProspectorMode.FluidInfo fluid = XaerosRenderer.fluidElements.get(dimension, new ChunkPos(x, z));
+        var fluid = XaerosRenderer.fluidElements.get(dimension, new ChunkPos(x, z));
         if (fluid == null) {
             return null;
         }
-        return FluidRenderLayer.getTooltip(FluidRenderLayer.getName(fluid), fluid).stream()
-                .reduce(Component.empty(), (c1, c2) -> {
-                    if (c1.getString().isEmpty()) {
-                        return c2;
-                    }
-                    if (c2.getString().isEmpty()) {
-                        return c1;
-                    }
-                    return ((MutableComponent) c1).append("\n").append(c2);
-                });
+        return FluidRenderLayer.getTooltip(fluid).stream().reduce(Component.empty(), (c1, c2) -> {
+            if (c1.getString().isEmpty()) {
+                return c2;
+            }
+            if (c2.getString().isEmpty()) {
+                return c1;
+            }
+            return ((MutableComponent) c1).append("\n").append(c2);
+        });
     }
 
     @Override

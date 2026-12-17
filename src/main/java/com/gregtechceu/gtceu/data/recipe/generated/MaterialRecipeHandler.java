@@ -1,34 +1,32 @@
 package com.gregtechceu.gtceu.data.recipe.generated;
 
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
+import com.gregtechceu.gtceu.api.data.chemical.material.MarkerMaterials;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.*;
+import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
+import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
 import com.gregtechceu.gtceu.api.fluids.store.FluidStorageKeys;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.TagPrefixEntry;
-import com.gregtechceu.gtceu.common.data.GTBlocks;
-import com.gregtechceu.gtceu.common.data.GTItems;
-import com.gregtechceu.gtceu.common.data.GTMaterialBlocks;
-import com.gregtechceu.gtceu.common.data.GTMaterials;
-import com.gregtechceu.gtceu.common.data.GTRecipeCategories;
+import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
+import com.gregtechceu.gtceu.common.data.*;
 import com.gregtechceu.gtceu.config.ConfigHolder;
-import com.gregtechceu.gtceu.data.recipe.CustomTags;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder;
+import com.gregtechceu.gtceu.utils.FormattingUtil;
 
-import net.minecraft.core.Holder;
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import net.minecraftforge.fluids.FluidStack;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialFlags.*;
@@ -40,21 +38,7 @@ public final class MaterialRecipeHandler {
 
     private MaterialRecipeHandler() {}
 
-    static void prepareCastingRecipe(GTRecipeBuilder builder, Material material, int amount) {
-        if (!material.requiresMetalFreezing()) return;
-
-        builder.recipeType(VACUUM_RECIPES.get()).category(VACUUM_RECIPES.getCategory())
-                .EUt(VA[MV]);
-        if (material.getBlastTemperature() >= 5000) {
-            // Round input up and recovery down, never undercut coolants!
-            int liquidHelium = (int) ((500L * amount + L - 1) / L);
-            int helium = (int) (250L * amount / L);
-            builder.inputFluids(GTMaterials.Helium.getFluid(FluidStorageKeys.LIQUID, liquidHelium));
-            if (helium > 0) builder.outputFluids(GTMaterials.Helium.getFluid(helium));
-        }
-    }
-
-    public static void run(@NotNull RecipeOutput provider, @NotNull Material material) {
+    public static void run(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         processIngot(provider, material);
         processNugget(provider, material);
         processBlock(provider, material);
@@ -75,7 +59,7 @@ public final class MaterialRecipeHandler {
         generateSurfaceRockRecipe(provider, material);
     }
 
-    private static void processDust(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processDust(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(dust) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
@@ -90,7 +74,7 @@ public final class MaterialRecipeHandler {
                 AUTOCLAVE_RECIPES.recipeBuilder("autoclave_" + id + "_water")
                         .inputItems(dustStack)
                         .inputFluids(Water.getFluid(250))
-                        .chancedOutput(gemStack, 7500)
+                        .chancedOutput(gemStack, 7500, 0)
                         .duration(1200).EUt(24)
                         .save(provider);
 
@@ -106,35 +90,35 @@ public final class MaterialRecipeHandler {
                 IMPLOSION_RECIPES.recipeBuilder("implode_" + id + "_powderbarrel")
                         .inputItems(dustStack.copyWithCount(4))
                         .outputItems(gemStack.copyWithCount(3))
-                        .chancedOutput(dust, GTMaterials.DarkAsh, 2500)
+                        .chancedOutput(dust, GTMaterials.DarkAsh, 2500, 0)
                         .explosivesType(new ItemStack(GTBlocks.POWDERBARREL, 8))
                         .save(provider);
 
                 IMPLOSION_RECIPES.recipeBuilder("implode_" + id + "_tnt")
                         .inputItems(dustStack.copyWithCount(4))
                         .outputItems(gemStack.copyWithCount(3))
-                        .chancedOutput(dust, GTMaterials.DarkAsh, 2500)
+                        .chancedOutput(dust, GTMaterials.DarkAsh, 2500, 0)
                         .explosivesAmount(4)
                         .save(provider);
 
                 IMPLOSION_RECIPES.recipeBuilder("implode_" + id + "_dynamite")
                         .inputItems(dustStack.copyWithCount(4))
                         .outputItems(gemStack.copyWithCount(3))
-                        .chancedOutput(dust, GTMaterials.DarkAsh, 2500)
+                        .chancedOutput(dust, GTMaterials.DarkAsh, 2500, 0)
                         .explosivesType(GTItems.DYNAMITE.asStack(2))
                         .save(provider);
 
                 IMPLOSION_RECIPES.recipeBuilder("implode_" + id + "_itnt")
                         .inputItems(dustStack.copyWithCount(4))
                         .outputItems(gemStack.copyWithCount(3))
-                        .chancedOutput(dust, GTMaterials.DarkAsh, 2500)
+                        .chancedOutput(dust, GTMaterials.DarkAsh, 2500, 0)
                         .explosivesType(new ItemStack(GTBlocks.INDUSTRIAL_TNT))
                         .save(provider);
             }
 
             if (oreProperty != null) {
-                Holder<Material> smeltingResult = oreProperty.getDirectSmeltResult();
-                if (smeltingResult != null) {
+                Material smeltingResult = oreProperty.getDirectSmeltResult();
+                if (!smeltingResult.isNull()) {
                     VanillaRecipeHelper.addSmeltingRecipe(provider, id + "_ingot",
                             ChemicalHelper.getTag(dust, material), ChemicalHelper.get(ingot, smeltingResult));
                 }
@@ -143,11 +127,11 @@ public final class MaterialRecipeHandler {
         } else if (material.hasProperty(PropertyKey.INGOT)) {
             if (!material.hasAnyOfFlags(FLAMMABLE, NO_SMELTING)) {
 
-                boolean hasHotIngot = ingotHot.value().doGenerateItem(material);
+                boolean hasHotIngot = ingotHot.doGenerateItem(material);
                 ItemStack ingotStack = ChemicalHelper.get(hasHotIngot ? ingotHot : ingot, material);
                 if (ingotStack.isEmpty() && oreProperty != null) {
-                    Holder<Material> smeltingResult = oreProperty.getDirectSmeltResult();
-                    if (smeltingResult != null) {
+                    Material smeltingResult = oreProperty.getDirectSmeltResult();
+                    if (!smeltingResult.isNull()) {
                         ingotStack = ChemicalHelper.get(ingot, smeltingResult);
                     }
                 }
@@ -161,14 +145,13 @@ public final class MaterialRecipeHandler {
                                 ChemicalHelper.getTag(dust, material), ingotStack);
                     }
                 } else {
-                    IngotProperty ingotProperty = material.getPropertyOrThrow(PropertyKey.INGOT);
-                    BlastProperty blastProperty = material.getPropertyOrThrow(PropertyKey.BLAST);
+                    IngotProperty ingotProperty = material.getProperty(PropertyKey.INGOT);
+                    BlastProperty blastProperty = material.getProperty(PropertyKey.BLAST);
 
                     processEBFRecipe(material, blastProperty, ingotStack, provider);
 
-                    if (ingotProperty.getMagneticMaterial() != null) {
-                        processEBFRecipe(ingotProperty.getMagneticMaterial().value(), blastProperty, ingotStack,
-                                provider);
+                    if (!ingotProperty.getMagneticMaterial().isNull()) {
+                        processEBFRecipe(ingotProperty.getMagneticMaterial(), blastProperty, ingotStack, provider);
                     }
                 }
             }
@@ -182,8 +165,8 @@ public final class MaterialRecipeHandler {
 
             // Some Ores with Direct Smelting Results have neither ingot nor gem properties
             if (oreProperty != null) {
-                Holder<Material> smeltingResult = oreProperty.getDirectSmeltResult();
-                if (smeltingResult != null) {
+                Material smeltingResult = oreProperty.getDirectSmeltResult();
+                if (!smeltingResult.isNull()) {
                     ItemStack ingotStack = ChemicalHelper.get(ingot, smeltingResult);
                     if (!ingotStack.isEmpty()) {
                         VanillaRecipeHelper.addSmeltingRecipe(provider, "smelt_" + id + "_to_ingot",
@@ -195,7 +178,7 @@ public final class MaterialRecipeHandler {
     }
 
     private static void processEBFRecipe(Material material, BlastProperty property, ItemStack output,
-                                         RecipeOutput provider) {
+                                         Consumer<FinishedRecipe> provider) {
         int blastTemp = property.getBlastTemperature();
         BlastProperty.GasTier gasTier = property.getGasTier();
         int duration = property.getDurationOverride();
@@ -212,7 +195,7 @@ public final class MaterialRecipeHandler {
                 .EUt(EUt);
 
         if (gasTier != null) {
-            SizedFluidIngredient gas = gasTier.getFluid();
+            FluidIngredient gas = gasTier.getFluid();
 
             blastBuilder.copy("blast_" + material.getName())
                     .circuitMeta(1)
@@ -226,7 +209,7 @@ public final class MaterialRecipeHandler {
                     .save(provider);
         } else {
             blastBuilder.duration(duration);
-            if (material == Silicon.value()) {
+            if (material == Silicon) {
                 blastBuilder.circuitMeta(1);
             }
             blastBuilder.save(provider);
@@ -262,7 +245,7 @@ public final class MaterialRecipeHandler {
         }
     }
 
-    private static void processSmallDust(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processSmallDust(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(dustSmall) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
@@ -271,12 +254,9 @@ public final class MaterialRecipeHandler {
         ItemStack smallDustStack = ChemicalHelper.get(dustSmall, material);
         ItemStack dustStack = ChemicalHelper.get(dust, material);
 
-        VanillaRecipeHelper.addStrictSizeShapedRecipe(provider,
+        VanillaRecipeHelper.addStrictShapedRecipe(provider,
                 String.format("small_dust_disassembling_%s", material.getName()),
                 smallDustStack.copyWithCount(4), " X", "  ", 'X', new MaterialEntry(dust, material));
-        VanillaRecipeHelper.addStrictSizeShapedRecipe(provider,
-                String.format("small_dust_disassembling_3x3_%s", material.getName()),
-                smallDustStack.copyWithCount(4), " X ", "   ", "   ", 'X', new MaterialEntry(dust, material));
         VanillaRecipeHelper.addShapedRecipe(provider, String.format("small_dust_assembling_%s", material.getName()),
                 dustStack, "XX", "XX", 'X', new MaterialEntry(dustSmall, material));
 
@@ -293,7 +273,7 @@ public final class MaterialRecipeHandler {
                 .save(provider);
     }
 
-    private static void processTinyDust(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processTinyDust(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(dustTiny) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
@@ -302,12 +282,9 @@ public final class MaterialRecipeHandler {
         ItemStack tinyDustStack = ChemicalHelper.get(dustTiny, material);
         ItemStack dustStack = ChemicalHelper.get(dust, material);
 
-        VanillaRecipeHelper.addStrictSizeShapedRecipe(provider,
+        VanillaRecipeHelper.addStrictShapedRecipe(provider,
                 String.format("tiny_dust_disassembling_%s", material.getName()),
                 tinyDustStack.copyWithCount(9), "X ", "  ", 'X', new MaterialEntry(dust, material));
-        VanillaRecipeHelper.addStrictSizeShapedRecipe(provider,
-                String.format("tiny_dust_disassembling_3x3_%s", material.getName()),
-                tinyDustStack.copyWithCount(9), "X  ", "   ", "   ", 'X', new MaterialEntry(dust, material));
         VanillaRecipeHelper.addShapedRecipe(provider, String.format("tiny_dust_assembling_%s", material.getName()),
                 dustStack, "XXX", "XXX", "XXX", 'X', new MaterialEntry(dustTiny, material));
 
@@ -324,7 +301,7 @@ public final class MaterialRecipeHandler {
                 .save(provider);
     }
 
-    private static void processIngot(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processIngot(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(ingot) || !material.hasProperty(PropertyKey.INGOT)) {
             return;
         }
@@ -334,13 +311,23 @@ public final class MaterialRecipeHandler {
                     ChemicalHelper.get(dust, material), "X", "m", 'X', new MaterialEntry(ingot, material));
         }
 
-        Material magMaterial = getMagneticResult(material);
+        var magMaterial = material.hasFlag(IS_MAGNETIC) ?
+                material.getProperty(PropertyKey.INGOT).getMacerateInto() : material;
 
         if (material.hasFlag(GENERATE_ROD)) {
             VanillaRecipeHelper.addShapedRecipe(provider, String.format("stick_%s", material.getName()),
                     ChemicalHelper.get(rod, magMaterial),
                     "f ", " X",
                     'X', new MaterialEntry(ingot, material));
+            if (!material.hasFlag(NO_WORKING)) {
+                EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_to_rod")
+                        .inputItems(ingot, material)
+                        .notConsumable(GTItems.SHAPE_EXTRUDER_ROD)
+                        .outputItems(rod, magMaterial, 2)
+                        .duration((int) material.getMass() * 2)
+                        .EUt(6L * getVoltageMultiplier(material))
+                        .save(provider);
+            }
         }
 
         if (material.hasFluid()) {
@@ -351,8 +338,6 @@ public final class MaterialRecipeHandler {
                         .inputFluids(stack)
                         .outputItems(ingot, material)
                         .duration(20).EUt(VA[ULV])
-                        .onSave((builder, output) -> MaterialRecipeHandler.prepareCastingRecipe(builder, material,
-                                stack.getAmount()))
                         .save(provider);
             }
         }
@@ -393,7 +378,8 @@ public final class MaterialRecipeHandler {
 
         if (material.hasFlag(GENERATE_PLATE) && !material.hasFlag(NO_WORKING)) {
             if (!material.hasFlag(NO_SMASHING)) {
-                ItemStack plateStack = ChemicalHelper.get(plate, magMaterial);
+                ItemStack plateStack = ChemicalHelper.get(plate, material.hasFlag(IS_MAGNETIC) ?
+                        material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
                 if (!plateStack.isEmpty()) {
                     BENDER_RECIPES.recipeBuilder("bend_" + material.getName() + "_to_plate")
                             .circuitMeta(1)
@@ -436,8 +422,8 @@ public final class MaterialRecipeHandler {
         }
     }
 
-    private static void processGemConversion(@NotNull RecipeOutput provider, @NotNull TagPrefixEntry prefix,
-                                             @Nullable TagPrefixEntry lowerPrefix, @NotNull Material material) {
+    private static void processGemConversion(@NotNull Consumer<FinishedRecipe> provider, @NotNull TagPrefix prefix,
+                                             @Nullable TagPrefix lowerPrefix, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(prefix) || !material.hasProperty(PropertyKey.GEM)) {
             return;
         }
@@ -448,7 +434,7 @@ public final class MaterialRecipeHandler {
         if (material.hasFlag(MORTAR_GRINDABLE)) {
             VanillaRecipeHelper.addShapedRecipe(provider,
                     String.format("gem_to_dust_%s_%s", material.getName(),
-                            prefix.name),
+                            FormattingUtil.toLowerCaseUnderscore(prefix.name)),
                     crushedStack,
                     "X", "m", 'X', new MaterialEntry(prefix, material));
         }
@@ -463,14 +449,14 @@ public final class MaterialRecipeHandler {
         }
 
         VanillaRecipeHelper.addShapelessRecipe(provider,
-                String.format("gem_to_gem_%s_%s", lowerPrefix.name,
+                String.format("gem_to_gem_%s_%s", FormattingUtil.toLowerCaseUnderscore(lowerPrefix.name),
                         material.getName()),
                 prevStack,
                 'h', new MaterialEntry(prefix, material));
 
         CUTTER_RECIPES
-                .recipeBuilder("cut_" + material.getName() + "_" + prefix.name +
-                        "_to_" + prefix.name)
+                .recipeBuilder("cut_" + material.getName() + "_" + FormattingUtil.toLowerCaseUnderscore(prefix.name) +
+                        "_to_" + FormattingUtil.toLowerCaseUnderscore(lowerPrefix.name))
                 .inputItems(prefix, material)
                 .outputItems(prevStack)
                 .duration(20)
@@ -479,25 +465,25 @@ public final class MaterialRecipeHandler {
 
         LASER_ENGRAVER_RECIPES
                 .recipeBuilder(
-                        "engrave_" + material.getName() + "_" + prefix.name +
-                                "_to_" + lowerPrefix.name)
+                        "engrave_" + material.getName() + "_" + FormattingUtil.toLowerCaseUnderscore(prefix.name) +
+                                "_to_" + FormattingUtil.toLowerCaseUnderscore(lowerPrefix.name))
                 .inputItems(prevStack)
-                .notConsumable(CustomTags.WHITE_LENS)
+                .notConsumable(lens, MarkerMaterials.Color.White)
                 .outputItems(prefix, material)
                 .duration(300)
                 .EUt(240)
                 .save(provider);
     }
 
-    private static void processNugget(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processNugget(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(nugget) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
 
         ItemStack nuggetStack = ChemicalHelper.get(nugget, material);
         if (material.hasProperty(PropertyKey.INGOT)) {
-            Material magMaterial = getMagneticResult(material);
-            ItemStack ingotStack = ChemicalHelper.get(ingot, magMaterial);
+            ItemStack ingotStack = ChemicalHelper.get(ingot, material.hasFlag(IS_MAGNETIC) ?
+                    material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
 
             if (!ConfigHolder.INSTANCE.recipes.disableManualCompression) {
                 if (!ingot.isIgnored(material)) {
@@ -532,10 +518,8 @@ public final class MaterialRecipeHandler {
                             .notConsumable(GTItems.SHAPE_MOLD_NUGGET)
                             .inputFluids(stack)
                             .outputItems(nugget, material, 9)
-                            .duration(20)
+                            .duration((int) material.getMass())
                             .EUt(VA[ULV])
-                            .onSave((builder, output) -> MaterialRecipeHandler.prepareCastingRecipe(builder, material,
-                                    stack.getAmount()))
                             .save(provider);
                 }
             }
@@ -557,7 +541,7 @@ public final class MaterialRecipeHandler {
         }
     }
 
-    private static void processFrame(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processFrame(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(frameGt) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
@@ -569,23 +553,22 @@ public final class MaterialRecipeHandler {
                     "SSS", isWoodenFrame ? "SsS" : "SwS", "SSS",
                     'S', new MaterialEntry(rod, material));
 
-            WELDER_RECIPES.recipeBuilder("weld_" + material.getName() + "_frame")
+            ASSEMBLER_RECIPES.recipeBuilder("assemble_" + material.getName() + "_frame")
                     .inputItems(rod, material, 4)
-                    .circuitMeta(2)
+                    .circuitMeta(4)
                     .outputItems(frameGt, material)
                     .EUt(VA[ULV]).duration(64)
                     .save(provider);
         }
     }
 
-    private static void processBlock(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processBlock(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(block) || !material.hasProperty(PropertyKey.DUST)) {
             return;
         }
 
-        Material magMaterial = getMagneticResult(material);
-        ItemStack blockStack = ChemicalHelper.get(block, magMaterial);
-
+        ItemStack blockStack = ChemicalHelper.get(block, material.hasFlag(IS_MAGNETIC) ?
+                material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
         long materialAmount = block.getMaterialAmount(material);
         if (material.hasFluid()) {
             FluidStack stack = material.getProperty(PropertyKey.FLUID).solidifiesFrom((int) (materialAmount * L / M));
@@ -594,15 +577,14 @@ public final class MaterialRecipeHandler {
                         .notConsumable(GTItems.SHAPE_MOLD_BLOCK)
                         .inputFluids(stack)
                         .outputItems(blockStack)
-                        .duration(180).EUt(VA[ULV])
-                        .onSave((builder, output) -> MaterialRecipeHandler.prepareCastingRecipe(builder, material,
-                                stack.getAmount()))
+                        .duration((int) material.getMass()).EUt(VA[ULV])
                         .save(provider);
             }
         }
 
         if (material.hasFlag(GENERATE_PLATE)) {
-            ItemStack plateStack = ChemicalHelper.get(plate, magMaterial);
+            ItemStack plateStack = ChemicalHelper.get(plate, material.hasFlag(IS_MAGNETIC) ?
+                    material.getProperty(PropertyKey.INGOT).getMacerateInto() : material);
             if (!plateStack.isEmpty()) {
                 CUTTER_RECIPES.recipeBuilder("cut_" + material.getName() + "_block_to_plate")
                         .inputItems(block, material)
@@ -660,13 +642,8 @@ public final class MaterialRecipeHandler {
                         .category(GTRecipeCategories.INGOT_MOLDING)
                         .save(provider);
 
-                Material nonMagneticMaterial = null;
-                if (material.hasFlag(IS_MAGNETIC)) {
-                    var matHolder = material.getPropertyOrThrow(PropertyKey.INGOT).getSmeltingInto();
-                    if (matHolder != null) nonMagneticMaterial = matHolder.value();
-                }
-                if (nonMagneticMaterial == null) nonMagneticMaterial = material;
-
+                Material nonMagneticMaterial = material.hasFlag(IS_MAGNETIC) ?
+                        material.getProperty(PropertyKey.INGOT).getSmeltingInto() : material;
                 if (!nonMagneticMaterial.hasProperty(PropertyKey.BLAST)) {
                     ALLOY_SMELTER_RECIPES.recipeBuilder("alloy_smelt_" + material.getName() + "_dust_to_block")
                             .inputItems(dust, material, (int) (materialAmount / M))
@@ -690,7 +667,7 @@ public final class MaterialRecipeHandler {
         }
     }
 
-    private static void generateSurfaceRockRecipe(@NotNull RecipeOutput provider,
+    private static void generateSurfaceRockRecipe(@NotNull Consumer<FinishedRecipe> provider,
                                                   @NotNull Material material) {
         if (material.hasProperty(PropertyKey.ORE)) {
             VanillaRecipeHelper.addShapedRecipe(provider, "%s_surface_indicator".formatted(material.getName()),
@@ -703,11 +680,5 @@ public final class MaterialRecipeHandler {
 
     private static int getVoltageMultiplier(Material material) {
         return material.getBlastTemperature() >= 2800 ? VA[LV] : VA[ULV];
-    }
-
-    private static Material getMagneticResult(Material material) {
-        if (!material.hasFlag(IS_MAGNETIC) || !material.hasProperty(PropertyKey.INGOT)) return material;
-        Holder<Material> mat = material.getPropertyOrThrow(PropertyKey.INGOT).getMacerateInto();
-        return mat == null ? material : mat.value();
     }
 }

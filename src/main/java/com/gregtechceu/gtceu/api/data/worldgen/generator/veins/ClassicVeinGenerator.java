@@ -1,16 +1,14 @@
 package com.gregtechceu.gtceu.api.data.worldgen.generator.veins;
 
+import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.worldgen.GTOreDefinition;
 import com.gregtechceu.gtceu.api.data.worldgen.generator.VeinGenerator;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.OreBlockPlacer;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.OreVeinUtil;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
-import com.gregtechceu.gtceu.common.data.worldgen.GTVeinGenerators;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.RandomSource;
@@ -27,11 +25,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.RuleTest;
 import com.google.common.base.Preconditions;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import lombok.AllArgsConstructor;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
@@ -44,10 +40,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 @Accessors(fluent = true, chain = true)
-@NoArgsConstructor
 public class ClassicVeinGenerator extends VeinGenerator {
 
-    public static final MapCodec<ClassicVeinGenerator> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+    public static final Codec<ClassicVeinGenerator> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Layer.CODEC.fieldOf("primary").forGetter(val -> val.primary),
             Layer.CODEC.fieldOf("secondary").forGetter(val -> val.secondary),
             Layer.CODEC.fieldOf("between").forGetter(val -> val.between),
@@ -69,6 +64,10 @@ public class ClassicVeinGenerator extends VeinGenerator {
 
     @Setter
     private RuleTest[] rules;
+
+    public ClassicVeinGenerator(GTOreDefinition entry) {
+        super(entry);
+    }
 
     public ClassicVeinGenerator(Layer primary, Layer secondary, Layer between, Layer sporadic, int yRadius) {
         this.primary = primary;
@@ -191,8 +190,8 @@ public class ClassicVeinGenerator extends VeinGenerator {
     }
 
     @Override
-    public VeinGeneratorType<?> type() {
-        return GTVeinGenerators.CLASSIC.value();
+    public Codec<? extends VeinGenerator> codec() {
+        return CODEC;
     }
 
     public ClassicVeinGenerator primary(Consumer<Layer.Builder> builder) {
@@ -230,12 +229,13 @@ public class ClassicVeinGenerator extends VeinGenerator {
     @AllArgsConstructor
     public static class Layer {
 
-        // spotless:off
         public static final Codec<Layer> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.either(OreConfiguration.TargetBlockState.CODEC.listOf(), GTRegistries.MATERIALS.byNameCodec()).fieldOf("targets").forGetter(layer -> layer.target),
-                ExtraCodecs.intRange(-1, Integer.MAX_VALUE).optionalFieldOf("layers", -1).forGetter(layer -> layer.layers)
-        ).apply(instance, Layer::new));
-        // spotless:on
+                Codec.either(OreConfiguration.TargetBlockState.CODEC.listOf(), GTCEuAPI.materialManager.codec())
+                        .fieldOf("targets").forGetter(layer -> layer.target),
+                ExtraCodecs.intRange(-1, Integer.MAX_VALUE).optionalFieldOf("layers", -1)
+                        .forGetter(layer -> layer.layers))
+                .apply(instance, Layer::new));
+
         public final Either<List<OreConfiguration.TargetBlockState>, Material> target;
         public int layers;
 
@@ -302,11 +302,6 @@ public class ClassicVeinGenerator extends VeinGenerator {
 
             public Layer.Builder mat(Material material) {
                 this.target = Either.right(material);
-                return this;
-            }
-
-            public Layer.Builder mat(Holder<Material> material) {
-                this.target = Either.right(material.value());
                 return this;
             }
 

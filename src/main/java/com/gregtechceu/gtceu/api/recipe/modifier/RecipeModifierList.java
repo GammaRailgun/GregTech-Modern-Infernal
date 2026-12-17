@@ -1,7 +1,5 @@
 package com.gregtechceu.gtceu.api.recipe.modifier;
 
-import com.gregtechceu.gtceu.GTCEu;
-import com.gregtechceu.gtceu.api.machine.MachineDefinition;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 
@@ -9,15 +7,10 @@ import lombok.Getter;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.HashSet;
-import java.util.Set;
-
 /**
  * Represents a list of RecipeModifiers that should be applied in order
  */
 public final class RecipeModifierList implements RecipeModifier {
-
-    static final Set<MachineDefinition> MACHINES_LOGGING_FAILURES = new HashSet<>();
 
     @Getter
     private final RecipeModifier[] modifiers;
@@ -44,15 +37,7 @@ public final class RecipeModifierList implements RecipeModifier {
         for (RecipeModifier modifier : modifiers) {
             var func = modifier.getModifier(machine, runningRecipe);
             runningRecipe = func.apply(runningRecipe);
-            if (runningRecipe == null) {
-                if (func.getFailReason() == ModifierFunction.DEFAULT_FAILURE &&
-                        !MACHINES_LOGGING_FAILURES.contains(machine.getDefinition())) {
-                    GTCEu.LOGGER.warn(String.format("Recipe Modifier failed without a failure reason! Machine: %s",
-                            machine.getDefinition()));
-                    MACHINES_LOGGING_FAILURES.add(machine.getDefinition());
-                }
-                return ModifierFunction.cancel(func.getFailReason());
-            }
+            if (runningRecipe == null) return ModifierFunction.NULL;
             result = func.compose(result);
         }
         return result;

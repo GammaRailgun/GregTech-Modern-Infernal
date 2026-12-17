@@ -1,40 +1,44 @@
 package com.gregtechceu.gtceu.api.machine.multiblock;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.IOverclockMachine;
 import com.gregtechceu.gtceu.api.machine.feature.ITieredMachine;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
+
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
+import net.minecraft.MethodsReturnNonnullByDefault;
 
 import lombok.Getter;
 
-/**
- * @author screret
- * @date 2023/7/11
- * @implNote TieredWorkableElectricMultiblockMachine
- */
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class TieredWorkableElectricMultiblockMachine extends WorkableElectricMultiblockMachine
                                                      implements ITieredMachine, IOverclockMachine {
 
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
+            TieredWorkableElectricMultiblockMachine.class, WorkableElectricMultiblockMachine.MANAGED_FIELD_HOLDER);
+
     private final int tier;
-    @SaveField
+    @Persisted
     @Getter
     protected int overclockTier;
 
-    public TieredWorkableElectricMultiblockMachine(BlockEntityCreationInfo info, RecipeLogic recipeLogic, int tier) {
-        super(info, recipeLogic);
-        this.tier = tier;
-    }
-
-    public TieredWorkableElectricMultiblockMachine(BlockEntityCreationInfo info, int tier) {
-        super(info);
+    public TieredWorkableElectricMultiblockMachine(IMachineBlockEntity holder, int tier, Object... args) {
+        super(holder, args);
         this.tier = tier;
     }
 
     //////////////////////////////////////
     // ***** Initialization ******//
     //////////////////////////////////////
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
 
     //////////////////////////////////////
     // ******** OVERCLOCK *********//

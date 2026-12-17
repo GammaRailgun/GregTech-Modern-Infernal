@@ -1,18 +1,16 @@
 package com.gregtechceu.gtceu.api.data.worldgen.generator.veins;
 
+import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.worldgen.GTOreDefinition;
 import com.gregtechceu.gtceu.api.data.worldgen.generator.VeinGenerator;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.OreBlockPlacer;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.OreVeinUtil;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
-import com.gregtechceu.gtceu.common.data.worldgen.GTVeinGenerators;
 import com.gregtechceu.gtceu.utils.GTUtil;
 import com.gregtechceu.gtceu.utils.WeightedEntry;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -32,11 +30,9 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import lombok.AllArgsConstructor;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
@@ -46,10 +42,9 @@ import java.util.Map;
 
 @Accessors(fluent = true, chain = true)
 @AllArgsConstructor
-@NoArgsConstructor
 public class DikeVeinGenerator extends VeinGenerator {
 
-    public static final MapCodec<DikeVeinGenerator> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+    public static final Codec<DikeVeinGenerator> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.list(DikeBlockDefinition.CODEC).fieldOf("blocks").forGetter(it -> it.blocks),
             Codec.INT.fieldOf("min_y").forGetter(it -> it.minYLevel),
             Codec.INT.fieldOf("max_y").forGetter(it -> it.maxYLevel)).apply(instance, DikeVeinGenerator::new));
@@ -59,6 +54,10 @@ public class DikeVeinGenerator extends VeinGenerator {
     public int minYLevel;
     @Setter
     public int maxYLevel;
+
+    public DikeVeinGenerator(GTOreDefinition entry) {
+        super(entry);
+    }
 
     @Override
     public List<VeinEntry> getAllEntries() {
@@ -112,8 +111,7 @@ public class DikeVeinGenerator extends VeinGenerator {
         return generatedBlocks;
     }
 
-    private void placeBlock(
-                            BulkSectionAccess level, LevelChunkSection section, long randomSeed, BlockPos pos,
+    private void placeBlock(BulkSectionAccess level, LevelChunkSection section, long randomSeed, BlockPos pos,
                             GTOreDefinition entry) {
         var rand = new XoroshiroRandomSource(randomSeed);
         DikeBlockDefinition blockDefinition = GTUtil.getRandomItem(rand, blocks);
@@ -159,8 +157,8 @@ public class DikeVeinGenerator extends VeinGenerator {
     }
 
     @Override
-    public VeinGeneratorType<?> type() {
-        return GTVeinGenerators.DIKE.value();
+    public Codec<? extends VeinGenerator> codec() {
+        return CODEC;
     }
 
     public DikeVeinGenerator withBlock(Material block, int weight, int minY, int maxY) {
@@ -181,21 +179,16 @@ public class DikeVeinGenerator extends VeinGenerator {
     public record DikeBlockDefinition(Either<List<TargetBlockState>, Material> block, int weight, int minY, int maxY)
             implements WeightedEntry {
 
-        // spotless:off
         public static final Codec<DikeBlockDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                        Codec.either(TargetBlockState.CODEC.listOf(), GTRegistries.MATERIALS.byNameCodec()).fieldOf("block").forGetter(x -> x.block),
-                        Codec.INT.fieldOf("weight").forGetter(x -> x.weight),
-                        Codec.INT.fieldOf("min_y").orElse(320).forGetter(x -> x.minY),
-                        Codec.INT.fieldOf("max_y").orElse(-64).forGetter(x -> x.maxY))
+                Codec.either(TargetBlockState.CODEC.listOf(), GTCEuAPI.materialManager.codec()).fieldOf("block")
+                        .forGetter(x -> x.block),
+                Codec.INT.fieldOf("weight").forGetter(x -> x.weight),
+                Codec.INT.fieldOf("min_y").orElse(320).forGetter(x -> x.minY),
+                Codec.INT.fieldOf("max_y").orElse(-64).forGetter(x -> x.maxY))
                 .apply(instance, DikeBlockDefinition::new));
 
-        // spotless:on
         public DikeBlockDefinition(Material block, int weight, int minY, int maxY) {
             this(Either.right(block), weight, minY, maxY);
-        }
-
-        public DikeBlockDefinition(Holder<Material> block, int weight, int minY, int maxY) {
-            this(Either.right(block.value()), weight, minY, maxY);
         }
 
         public DikeBlockDefinition(List<TargetBlockState> block, int weight, int minY, int maxY) {

@@ -4,16 +4,13 @@ import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.integration.map.cache.client.IClientCache;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.neoforged.fml.loading.FMLPaths;
 
 import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
@@ -35,11 +32,11 @@ import java.util.stream.Collectors;
 @SuppressWarnings("ResultOfMethodCallIgnored")
 public class ClientCacheManager {
 
-    public static final File clientCacheDir = new File(FMLPaths.GAMEDIR.get().toFile(),
+    public static final File clientCacheDir = new File(Minecraft.getInstance().gameDirectory,
             GTCEu.MOD_ID + File.separator + "prospection_cache");
     private static final char resourceLocationSeparator = '=';
     private static final String filePrefix = "DIM";
-    private static final String fileEnding = ".componentPatch";
+    private static final String fileEnding = ".nbt";
     @Getter
     private static File worldFolder;
     private static final Reference2ObjectMap<IClientCache, ClientCacheInfo> caches = new Reference2ObjectArrayMap<>();
@@ -52,17 +49,18 @@ public class ClientCacheManager {
     public static void init(String worldId) {
         if (shouldInit) {
             final Player player = Minecraft.getInstance().player;
-            worldFolder = new File(clientCacheDir, player.getUUID() +
-                    File.separator + sanitizeFilename(worldId));
+            worldFolder = new File(clientCacheDir,
+                    sanitizeFilename(player.getName().getString()) + "_" + player.getUUID() +
+                            File.separator + sanitizeFilename(worldId));
             worldFolder.mkdirs();
             // to ensure any cache data that might somehow be lying around gets dealt with
             clearCaches();
-            loadCaches(player.registryAccess());
+            loadCaches();
             shouldInit = false;
         }
     }
 
-    private static void loadCaches(HolderLookup.Provider provider) {
+    private static void loadCaches() {
         for (IClientCache cache : caches.keySet()) {
             cache.setupCacheFiles();
             ClientCacheInfo cacheInfo = caches.get(cache);
@@ -71,14 +69,12 @@ public class ClientCacheManager {
             for (String dimFilePrefix : cacheInfo.dimFilePrefixes) {
                 for (File dimFile : getDimFiles(cacheInfo.cacheFolder, dimFilePrefix)) {
                     ResourceKey<Level> dimId = ResourceKey.create(Registries.DIMENSION,
-                            ResourceLocation.bySeparator(
+                            ResourceLocation.of(
                                     dimFile.getName().substring(dimFilePrefix.length() + filePrefix.length(),
                                             dimFile.getName().length() - fileEnding.length()),
                                     resourceLocationSeparator));
                     try {
-                        cache.readDimFile(dimFilePrefix, dimId,
-                                NbtIo.readCompressed(new FileInputStream(dimFile), NbtAccounter.unlimitedHeap()),
-                                provider);
+                        cache.readDimFile(dimFilePrefix, dimId, NbtIo.readCompressed(new FileInputStream(dimFile)));
                     } catch (IOException e) {
                         throw new RuntimeException(e);
                     }
@@ -88,9 +84,7 @@ public class ClientCacheManager {
                 File singleFile = new File(cacheInfo.cacheFolder, singleFileName + fileEnding);
                 if (!singleFile.exists()) continue;
                 try {
-                    cache.readSingleFile(singleFileName,
-                            NbtIo.readCompressed(new FileInputStream(singleFile), NbtAccounter.unlimitedHeap()),
-                            provider);
+                    cache.readSingleFile(singleFileName, NbtIo.readCompressed(new FileInputStream(singleFile)));
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
@@ -105,12 +99,12 @@ public class ClientCacheManager {
         GroupingMapRenderer.getInstance().clear();
     }
 
-    public static void saveCaches(HolderLookup.Provider provider) {
+    public static void saveCaches() {
         for (IClientCache cache : caches.keySet()) {
             ClientCacheInfo cacheInfo = caches.get(cache);
             for (String dimFilePrefix : cacheInfo.dimFilePrefixes) {
                 for (ResourceKey<Level> dim : cache.getExistingDimensions(dimFilePrefix)) {
-                    CompoundTag data = cache.saveDimFile(dimFilePrefix, dim, provider);
+                    CompoundTag data = cache.saveDimFile(dimFilePrefix, dim);
                     if (data == null) continue;
                     File dimFile = new File(cacheInfo.cacheFolder,
                             dimFilePrefix + filePrefix + dim.location().getNamespace() + "=" +
@@ -123,7 +117,7 @@ public class ClientCacheManager {
                 }
             }
             for (String singleFileName : cacheInfo.singleFiles) {
-                CompoundTag data = cache.saveSingleFile(singleFileName, provider);
+                CompoundTag data = cache.saveSingleFile(singleFileName);
                 if (data == null) continue;
                 File singleFile = new File(cacheInfo.cacheFolder, singleFileName + fileEnding);
                 try {
@@ -157,18 +151,17 @@ public class ClientCacheManager {
 
     public static List<ProspectionInfo> getProspectionShareData() {
         List<ProspectionInfo> result = new ArrayList<>();
-        HolderLookup.Provider registries = Minecraft.getInstance().level.registryAccess();
         for (IClientCache cache : caches.keySet()) {
             ClientCacheInfo cacheInfo = caches.get(cache);
             for (String dimPrefix : cacheInfo.dimFilePrefixes) {
                 for (ResourceKey<Level> dim : cache.getExistingDimensions(dimPrefix)) {
-                    CompoundTag data = cache.saveDimFile(dimPrefix, dim, registries);
+                    CompoundTag data = cache.saveDimFile(dimPrefix, dim);
                     if (data == null) continue;
                     result.add(new ProspectionInfo(cacheInfo.key, dimPrefix, true, dim, data));
                 }
             }
             for (String singleFileName : cacheInfo.singleFiles) {
-                CompoundTag data = cache.saveSingleFile(singleFileName, registries);
+                CompoundTag data = cache.saveSingleFile(singleFileName);
                 if (data == null) continue;
                 result.add(new ProspectionInfo(cacheInfo.key, singleFileName, false, Level.OVERWORLD, data));
             }
@@ -177,14 +170,14 @@ public class ClientCacheManager {
     }
 
     public static void processProspectionShare(String cacheName, String key, boolean isDimCache, ResourceKey<Level> dim,
-                                               CompoundTag data, HolderLookup.Provider provider) {
+                                               CompoundTag data) {
         for (IClientCache cache : caches.keySet()) {
             ClientCacheInfo cacheInfo = caches.get(cache);
             if (cacheInfo.key.equals(cacheName)) {
                 if (isDimCache) {
-                    cache.readDimFile(key, dim, data, provider);
+                    cache.readDimFile(key, dim, data);
                 } else {
-                    cache.readSingleFile(key, data, provider);
+                    cache.readSingleFile(key, data);
                 }
                 break;
             }

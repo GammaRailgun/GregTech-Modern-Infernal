@@ -4,7 +4,6 @@ import com.gregtechceu.gtceu.utils.GTUtil;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongTag;
@@ -129,7 +128,7 @@ public class LongDistanceNetwork {
         if (this.endpoints.remove(endpoint)) {
             invalidateEndpoints();
         }
-        onRemovePipe(endpoint.getBlockPos());
+        onRemovePipe(endpoint.getPos());
     }
 
     /**
@@ -145,8 +144,8 @@ public class LongDistanceNetwork {
      */
     public void onPlaceEndpoint(ILDEndpoint endpoint) {
         addEndpoint(endpoint);
-        this.longDistancePipeBlocks.add(endpoint.getBlockPos());
-        this.world.putNetwork(endpoint.getBlockPos(), this);
+        this.longDistancePipeBlocks.add(endpoint.getPos());
+        this.world.putNetwork(endpoint.getPos(), this);
     }
 
     /**
@@ -206,7 +205,7 @@ public class LongDistanceNetwork {
         int thisIndex = this.endpoints.indexOf(endpoint);
         if (thisIndex < 0) {
             // endpoint not found in this network, something is wrong, recalculate network
-            recalculateNetwork(Collections.singleton(endpoint.getBlockPos()));
+            recalculateNetwork(Collections.singleton(endpoint.getPos()));
             return null;
         }
 
@@ -250,7 +249,7 @@ public class LongDistanceNetwork {
     private int find(ILDEndpoint endpoint) {
         for (int i = 0; i < this.endpoints.size(); i++) {
             ILDEndpoint other = this.endpoints.get(i);
-            if (other.isRemoved()) {
+            if (other.isInValid()) {
                 other.invalidateLink();
                 this.endpoints.remove(i--);
                 continue;
@@ -331,9 +330,8 @@ public class LongDistanceNetwork {
 
         public static WorldData get(LevelAccessor level) {
             if (level instanceof ServerLevel serverLevel) {
-                return serverLevel.getDataStorage()
-                        .computeIfAbsent(new SavedData.Factory<>(() -> WorldData.create(serverLevel),
-                                (tag, provider) -> WorldData.load(tag, serverLevel)), "gtceu_long_dist_pipe");
+                return serverLevel.getDataStorage().computeIfAbsent((tag) -> WorldData.load(tag, serverLevel),
+                        () -> WorldData.create(serverLevel), "gtceu_long_dist_pipe");
             }
             return null;
         }
@@ -423,7 +421,7 @@ public class LongDistanceNetwork {
 
         @NotNull
         @Override
-        public CompoundTag save(@NotNull CompoundTag nbtTagCompound, HolderLookup.Provider provider) {
+        public CompoundTag save(@NotNull CompoundTag nbtTagCompound) {
             ListTag list = new ListTag();
             for (LongDistanceNetwork network : this.networkList) {
                 CompoundTag tag = new CompoundTag();
@@ -443,7 +441,7 @@ public class LongDistanceNetwork {
                 ListTag endpoints = new ListTag();
                 tag.put("endpoints", endpoints);
                 for (ILDEndpoint endpoint : network.endpoints) {
-                    endpoints.add(LongTag.valueOf(endpoint.getBlockPos().asLong()));
+                    endpoints.add(LongTag.valueOf(endpoint.getPos().asLong()));
                 }
             }
             nbtTagCompound.put("nets", list);

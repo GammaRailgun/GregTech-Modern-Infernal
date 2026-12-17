@@ -1,74 +1,58 @@
 package com.gregtechceu.gtceu.api.data.chemical.material.registry;
 
+import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.api.addon.AddonFinder;
+import com.gregtechceu.gtceu.api.addon.IGTAddon;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
-import com.gregtechceu.gtceu.core.mixins.MappedRegistryAccessor;
+import com.gregtechceu.gtceu.api.registry.GTRegistry;
+import com.gregtechceu.gtceu.api.registry.registrate.GTRegistrate;
+import com.gregtechceu.gtceu.common.registry.GTRegistration;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.MappedRegistry;
-import net.minecraft.core.RegistrationInfo;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 
-import com.mojang.serialization.Lifecycle;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.*;
-import java.util.stream.Stream;
+import java.util.Collection;
 
-public final class MaterialRegistry extends MappedRegistry<Material> {
+public abstract class MaterialRegistry extends GTRegistry.String<Material> {
 
     @Getter
-    private boolean registryClosed = false;
+    private final GTRegistrate registrate;
 
-    public MaterialRegistry(ResourceKey<Registry<Material>> key) {
-        super(key, Lifecycle.stable());
+    public MaterialRegistry(java.lang.String modId) {
+        super(new ResourceLocation(modId, "material"));
+        IGTAddon addon = AddonFinder.getAddon(modId);
+        this.registrate = addon != null ? addon.getRegistrate() :
+                GTCEu.MOD_ID.equals(modId) ? GTRegistration.REGISTRATE : GTRegistrate.create(modId);
     }
 
-    @Override
-    public @NotNull Stream<Material> stream() {
-        return super.stream();
-    }
+    public abstract void register(Material material);
 
-    // overriding this avoids a mixin.
-    @SuppressWarnings("UnstableApiUsage")
-    @Override
-    public boolean doesSync() {
-        return true;
-    }
+    @NotNull
+    public abstract Collection<Material> getAllMaterials();
 
-    public Material register(Material material) {
-        return register(material.getResourceLocation(), material);
-    }
+    /**
+     * Set the fallback material for this registry.
+     * This is only for manual fallback usage.
+     *
+     * @param material the fallback material
+     */
+    public abstract void setFallbackMaterial(@NotNull Material material);
 
-    private Material register(ResourceLocation id, Material material) {
-        this.register(ResourceKey.create(this.key(), id), material, RegistrationInfo.BUILT_IN);
-        return material;
-    }
+    /**
+     * This is only for manual fallback usage.
+     *
+     * @return the fallback material, used for when another material does not exist
+     */
+    @NotNull
+    public abstract Material getFallbackMaterial();
 
-    @Override
-    public ResourceLocation getKey(Material material) {
-        return material.getResourceLocation();
-    }
+    /**
+     * @return the network ID for this registry
+     */
+    public abstract int getNetworkId();
 
-    @Override
-    public Holder.@NotNull Reference<Material> register(int id,
-                                                        @NotNull ResourceKey<Material> key, @NotNull Material value,
-                                                        @NotNull RegistrationInfo registrationInfo) {
-        if (registryClosed) {
-            throw new IllegalStateException(
-                    "Materials cannot be registered in the PostMaterialEvent (or after)! Must be added in the RegisterEvent. Skipping material %s..."
-                            .formatted(key.location()));
-        }
-        return super.register(id, key, value, registrationInfo);
-    }
-
-    public boolean isFrozen() {
-        return ((MappedRegistryAccessor) (Object) this).gtceu$isFrozen();
-    }
-
-    public void close() {
-        registryClosed = true;
-    }
+    @NotNull
+    public abstract java.lang.String getModid();
 }

@@ -7,21 +7,19 @@ import com.gregtechceu.gtceu.api.data.chemical.material.properties.PropertyKey;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.WireProperties;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
-import com.gregtechceu.gtceu.api.registry.registrate.entry.TagPrefixEntry;
 import com.gregtechceu.gtceu.common.data.GTItems;
 import com.gregtechceu.gtceu.data.recipe.VanillaRecipeHelper;
 import com.gregtechceu.gtceu.data.recipe.builder.GTRecipeBuilder;
 import com.gregtechceu.gtceu.utils.GTUtil;
 
 import net.minecraft.Util;
-import net.minecraft.core.Holder;
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Map;
+import java.util.function.Consumer;
 
 import static com.gregtechceu.gtceu.api.GTValues.*;
 import static com.gregtechceu.gtceu.api.data.chemical.material.info.MaterialFlags.GENERATE_FINE_WIRE;
@@ -50,8 +48,7 @@ import static com.gregtechceu.gtceu.common.data.GTRecipeTypes.*;
  */
 public final class WireRecipeHandler {
 
-    private static final Reference2IntMap<TagPrefixEntry> INSULATION_AMOUNT = Util.make(
-            new Reference2IntOpenHashMap<>(),
+    private static final Reference2IntMap<TagPrefix> INSULATION_AMOUNT = Util.make(new Reference2IntOpenHashMap<>(),
             map -> {
                 map.put(cableGtSingle, 1);
                 map.put(cableGtDouble, 1);
@@ -60,18 +57,11 @@ public final class WireRecipeHandler {
                 map.put(cableGtHex, 5);
             });
 
-    private static final TagPrefixEntry[] wireSizes = { wireGtDouble, wireGtQuadruple, wireGtOctal, wireGtHex };
-
-    public static final Map<TagPrefixEntry, TagPrefixEntry> WIRE_TO_CABLE_PREFIX = Map.of(
-            wireGtSingle, cableGtSingle,
-            wireGtDouble, cableGtDouble,
-            wireGtQuadruple, cableGtQuadruple,
-            wireGtOctal, cableGtOctal,
-            wireGtHex, cableGtHex);
+    private static final TagPrefix[] wireSizes = { wireGtDouble, wireGtQuadruple, wireGtOctal, wireGtHex };
 
     private WireRecipeHandler() {}
 
-    public static void run(@NotNull RecipeOutput provider, @NotNull Material material) {
+    public static void run(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         WireProperties property = material.getProperty(PropertyKey.WIRE);
         if (property == null) {
             return;
@@ -92,12 +82,12 @@ public final class WireRecipeHandler {
         generateCableCovering(provider, property, wireGtHex, material);
     }
 
-    private static void processWires(@NotNull RecipeOutput provider, @NotNull Material material) {
+    private static void processWires(@NotNull Consumer<FinishedRecipe> provider, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(wireGtSingle)) {
             return;
         }
 
-        TagPrefixEntry prefix = material.hasProperty(PropertyKey.INGOT) ? ingot :
+        TagPrefix prefix = material.hasProperty(PropertyKey.INGOT) ? ingot :
                 material.hasProperty(PropertyKey.GEM) ? gem : dust;
 
         EXTRUDER_RECIPES.recipeBuilder("extrude_" + material.getName() + "_wire")
@@ -116,7 +106,7 @@ public final class WireRecipeHandler {
                 .EUt(getVoltageMultiplier(material))
                 .save(provider);
 
-        for (TagPrefixEntry wireSize : wireSizes) {
+        for (TagPrefix wireSize : wireSizes) {
             final int multiplier = (int) (wireSize.getMaterialAmount(material) / GTValues.M);
             WIREMILL_RECIPES.recipeBuilder("mill_" + material.getName() + "_wire_" + (multiplier * 2))
                     .inputItems(prefix, material, multiplier)
@@ -144,16 +134,16 @@ public final class WireRecipeHandler {
         }
     }
 
-    private static void generateCableCovering(@NotNull RecipeOutput provider,
+    private static void generateCableCovering(@NotNull Consumer<FinishedRecipe> provider,
                                               @NotNull WireProperties property,
-                                              @NotNull TagPrefixEntry prefix, @NotNull Material material) {
+                                              @NotNull TagPrefix prefix, @NotNull Material material) {
         if (!material.shouldGenerateRecipesFor(prefix) || property.isSuperconductor()) {
             // Superconductors have no Cables, so exit early
             return;
         }
 
         int cableAmount = (int) (prefix.getMaterialAmount(material) * 2 / M);
-        Holder<TagPrefix> cablePrefix = WIRE_TO_CABLE_PREFIX.get(prefix);
+        TagPrefix cablePrefix = TagPrefix.get("cable" + prefix.name().substring(4));
         int voltageTier = GTUtil.getTierByVoltage(property.getVoltage());
         int insulationAmount = INSULATION_AMOUNT.getInt(cablePrefix);
 
@@ -164,8 +154,8 @@ public final class WireRecipeHandler {
 
         // Rubber Recipe (ULV-EV cables)
         if (voltageTier <= EV) {
-            GTRecipeBuilder builder = SPOOLING_RECIPES
-                    .recipeBuilder("cover_" + material.getName() + "_" + prefix.name + "_rubber")
+            GTRecipeBuilder builder = ASSEMBLER_RECIPES
+                    .recipeBuilder("cover_" + material.getName() + "_" + prefix + "_rubber")
                     .EUt(VA[ULV]).duration(100)
                     .inputItems(prefix, material)
                     .outputItems(cablePrefix, material)
@@ -178,8 +168,8 @@ public final class WireRecipeHandler {
         }
 
         // Silicone Rubber Recipe (all cables)
-        GTRecipeBuilder builder = SPOOLING_RECIPES
-                .recipeBuilder("cover_" + material.getName() + "_" + prefix.name + "_silicone")
+        GTRecipeBuilder builder = ASSEMBLER_RECIPES
+                .recipeBuilder("cover_" + material.getName() + "_" + prefix + "_silicone")
                 .EUt(VA[ULV]).duration(100)
                 .inputItems(prefix, material)
                 .outputItems(cablePrefix, material);
@@ -198,8 +188,8 @@ public final class WireRecipeHandler {
                 .save(provider);
 
         // Styrene Butadiene Rubber Recipe (all cables)
-        builder = SPOOLING_RECIPES
-                .recipeBuilder("cover_" + material.getName() + "_" + prefix.name + "_styrene_butadiene")
+        builder = ASSEMBLER_RECIPES
+                .recipeBuilder("cover_" + material.getName() + "_" + prefix + "_styrene_butadiene")
                 .EUt(VA[ULV]).duration(100)
                 .inputItems(prefix, material)
                 .outputItems(cablePrefix, material);
@@ -218,8 +208,8 @@ public final class WireRecipeHandler {
                 .save(provider);
     }
 
-    private static void generateManualRecipe(@NotNull RecipeOutput provider, @NotNull Holder<TagPrefix> wirePrefix,
-                                             @NotNull Holder<TagPrefix> cablePrefix, int cableAmount,
+    private static void generateManualRecipe(@NotNull Consumer<FinishedRecipe> provider, @NotNull TagPrefix wirePrefix,
+                                             @NotNull TagPrefix cablePrefix, int cableAmount,
                                              @NotNull Material material) {
         int insulationAmount = INSULATION_AMOUNT.getInt(cablePrefix);
         Object[] ingredients = new Object[insulationAmount + 1];
@@ -231,7 +221,7 @@ public final class WireRecipeHandler {
                 ChemicalHelper.get(cablePrefix, material),
                 ingredients);
 
-        PACKER_RECIPES.recipeBuilder("cover_" + material.getName() + "_" + wirePrefix.value().name)
+        PACKER_RECIPES.recipeBuilder("cover_" + material.getName() + "_" + wirePrefix)
                 .inputItems(wirePrefix, material)
                 .inputItems(plate, Rubber, insulationAmount)
                 .outputItems(cablePrefix, material)

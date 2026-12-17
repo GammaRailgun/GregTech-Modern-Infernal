@@ -32,8 +32,8 @@ public class DynamiteEntity extends ThrowableItemProjectile {
     }
 
     @Override
-    public void onAddedToLevel() {
-        super.onAddedToLevel();
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
         ticksUntilExplosion = 80 + level().random.nextInt(60);
     }
 

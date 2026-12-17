@@ -1,130 +1,141 @@
 package com.gregtechceu.gtceu.api.capability;
 
-import com.gregtechceu.gtceu.api.item.module.IModularItem;
-import com.gregtechceu.gtceu.api.item.spoilage.ISpoilableItem;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
-import com.gregtechceu.gtceu.common.capability.MedicalConditionTracker;
-import com.gregtechceu.gtceu.common.data.GTAttachmentTypes;
-import com.gregtechceu.gtceu.core.mixins.neoforge.BlockCapabilityAccessor;
+import com.gregtechceu.gtceu.api.capability.forge.GTCapability;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMaintenanceMachine;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.capabilities.BlockCapability;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.items.IItemHandler;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Objects;
-
 public class GTCapabilityHelper {
-
-    @SuppressWarnings("unchecked")
-    public static <T, C extends @Nullable Object> boolean isBlockRegistered(BlockCapability<T, C> capability, Block block) {
-        Objects.requireNonNull(capability);
-        Objects.requireNonNull(block);
-        return ((BlockCapabilityAccessor<T, C>) (Object) capability).gtceu$getProviders().containsKey(block);
-    }
 
     @Nullable
     public static IElectricItem getElectricItem(ItemStack itemStack) {
-        return itemStack.getCapability(GTCapability.CAPABILITY_ELECTRIC_ITEM);
+        return itemStack.getCapability(GTCapability.CAPABILITY_ELECTRIC_ITEM).resolve().orElse(null);
     }
 
     @Nullable
     public static IEnergyStorage getForgeEnergyItem(ItemStack itemStack) {
-        return itemStack.getCapability(Capabilities.EnergyStorage.ITEM);
+        return itemStack.getCapability(ForgeCapabilities.ENERGY).resolve().orElse(null);
     }
 
     @Nullable
     public static IItemHandler getItemHandler(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
+        return getBlockEntityCapability(ForgeCapabilities.ITEM_HANDLER, level, pos, side);
     }
 
     @Nullable
     public static IFluidHandler getFluidHandler(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(Capabilities.FluidHandler.BLOCK, pos, side);
+        return getBlockEntityCapability(ForgeCapabilities.FLUID_HANDLER, level, pos, side);
     }
 
     @Nullable
     public static IEnergyContainer getEnergyContainer(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_ENERGY_CONTAINER, pos, side);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_ENERGY_CONTAINER, level, pos, side);
     }
 
     @Nullable
     public static IEnergyInfoProvider getEnergyInfoProvider(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_ENERGY_INFO_PROVIDER, pos, side);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_ENERGY_INFO_PROVIDER, level, pos, side);
     }
 
     @Nullable
     public static ICoverable getCoverable(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_COVERABLE, pos, side);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_COVERABLE, level, pos, side);
     }
 
     @Nullable
-    public static RecipeLogic getRecipeLogic(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_RECIPE_LOGIC, pos, side);
+    public static IToolable getToolable(Level level, BlockPos pos, @Nullable Direction side) {
+        return getBlockEntityCapability(GTCapability.CAPABILITY_TOOLABLE, level, pos, side);
     }
 
     @Nullable
     public static IWorkable getWorkable(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_WORKABLE, pos, side);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_WORKABLE, level, pos, side);
     }
 
     @Nullable
     public static IControllable getControllable(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_CONTROLLABLE, pos, side);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_CONTROLLABLE, level, pos, side);
+    }
+
+    @Nullable
+    public static RecipeLogic getRecipeLogic(Level level, BlockPos pos, @Nullable Direction side) {
+        return getBlockEntityCapability(GTCapability.CAPABILITY_RECIPE_LOGIC, level, pos, side);
     }
 
     @Nullable
     public static IEnergyStorage getForgeEnergy(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, side);
+        if (level.getBlockState(pos).hasBlockEntity()) {
+            var blockEntity = level.getBlockEntity(pos);
+            if (blockEntity != null) {
+                return blockEntity.getCapability(ForgeCapabilities.ENERGY, side).orElse(null);
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    public static ICleanroomReceiver getCleanroomReceiver(Level level, BlockPos pos, @Nullable Direction side) {
+        return getBlockEntityCapability(GTCapability.CAPABILITY_CLEANROOM_RECEIVER, level, pos, side);
+    }
+
+    @Nullable
+    public static IMaintenanceMachine getMaintenanceMachine(Level level, BlockPos pos, @Nullable Direction side) {
+        return getBlockEntityCapability(GTCapability.CAPABILITY_MAINTENANCE_MACHINE, level, pos, side);
     }
 
     @Nullable
     public static ILaserContainer getLaser(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_LASER, pos, side);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_LASER, level, pos, side);
     }
 
     @Nullable
     public static IOpticalComputationProvider getOpticalComputationProvider(Level level, BlockPos pos,
                                                                             @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_COMPUTATION_PROVIDER, pos, side);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_COMPUTATION_PROVIDER, level, pos, side);
     }
 
     @Nullable
     public static IDataAccessHatch getDataAccess(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_DATA_ACCESS, pos, side);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_DATA_ACCESS, level, pos, side);
     }
 
     @Nullable
     public static IHazardParticleContainer getHazardContainer(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_HAZARD_CONTAINER, pos, side);
-    }
-
-    public static MedicalConditionTracker getMedicalConditionTracker(@NotNull Player entity) {
-        return entity.getData(GTAttachmentTypes.MEDICAL_CONDITION_TRACKER);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_HAZARD_CONTAINER, level, pos, side);
     }
 
     @Nullable
     public static IMonitorComponent getMonitorComponent(Level level, BlockPos pos, @Nullable Direction side) {
-        return level.getCapability(GTCapability.CAPABILITY_MONITOR_COMPONENT, pos, side);
+        return getBlockEntityCapability(GTCapability.CAPABILITY_MONITOR_COMPONENT, level, pos, side);
     }
 
     @Nullable
-    public static IModularItem getModularItem(ItemStack stack) {
-        return stack.getCapability(GTCapability.CAPABILITY_MODULAR_ITEM);
+    private static <T> T getBlockEntityCapability(Capability<T> capability, Level level, BlockPos pos,
+                                                  @Nullable Direction side) {
+        if (level.getBlockState(pos).hasBlockEntity()) {
+            var blockEntity = level.getBlockEntity(pos);
+            if (blockEntity != null) {
+                return blockEntity.getCapability(capability, side).resolve().orElse(null);
+            }
+        }
+        return null;
     }
 
     @Nullable
-    public static ISpoilableItem getSpoilable(ItemStack stack) {
-        return stack.getCapability(GTCapability.CAPABILITY_SPOILABLE_ITEM);
+    public static IMedicalConditionTracker getMedicalConditionTracker(@NotNull Entity entity) {
+        return entity.getCapability(GTCapability.CAPABILITY_MEDICAL_CONDITION_TRACKER, null).resolve().orElse(null);
     }
 }

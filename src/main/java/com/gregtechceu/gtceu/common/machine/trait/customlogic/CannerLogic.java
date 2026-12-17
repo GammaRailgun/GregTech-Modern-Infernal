@@ -5,15 +5,15 @@ import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.capability.recipe.IRecipeCapabilityHolder;
 import com.gregtechceu.gtceu.api.capability.recipe.IRecipeHandler;
 import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeHandlerList;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeHandlerList;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gregtechceu.gtceu.common.data.GTRecipeTypes;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.IFluidHandlerItem;
 
 import com.mojang.datafixers.util.Pair;
 import org.jetbrains.annotations.Nullable;
@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-import static net.neoforged.neoforge.fluids.capability.IFluidHandler.*;
+import static net.minecraftforge.fluids.capability.IFluidHandler.*;
 
 public enum CannerLogic implements GTRecipeType.ICustomRecipeLogic {
 
@@ -60,7 +60,7 @@ public enum CannerLogic implements GTRecipeType.ICustomRecipeLogic {
             for (var itemStack : itemStacks) {
                 var single = itemStack.copyWithCount(1);
                 var copy = itemStack.copyWithCount(1);
-                var fluidHandler = FluidUtil.getFluidHandler(copy).orElse(null);
+                var fluidHandler = FluidUtil.getFluidHandler(copy).resolve().orElse(null);
                 if (fluidHandler == null) continue;
                 // Try to drain first
                 var fluid = fluidHandler.drain(Integer.MAX_VALUE, FluidAction.EXECUTE);
@@ -72,7 +72,7 @@ public enum CannerLogic implements GTRecipeType.ICustomRecipeLogic {
                             .outputFluids(fluid)
                             .duration(Math.max(16, fluid.getAmount() / 64))
                             .EUt(4)
-                            .build();
+                            .buildRawRecipe();
                 }
 
                 for (var fluidStack : fluidStacks) {
@@ -87,7 +87,7 @@ public enum CannerLogic implements GTRecipeType.ICustomRecipeLogic {
                             .outputItems(fluidHandler.getContainer())
                             .duration(Math.max(16, filled / 64))
                             .EUt(4)
-                            .build();
+                            .buildRawRecipe();
                 }
                 validItems.add(Pair.of(copy, fluidHandler));
             }
@@ -103,7 +103,7 @@ public enum CannerLogic implements GTRecipeType.ICustomRecipeLogic {
         for (var itemStack : itemStacks) {
             var single = itemStack.copyWithCount(1);
             var copy = itemStack.copyWithCount(1);
-            var fluidHandler = FluidUtil.getFluidHandler(copy).orElse(null);
+            var fluidHandler = FluidUtil.getFluidHandler(copy).resolve().orElse(null);
             if (fluidHandler == null) continue;
             // Try to drain first
             var fluid = fluidHandler.drain(Integer.MAX_VALUE, FluidAction.EXECUTE);
@@ -115,7 +115,7 @@ public enum CannerLogic implements GTRecipeType.ICustomRecipeLogic {
                         .outputFluids(fluid)
                         .duration(Math.max(16, fluid.getAmount() / 64))
                         .EUt(4)
-                        .build();
+                        .buildRawRecipe();
             }
 
             for (var fluidStack : fluidStacks) {
@@ -130,7 +130,7 @@ public enum CannerLogic implements GTRecipeType.ICustomRecipeLogic {
                         .outputItems(fluidHandler.getContainer())
                         .duration(Math.max(16, filled / 64))
                         .EUt(4)
-                        .build();
+                        .buildRawRecipe();
             }
         }
 
@@ -155,7 +155,7 @@ public enum CannerLogic implements GTRecipeType.ICustomRecipeLogic {
                         .outputItems(fluidHandler.getContainer())
                         .duration(Math.max(16, filled / 64))
                         .EUt(4)
-                        .build();
+                        .buildRawRecipe();
             }
         }
 

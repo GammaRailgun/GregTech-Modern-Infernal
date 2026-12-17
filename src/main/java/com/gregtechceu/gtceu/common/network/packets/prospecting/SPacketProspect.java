@@ -1,24 +1,40 @@
 package com.gregtechceu.gtceu.common.network.packets.prospecting;
 
+import com.gregtechceu.gtceu.common.network.GTNetwork;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.network.NetworkEvent;
 
 import com.google.common.collect.HashBasedTable;
 import com.google.common.collect.Table;
 
 import java.util.Collection;
 
-public abstract class SPacketProspect<T> implements CustomPacketPayload {
+public abstract class SPacketProspect<T> implements GTNetwork.INetPacket {
 
     protected final Table<ResourceKey<Level>, BlockPos, T> data;
 
     protected SPacketProspect() {
         data = HashBasedTable.create();
+    }
+
+    protected SPacketProspect(Table<ResourceKey<Level>, BlockPos, T> data) {
+        this.data = data;
+    }
+
+    protected SPacketProspect(Collection<ResourceKey<Level>> keys, Collection<BlockPos> positions,
+                              Collection<T> prospected) {
+        this();
+        var keyIterator = keys.iterator();
+        var posIterator = positions.iterator();
+        var prospectedIterator = prospected.iterator();
+        while (keyIterator.hasNext()) {
+            data.put(keyIterator.next(), posIterator.next(), prospectedIterator.next());
+        }
     }
 
     protected SPacketProspect(ResourceKey<Level> key, Collection<BlockPos> positions, Collection<T> prospected) {
@@ -35,7 +51,7 @@ public abstract class SPacketProspect<T> implements CustomPacketPayload {
         data.put(key, position, prospected);
     }
 
-    public SPacketProspect(RegistryFriendlyByteBuf buf) {
+    public SPacketProspect(FriendlyByteBuf buf) {
         this();
         var rowCount = buf.readInt();
         for (int i = 0; i < rowCount; i++) {
@@ -49,11 +65,12 @@ public abstract class SPacketProspect<T> implements CustomPacketPayload {
         }
     }
 
-    public abstract void encodeData(RegistryFriendlyByteBuf buf, T data);
+    public abstract void encodeData(FriendlyByteBuf buf, T data);
 
-    public abstract T decodeData(RegistryFriendlyByteBuf buf);
+    public abstract T decodeData(FriendlyByteBuf buf);
 
-    public void encode(RegistryFriendlyByteBuf buf) {
+    @Override
+    public void encode(FriendlyByteBuf buf) {
         buf.writeInt(data.rowKeySet().size());
         data.rowMap().forEach((key, entry) -> {
             buf.writeResourceKey(key);
@@ -65,5 +82,6 @@ public abstract class SPacketProspect<T> implements CustomPacketPayload {
         });
     }
 
-    public abstract void execute(IPayloadContext context);
+    @Override
+    public abstract void execute(NetworkEvent.Context context);
 }

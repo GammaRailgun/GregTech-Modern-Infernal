@@ -1,7 +1,7 @@
 package com.gregtechceu.gtceu.common.recipe.condition;
 
 import com.gregtechceu.gtceu.api.capability.IEnergyContainer;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeCondition;
 import com.gregtechceu.gtceu.api.recipe.condition.RecipeConditionType;
@@ -10,19 +10,18 @@ import com.gregtechceu.gtceu.common.data.GTRecipeConditions;
 import net.minecraft.network.chat.Component;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 @NoArgsConstructor
-public class EUToStartCondition extends RecipeCondition<EUToStartCondition> {
+public class EUToStartCondition extends RecipeCondition {
 
-    // spotless:off
-    public static final MapCodec<EUToStartCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> RecipeCondition.isReverse(instance).and(
-            Codec.LONG.fieldOf("eu_to_start").forGetter(val -> val.euToStart)
-    ).apply(instance, EUToStartCondition::new));
-    // spotless:on
+    public static final Codec<EUToStartCondition> CODEC = RecordCodecBuilder
+            .create(instance -> RecipeCondition.isReverse(instance)
+                    .and(Codec.LONG.fieldOf("eu_to_start").forGetter(val -> val.euToStart))
+                    .apply(instance, EUToStartCondition::new));
+    public static final EUToStartCondition INSTANCE = new EUToStartCondition();
 
     private long euToStart;
 
@@ -36,8 +35,8 @@ public class EUToStartCondition extends RecipeCondition<EUToStartCondition> {
     }
 
     @Override
-    public RecipeConditionType<EUToStartCondition> getType() {
-        return GTRecipeConditions.EU_TO_START.value();
+    public RecipeConditionType<?> getType() {
+        return GTRecipeConditions.EU_TO_START;
     }
 
     @Override
@@ -47,13 +46,12 @@ public class EUToStartCondition extends RecipeCondition<EUToStartCondition> {
 
     @Override
     public boolean testCondition(@NotNull GTRecipe recipe, @NotNull RecipeLogic recipeLogic) {
-        return recipeLogic.getMachine().getAllTraits().stream()
-                .filter(IEnergyContainer.class::isInstance)
+        return recipeLogic.getMachine().getTraits().stream().filter(IEnergyContainer.class::isInstance)
                 .anyMatch(energyContainer -> ((IEnergyContainer) energyContainer).getEnergyCapacity() > euToStart);
     }
 
     @Override
-    public EUToStartCondition createTemplate() {
+    public RecipeCondition createTemplate() {
         return new EUToStartCondition();
     }
 }

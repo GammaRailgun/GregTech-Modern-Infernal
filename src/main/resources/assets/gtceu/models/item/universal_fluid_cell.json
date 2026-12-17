@@ -1,6 +1,6 @@
 {
-  "loader": "neoforge:fluid_container",
-  "parent": "neoforge:item/default",
+  "loader": "forge:fluid_container",
+  "parent": "forge:item/default",
   "textures": {
     "base": "gtceu:item/universal_fluid_cell/base",
     "fluid": "gtceu:item/universal_fluid_cell/overlay"

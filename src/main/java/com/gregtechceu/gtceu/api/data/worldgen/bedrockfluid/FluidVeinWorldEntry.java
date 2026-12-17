@@ -3,41 +3,50 @@ package com.gregtechceu.gtceu.api.data.worldgen.bedrockfluid;
 import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.utils.memoization.GTMemoizer;
+import com.gregtechceu.gtceu.utils.memoization.MemoizedSupplier;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 
 import lombok.Getter;
-import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.function.Supplier;
-
 public class FluidVeinWorldEntry {
 
-    @Setter
-    private Supplier<@Nullable Holder<BedrockFluidDefinition>> definition;
+    private final MemoizedSupplier<BedrockFluidDefinition> vein;
+    @Nullable
+    @Getter
+    private String veinId;
     @Getter
     private int fluidYield;
     @Getter
     private int operationsRemaining;
 
-    public FluidVeinWorldEntry(@Nullable Holder<BedrockFluidDefinition> definition, int fluidYield,
-                               int operationsRemaining) {
-        this.definition = () -> definition;
+    public FluidVeinWorldEntry(@Nullable BedrockFluidDefinition vein, int fluidYield, int operationsRemaining) {
+        this(GTMemoizer.memoize(() -> vein));
+        if (vein != null) {
+            ResourceLocation key = GTRegistries.BEDROCK_FLUID_DEFINITIONS.getKey(vein);
+            if (key != null) {
+                this.veinId = key.toString();
+            }
+        }
         this.fluidYield = fluidYield;
         this.operationsRemaining = operationsRemaining;
     }
 
-    private FluidVeinWorldEntry() {}
+    private FluidVeinWorldEntry(MemoizedSupplier<BedrockFluidDefinition> vein) {
+        this.vein = vein;
+    }
 
     @Nullable
-    public Holder<BedrockFluidDefinition> getDefinition() {
-        return this.definition.get();
+    public BedrockFluidDefinition getVein() {
+        return this.vein.get();
+    }
+
+    @Nullable
+    public BedrockFluidDefinition getDefinition() {
+        return this.vein.get();
     }
 
     @SuppressWarnings("unused")
@@ -54,30 +63,32 @@ public class FluidVeinWorldEntry {
         var tag = new CompoundTag();
         tag.putInt("fluidYield", fluidYield);
         tag.putInt("operationsRemaining", operationsRemaining);
-
-        Holder<BedrockFluidDefinition> def = getDefinition();
-        if (def != null && def.unwrapKey().isPresent()) {
-            tag.putString("vein", def.unwrapKey().get().location().toString());
+        if (veinId != null) {
+            tag.putString("vein", veinId);
         }
         return tag;
     }
 
     @NotNull
-    public static FluidVeinWorldEntry readFromNBT(@NotNull CompoundTag tag, HolderLookup.Provider provider) {
-        FluidVeinWorldEntry info = new FluidVeinWorldEntry();
-        info.fluidYield = tag.getInt("fluidYield");
-        info.operationsRemaining = tag.getInt("operationsRemaining");
+    public static FluidVeinWorldEntry readFromNBT(@NotNull CompoundTag tag) {
+        String veinId;
+        MemoizedSupplier<BedrockFluidDefinition> vein;
 
         if (tag.contains("vein")) {
-            ResourceLocation id = ResourceLocation.parse(tag.getString("vein"));
-            info.setDefinition(GTMemoizer.memoize(() -> {
-                return provider.lookup(GTRegistries.Keys.BEDROCK_FLUID)
-                        .flatMap(reg -> reg.get(ResourceKey.create(GTRegistries.Keys.BEDROCK_FLUID, id)))
-                        .orElse(null);
-            }));
+            veinId = tag.getString("vein");
+            vein = GTMemoizer.memoize(() -> {
+                ResourceLocation key = new ResourceLocation(veinId);
+                return GTRegistries.BEDROCK_FLUID_DEFINITIONS.get(key);
+            });
         } else {
-            info.setDefinition(() -> null);
+            veinId = null;
+            vein = GTMemoizer.memoize(() -> null);
         }
+
+        FluidVeinWorldEntry info = new FluidVeinWorldEntry(vein);
+        info.veinId = veinId;
+        info.fluidYield = tag.getInt("fluidYield");
+        info.operationsRemaining = tag.getInt("operationsRemaining");
         return info;
     }
 }

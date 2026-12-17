@@ -13,24 +13,6 @@
             "top": "gtceu:block/casings/voltage/uiv/top"
           }
         }
-      },
-      "when": {
-        "is_formed": "false"
-      }
-    },
-    {
-      "apply": {
-        "model": {
-          "parent": "gtceu:block/cube/tinted/bottom_top",
-          "textures": {
-            "bottom": "gtceu:block/casings/voltage/uiv/bottom",
-            "side": "gtceu:block/casings/voltage/uiv/side",
-            "top": "gtceu:block/casings/voltage/uiv/top"
-          }
-        }
-      },
-      "when": {
-        "is_formed": "true"
       }
     },
     {

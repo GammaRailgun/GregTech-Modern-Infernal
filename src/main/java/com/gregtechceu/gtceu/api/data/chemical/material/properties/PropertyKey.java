@@ -40,11 +40,9 @@ public class PropertyKey<T extends IMaterialProperty> {
 
     protected T constructDefault() {
         try {
-            return type.getDeclaredConstructor().newInstance();
+            return type.newInstance();
         } catch (Exception e) {
-            if (e instanceof NoSuchMethodException)
-                throw new IllegalStateException("Material property should have a no-args constructor");
-            throw new RuntimeException(e);
+            return null;
         }
     }
 

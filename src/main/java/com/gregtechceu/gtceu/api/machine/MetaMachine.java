@@ -1,165 +1,228 @@
 package com.gregtechceu.gtceu.api.machine;
 
-import com.gregtechceu.gtceu.api.GTValues;
+import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.block.MetaMachineBlock;
 import com.gregtechceu.gtceu.api.block.property.GTBlockStateProperties;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
-import com.gregtechceu.gtceu.api.blockentity.ICopyable;
-import com.gregtechceu.gtceu.api.blockentity.IGregtechBlockEntity;
 import com.gregtechceu.gtceu.api.blockentity.IPaintable;
+import com.gregtechceu.gtceu.api.blockentity.ITickSubscription;
 import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
 import com.gregtechceu.gtceu.api.capability.IControllable;
+import com.gregtechceu.gtceu.api.capability.ICoverable;
+import com.gregtechceu.gtceu.api.capability.IToolable;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.cover.CoverBehavior;
 import com.gregtechceu.gtceu.api.data.RotationState;
-import com.gregtechceu.gtceu.api.item.spoilage.BlockSpoilTicker;
-import com.gregtechceu.gtceu.api.item.spoilage.SpoilUtils;
+import com.gregtechceu.gtceu.api.gui.GuiTextures;
+import com.gregtechceu.gtceu.api.gui.fancy.IFancyTooltip;
 import com.gregtechceu.gtceu.api.item.tool.GTToolType;
 import com.gregtechceu.gtceu.api.item.tool.IToolGridHighlight;
-import com.gregtechceu.gtceu.api.item.tool.ToolHelper;
 import com.gregtechceu.gtceu.api.machine.feature.*;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.property.GTMachineModelProperties;
 import com.gregtechceu.gtceu.api.machine.trait.MachineTrait;
-import com.gregtechceu.gtceu.api.machine.trait.MachineTraitHolder;
-import com.gregtechceu.gtceu.api.machine.trait.feature.IFrontFacingTrait;
-import com.gregtechceu.gtceu.api.machine.trait.feature.IInteractionTrait;
-import com.gregtechceu.gtceu.api.machine.trait.feature.IRedstoneSignalTrait;
-import com.gregtechceu.gtceu.api.machine.trait.feature.IRenderingTrait;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableItemStackHandler;
-import com.gregtechceu.gtceu.api.misc.*;
-import com.gregtechceu.gtceu.api.multiblock.util.RelativeDirection;
-import com.gregtechceu.gtceu.api.sync_system.SyncDataHolder;
-import com.gregtechceu.gtceu.api.sync_system.annotations.RerenderOnChanged;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
-import com.gregtechceu.gtceu.api.sync_system.managed.ManagedSyncBlockEntity;
+import com.gregtechceu.gtceu.api.misc.IOFilteredInvWrapper;
+import com.gregtechceu.gtceu.api.misc.IOFluidHandlerList;
+import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection;
 import com.gregtechceu.gtceu.api.transfer.fluid.IFluidHandlerModifiable;
 import com.gregtechceu.gtceu.client.model.machine.MachineRenderState;
+import com.gregtechceu.gtceu.client.util.ModelUtils;
 import com.gregtechceu.gtceu.common.cover.FluidFilterCover;
 import com.gregtechceu.gtceu.common.cover.ItemFilterCover;
-import com.gregtechceu.gtceu.common.cover.data.ManualIOMode;
-import com.gregtechceu.gtceu.common.data.item.GTItemAbilities;
-import com.gregtechceu.gtceu.common.item.behavior.MachineConfigCopyBehaviour;
+import com.gregtechceu.gtceu.common.item.tool.behavior.ToolModeSwitchBehavior;
 import com.gregtechceu.gtceu.common.machine.owner.MachineOwner;
 import com.gregtechceu.gtceu.common.machine.owner.PlayerOwner;
-import com.gregtechceu.gtceu.common.machine.trait.AutoOutputTrait;
-import com.gregtechceu.gtceu.common.machine.trait.ProgrammableCircuitSlotTrait;
-import com.gregtechceu.gtceu.common.mui.GTGuiTextures;
-import com.gregtechceu.gtceu.utils.ExtendedUseOnContext;
-import com.gregtechceu.gtceu.utils.GTStringUtils;
-import com.gregtechceu.gtceu.utils.GTUtil;
+
+import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
+import com.lowdragmc.lowdraglib.syncdata.IEnhancedManaged;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.annotation.RequireRerender;
+import com.lowdragmc.lowdraglib.syncdata.field.FieldManagedStorage;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+import com.lowdragmc.lowdraglib.utils.DummyWorld;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.TickTask;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import net.neoforged.neoforge.common.extensions.IBlockExtension;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.items.IItemHandlerModifiable;
 
-import brachy.modularui.drawable.UITexture;
 import com.mojang.datafixers.util.Pair;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
-import org.jetbrains.annotations.*;
+import org.jetbrains.annotations.MustBeInvokedByOverriders;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+import static com.gregtechceu.gtceu.api.item.tool.ToolHelper.getBehaviorsTag;
+
 /**
- * The base BlockEntity for all GT machines.
+ * an abstract layer of gregtech machine.
+ * Because I have to implement BlockEntities for both fabric and forge platform.
+ * All fundamental features will be implemented here.
+ * To add additional features, you can see {@link IMachineFeature}
  */
-public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBlockEntity, IToolGridHighlight,
-                         IPaintable, IMachineFeature, ICopyable {
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
+public class MetaMachine implements IEnhancedManaged, IToolable, ITickSubscription, IToolGridHighlight,
+                         IFancyTooltip, IPaintable, IRedstoneSignalMachine {
 
-    private static final int MIN_OFFSET_BOUND = 20;
-
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(MetaMachine.class);
     @Getter
-    protected final SyncDataHolder syncDataHolder = new SyncDataHolder(this);
-
+    private final FieldManagedStorage syncStorage = new FieldManagedStorage(this);
+    @Setter
     @Getter
-    @SaveField
-    @SyncToClient
+    @Persisted
+    @DescSynced
     @Nullable
     private UUID ownerUUID;
-
     @Getter
-    @SyncToClient
-    @SaveField(nbtKey = "cover")
+    public final IMachineBlockEntity holder;
+    @Getter
+    @DescSynced
+    @Persisted(key = "cover")
     protected final MachineCoverContainer coverContainer;
-
     @Getter
-    @SaveField
-    @SyncToClient
-    @RerenderOnChanged
+    @Persisted
+    @DescSynced
+    @RequireRerender
     private int paintingColor = -1;
-
     @Getter
-    @SaveField
-    @SyncToClient
-    @RerenderOnChanged
-    private MachineRenderState renderState;
-
-    @Getter(value = AccessLevel.PROTECTED)
-    @Setter(value = AccessLevel.PROTECTED)
-    private long offset = GTValues.RNG.nextInt(MIN_OFFSET_BOUND);
-
-    @Getter
-    @SaveField
-    @SyncToClient
-    protected final MachineTraitHolder traitHolder;
-
+    protected final List<MachineTrait> traits;
     private final List<TickableSubscription> serverTicks;
     private final List<TickableSubscription> waitingToAdd;
 
-    public MetaMachine(BlockEntityCreationInfo info) {
-        super(info);
-        this.renderState = getDefinition().defaultRenderState();
-        this.traitHolder = new MachineTraitHolder(this);
-        this.coverContainer = attachTrait(new MachineCoverContainer(this));
+    public MetaMachine(IMachineBlockEntity holder) {
+        this.holder = holder;
+        this.coverContainer = new MachineCoverContainer(this);
+        this.traits = new ArrayList<>();
         this.serverTicks = new ArrayList<>();
         this.waitingToAdd = new ArrayList<>();
+        // bind sync storage
+        if (holder.getRootStorage() != null) {
+            this.holder.getRootStorage().attach(getSyncStorage());
+        }
     }
 
     //////////////////////////////////////
-    // ***** Machine Lifecycle ******//
+    // ***** Initialization ******//
     //////////////////////////////////////
 
-    /**
-     * Called when this machine is loaded.<br>
-     * On the server side, the entire world may not be loaded when this method is called.<br>
-     * On the client side, this method is called before this machine's data has been received.<br>
-     * To schedule code to run on the first full world tick, see {@link #scheduleForNextServerTick(Runnable)}
-     */
-    @MustBeInvokedByOverriders
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    @Override
+    public void onChanged() {
+        var level = getLevel();
+        if (level != null && !level.isClientSide && level.getServer() != null) {
+            level.getServer().execute(this::markDirty);
+        }
+    }
+
+    public @Nullable Level getLevel() {
+        return holder.level();
+    }
+
+    public BlockPos getPos() {
+        return holder.pos();
+    }
+
+    public BlockState getBlockState() {
+        return holder.getSelf().getBlockState();
+    }
+
+    public boolean isRemote() {
+        return getLevel() == null ? GTCEu.isClientThread() : getLevel().isClientSide;
+    }
+
+    public void notifyBlockUpdate() {
+        holder.notifyBlockUpdate();
+    }
+
+    @Override
+    public void scheduleRenderUpdate() {
+        holder.scheduleRenderUpdate();
+    }
+
+    public void scheduleNeighborShapeUpdate() {
+        Level level = getLevel();
+        BlockPos pos = getPos();
+
+        if (level == null || pos == null)
+            return;
+
+        level.getBlockState(pos).updateNeighbourShapes(level, pos, Block.UPDATE_ALL);
+    }
+
+    public void setPaintingColor(int color) {
+        if (color == this.paintingColor) return;
+
+        this.paintingColor = color;
+        this.onPaintingColorChanged(color);
+
+        MachineRenderState renderState = getRenderState();
+        if (renderState.hasProperty(GTMachineModelProperties.IS_PAINTED)) {
+            setRenderState(renderState.setValue(GTMachineModelProperties.IS_PAINTED, this.isPainted()));
+        }
+    }
+
+    public void onPaintingColorChanged(int color) {}
+
+    public long getOffsetTimer() {
+        return holder.getOffsetTimer();
+    }
+
+    public void markDirty() {
+        holder.getSelf().setChanged();
+    }
+
+    public boolean isInValid() {
+        return holder.getSelf().isRemoved();
+    }
+
+    public void onUnload() {
+        traits.forEach(MachineTrait::onMachineUnLoad);
+        coverContainer.onUnload();
+        for (TickableSubscription serverTick : serverTicks) {
+            serverTick.unsubscribe();
+        }
+        serverTicks.clear();
+    }
+
     public void onLoad() {
-        getTraitHolder().machineLoaded();
-        getAllTraits().forEach(MachineTrait::onMachineLoad);
+        traits.forEach(MachineTrait::onMachineLoad);
+        coverContainer.onLoad();
 
         // update the painted model property if the machine is painted
         MachineRenderState renderState = getRenderState();
@@ -167,76 +230,25 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
                 this.isPainted() != renderState.getValue(GTMachineModelProperties.IS_PAINTED)) {
             setRenderState(renderState.setValue(GTMachineModelProperties.IS_PAINTED, this.isPainted()));
         }
+    }
 
-        // Force model data refresh on client when BlockEntity finishes loading,
-        // in case the chunk was rendered before this BlockEntity was available
-        if (isRemote()) {
-            scheduleRenderUpdate();
+    /**
+     * Use for data not able to be saved with the SyncData system, like optional mod compatiblity in internal machines.
+     * 
+     * @param tag     the CompoundTag to load data from
+     * @param forDrop if the save is done for dropping the machine as an item.
+     */
+    public void saveCustomPersistedData(@NotNull CompoundTag tag, boolean forDrop) {
+        for (MachineTrait trait : this.getTraits()) {
+            trait.saveCustomPersistedData(tag, forDrop);
         }
     }
 
-    /**
-     * Schedules a callback to be executed on the next server tick. Only works on the server-side. <br>
-     * Should be called from methods such as {@link #onLoad()}, when the world may not be fully loaded.
-     *
-     * @param runnable The callback to execute
-     */
-    public final void scheduleForNextServerTick(Runnable runnable) {
-        if (getLevel() instanceof ServerLevel serverLevel) {
-            serverLevel.getServer().tell(new TickTask(0, runnable));
+    public void loadCustomPersistedData(@NotNull CompoundTag tag) {
+        for (MachineTrait trait : this.getTraits()) {
+            trait.loadCustomPersistedData(tag);
         }
     }
-
-    @Override
-    public final void setRemoved() {
-        super.setRemoved();
-        onUnload();
-    }
-
-    /**
-     * Called when this machine is about to be unloaded.
-     */
-    @MustBeInvokedByOverriders
-    public void onUnload() {
-        getAllTraits().forEach(MachineTrait::onMachineUnload);
-
-        for (TickableSubscription serverTick : serverTicks) {
-            serverTick.unsubscribe();
-        }
-        serverTicks.clear();
-    }
-
-    /**
-     * Called when this machine is destroyed.
-     */
-    public void onMachineDestroyed() {
-        getAllTraits().forEach(MachineTrait::onMachineDestroyed);
-    }
-
-    /**
-     * Called to modify the drops returned when this block is destroyed
-     *
-     * @param drops A modifiable list of drops.
-     */
-    public void modifyDrops(List<ItemStack> drops) {}
-
-    public void saveToItem(ItemStack stack, HolderLookup.Provider registries) {
-        stack.applyComponents(this.collectComponents());
-    }
-
-    /**
-     * Applies item stack component data when this machine is placed.
-     *
-     * @param componentInput Component Input
-     */
-    protected void applyImplicitComponents(DataComponentInput componentInput) {}
-
-    /**
-     * Saves this machine's data to item stack components.
-     *
-     * @param components Component Builder
-     */
-    public void collectImplicitComponents(DataComponentMap.Builder components) {}
 
     //////////////////////////////////////
     // ***** Tickable Manager ****//
@@ -252,6 +264,10 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
             var subscription = new TickableSubscription(runnable);
             waitingToAdd.add(subscription);
             return subscription;
+        } else if (getLevel() instanceof DummyWorld) {
+            var subscription = new TickableSubscription(runnable);
+            waitingToAdd.add(subscription);
+            return subscription;
         }
         return null;
     }
@@ -262,17 +278,22 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
         }
     }
 
-    @ApiStatus.Internal
     public final void serverTick() {
-        super.serverTick();
         executeTick();
     }
 
-    /**
-     * Called every tick on the client side.
-     */
+    public boolean isFirstDummyWorldTick = true;
+
     @OnlyIn(Dist.CLIENT)
-    public void clientTick() {}
+    public void clientTick() {
+        if (getLevel() instanceof DummyWorld) {
+            if (isFirstDummyWorldTick) {
+                isFirstDummyWorldTick = false;
+                onLoad();
+            }
+            executeTick();
+        }
+    }
 
     private void executeTick() {
         if (!waitingToAdd.isEmpty()) {
@@ -285,313 +306,179 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
             if (tickable.isStillSubscribed()) {
                 tickable.run();
             }
-            if (isRemoved()) break;
+            if (isInValid()) break;
             if (!tickable.isStillSubscribed()) {
                 iter.remove();
             }
         }
-
-        if (getOffsetTimer() % BlockSpoilTicker.UPDATE_FREQUENCY != 0) return;
-        getTraits(NotifiableItemStackHandler.class).forEach(v -> {
-            SpoilUtils.updateBlockItemHandler(v, getLevel(), getBlockPos());
-        });
-    }
-
-    //////////////////////////////////////
-    // ******* Machine Traits *******//
-    //////////////////////////////////////
-
-    /**
-     * @return An unmodifiable list of all traits attached to this machine.
-     */
-    public @Unmodifiable List<MachineTrait> getAllTraits() {
-        return traitHolder.getAllTraits();
-    }
-
-    /**
-     * Attaches a trait to this machine, with the default trait callback priority of 1.
-     *
-     * @param trait The trait to attach
-     * @return The attached trait
-     */
-    public <T extends MachineTrait> T attachTrait(T trait) {
-        return traitHolder.attachTrait(trait);
-    }
-
-    /**
-     * Attaches a trait to this machine.
-     *
-     * @param trait            The trait to attach
-     * @param callbackPriority The trait's callback priority. Traits with a higher priority will have their events fired
-     *                         first, which may prevent traits with a lower priority from handling some events.
-     * @return The attached trait
-     */
-    public <T extends MachineTrait> T attachTrait(T trait, int callbackPriority) {
-        return traitHolder.attachTrait(trait, callbackPriority);
-    }
-
-    /**
-     * Registers a trait with data to be saved or synced to the client.
-     * Do not register a persistent trait and also store that trait as a syncable machine field, otherwise the trait
-     * data will be duplicated. Use only one sync method.<br>
-     * Note: Persistent traits must be attached before data load, or they will not be loaded correctly.
-     *
-     * @param traitName Unique identifier for this trait.
-     * @param trait     The trait to register
-     */
-    public MetaMachine attachPersistentTrait(String traitName, MachineTrait trait) {
-        traitHolder.attachPersistentTrait(traitName, trait);
-        return this;
-    }
-
-    /**
-     * Registers a trait with data to be saved or synced to the client.
-     * Do not register a persistent trait and also store that trait as a syncable machine field, otherwise the trait
-     * data will be duplicated. Use only one sync method.<br>
-     * Note: Persistent traits must be attached before data load, or they will not be loaded correctly.
-     *
-     * @param traitName        Unique identifier for this trait.
-     * @param callbackPriority The trait's callback priority. Traits with a higher priority will have their events fired
-     *                         first, which may prevent traits with a lower priority from handling some events.
-     * @param trait            The trait to register
-     */
-    public MetaMachine attachPersistentTrait(String traitName, MachineTrait trait, int callbackPriority) {
-        traitHolder.attachPersistentTrait(traitName, trait, callbackPriority);
-        return this;
-    }
-
-    /**
-     * Gets a trait registered by {@code registerPersistentTrait}.
-     *
-     * @param traitName The unique identifier for the trait.
-     * @return The trait, or null if not present.
-     */
-    public @Nullable <T extends MachineTrait> T getPersistentTrait(String traitName) {
-        return traitHolder.getPersistentTrait(traitName);
-    }
-
-    /**
-     * Gets the first trait (trait with highest priority) with the specified class.
-     * Also includes traits that are a subtype of the specified class.
-     *
-     * @param type The trait class to get
-     * @return The trait, or null if no traits of the given type are present.
-     */
-    public <T extends MachineTrait> @Nullable T getTrait(Class<T> type) {
-        return traitHolder.getTrait(type);
-    }
-
-    /**
-     * Gets the first trait (trait with highest priority) with the specified class.
-     * Also includes traits that are a subtype of the specified class.
-     *
-     * @param type The trait class to get
-     * @return An optional result containing the trait if present.
-     */
-    public <T extends MachineTrait> Optional<T> getTraitOptional(Class<T> type) {
-        return Optional.ofNullable(getTrait(type));
-    }
-
-    /**
-     * Gets the first trait (trait with the highest priority) with the specified class.<br>
-     * Also includes traits that are a subtype of the specified class.<br>
-     * Throws if no trait is present.
-     * 
-     * @param type The trait class to get
-     * @return The trait
-     */
-    public <T extends MachineTrait> T getTraitOrThrow(Class<T> type) {
-        T trait = getTrait(type);
-        if (trait == null) throw new NoSuchElementException("No trait present");
-        return trait;
-    }
-
-    /**
-     * Get all traits with the specified class.<br>
-     * Also includes traits that are a subtype of the specified class.
-     *
-     * @param type The trait class to get
-     * @return An unmodifiable list containing all traits of the specified class.
-     */
-    public <T extends MachineTrait> @Unmodifiable List<T> getTraits(Class<T> type) {
-        return traitHolder.getTraits(type);
     }
 
     //////////////////////////////////////
     // ******* Interaction *******//
     //////////////////////////////////////
-
     /**
-     * Called when a player clicks this machine with a GT tool
+     * Called when a player clicks this meta tile entity with a tool
      *
-     * @param context The context of this interaction.
-     * @return A pair containing the type of the tool (if the interaction was successful), and the result of the
-     *         interaction.
-     *         {@link InteractionResult#sidedSuccess(boolean)} will play the tool sound (based on the first element of
-     *         the pair) and consume
-     *         durability.
+     * @return SUCCESS / CONSUME (will damage tool) / FAIL if something happened, so tools will get damaged and
+     *         animations will be played
      */
-    public final Pair<@Nullable GTToolType, InteractionResult> onToolClick(ExtendedUseOnContext context) {
+    @Override
+    public final Pair<GTToolType, InteractionResult> onToolClick(Set<@NotNull GTToolType> toolType, ItemStack itemStack,
+                                                                 UseOnContext context) {
         // the side hit from the machine grid
-        var player = context.getPlayer();
-        if (player == null) return Pair.of(null, InteractionResult.PASS);
+        var playerIn = context.getPlayer();
+        if (playerIn == null) return Pair.of(null, InteractionResult.PASS);
 
-        var toolType = context.getToolType();
+        var hand = context.getHand();
+        var hitResult = new BlockHitResult(context.getClickLocation(), context.getClickedFace(),
+                context.getClickedPos(), false);
+        Direction gridSide = ICoverable.determineGridSideHit(hitResult);
+        CoverBehavior coverBehavior = gridSide == null ? null : coverContainer.getCoverAtSide(gridSide);
+        if (gridSide == null) gridSide = hitResult.getDirection();
 
-        Pair<@Nullable GTToolType, InteractionResult> result = null;
-
-        // Prioritize covers
-        CoverBehavior cover = getCoverContainer().getCoverAtSide(context.getGridSide());
-        if (cover != null) {
-            result = cover.onToolClick(context);
-            if (result.getSecond() != InteractionResult.PASS) return result;
-
-            if (toolType.contains(GTToolType.CROWBAR)) {
-                getCoverContainer().removeCover(context.getGridSide(), player);
-                return Pair.of(GTToolType.CROWBAR, InteractionResult.sidedSuccess(isRemote()));
+        // Prioritize covers where they apply (Screwdriver, Soft Mallet)
+        if (toolType.isEmpty() && playerIn.isShiftKeyDown()) {
+            if (coverBehavior != null) {
+                return Pair.of(null, coverBehavior.onScrewdriverClick(playerIn, hand, hitResult));
             }
         }
-
         if (toolType.contains(GTToolType.SCREWDRIVER)) {
-            result = Pair.of(GTToolType.SCREWDRIVER, onScrewdriverClick(context));
+            if (coverBehavior != null) {
+                return Pair.of(GTToolType.SCREWDRIVER, coverBehavior.onScrewdriverClick(playerIn, hand, hitResult));
+            } else return Pair.of(GTToolType.SCREWDRIVER, onScrewdriverClick(playerIn, hand, gridSide, hitResult));
         } else if (toolType.contains(GTToolType.SOFT_MALLET)) {
-            result = Pair.of(GTToolType.SOFT_MALLET, onSoftMalletClick(context));
+            if (coverBehavior != null) {
+                return Pair.of(GTToolType.SOFT_MALLET, coverBehavior.onSoftMalletClick(playerIn, hand, hitResult));
+            } else return Pair.of(GTToolType.SOFT_MALLET, onSoftMalletClick(playerIn, hand, gridSide, hitResult));
         } else if (toolType.contains(GTToolType.WRENCH)) {
-            result = Pair.of(GTToolType.WRENCH, onWrenchClick(context));
+            return Pair.of(GTToolType.WRENCH, onWrenchClick(playerIn, hand, gridSide, hitResult));
         } else if (toolType.contains(GTToolType.CROWBAR)) {
-            result = Pair.of(GTToolType.CROWBAR, onCrowbarClick(context));
+            if (coverBehavior != null) {
+                if (!isRemote()) {
+                    getCoverContainer().removeCover(gridSide, playerIn);
+                }
+                return Pair.of(GTToolType.CROWBAR, InteractionResult.CONSUME);
+            }
+            return Pair.of(GTToolType.CROWBAR, onCrowbarClick(playerIn, hand, gridSide, hitResult));
         } else if (toolType.contains(GTToolType.HARD_HAMMER)) {
-            result = Pair.of(GTToolType.HARD_HAMMER, onHardHammerClick(context));
+            return Pair.of(GTToolType.HARD_HAMMER, onHardHammerClick(playerIn, hand, gridSide, hitResult));
         }
-
-        if (result != null && result.getSecond() != InteractionResult.PASS) return result;
-
-        for (var trait : getTraitHolder().getTraitsByInterface(IInteractionTrait.class)) {
-            var r = trait.onToolClick(context);
-            if (r.getSecond() != InteractionResult.PASS) return r;
-        }
-
-        return result != null ? result : Pair.of(null, InteractionResult.PASS);
+        return Pair.of(null, InteractionResult.PASS);
     }
 
-    protected InteractionResult onHardHammerClick(ExtendedUseOnContext context) {
-        if (!context.getItemInHand().canPerformAction(GTItemAbilities.HAMMER_MUTE)) {
-            return InteractionResult.PASS;
-        }
+    protected InteractionResult onHardHammerClick(Player playerIn, InteractionHand hand, Direction gridSide,
+                                                  BlockHitResult hitResult) {
         if (this instanceof IMufflableMachine mufflableMachine) {
             if (!isRemote()) {
                 mufflableMachine.setMuffled(!mufflableMachine.isMuffled());
-                context.getPlayer().sendSystemMessage(Component.translatable(mufflableMachine.isMuffled() ?
+                playerIn.sendSystemMessage(Component.translatable(mufflableMachine.isMuffled() ?
                         "gtceu.machine.muffle.on" : "gtceu.machine.muffle.off"));
             }
-            return InteractionResult.sidedSuccess(isRemote());
+            return InteractionResult.sidedSuccess(playerIn.level().isClientSide);
         }
         return InteractionResult.PASS;
     }
 
-    @SuppressWarnings("unused")
-    protected InteractionResult onCrowbarClick(ExtendedUseOnContext context) {
+    protected InteractionResult onCrowbarClick(Player playerIn, InteractionHand hand, Direction gridSide,
+                                               BlockHitResult hitResult) {
         return InteractionResult.PASS;
     }
 
-    protected InteractionResult onWrenchClick(ExtendedUseOnContext context) {
-        var player = context.getPlayer();
-        var gridSide = context.getGridSide();
+    protected InteractionResult onWrenchClick(Player playerIn, InteractionHand hand, Direction gridSide,
+                                              BlockHitResult hitResult) {
         if (gridSide == getFrontFacing() && allowExtendedFacing()) {
-            Direction newUpwards = GTUtil.cross(getFrontFacing(), getUpwardsFacing());
-            setUpwardsFacing(player.isShiftKeyDown() ? newUpwards : newUpwards.getOpposite());
+            setUpwardsFacing(playerIn.isShiftKeyDown() ? getUpwardsFacing().getCounterClockWise() :
+                    getUpwardsFacing().getClockWise());
             return InteractionResult.sidedSuccess(isRemote());
         }
-        if (player.isShiftKeyDown()) {
+        if (playerIn.isShiftKeyDown()) {
             if (gridSide == getFrontFacing() || !isFacingValid(gridSide)) {
                 return InteractionResult.FAIL;
             }
             setFrontFacing(gridSide);
-            return InteractionResult.sidedSuccess(isRemote());
-        }
-        return InteractionResult.PASS;
-    }
+        } else {
+            var itemStack = playerIn.getItemInHand(hand);
+            var tagCompound = getBehaviorsTag(itemStack);
+            ToolModeSwitchBehavior.WrenchModeType type = ToolModeSwitchBehavior.WrenchModeType.values()[tagCompound
+                    .getByte("Mode")];
 
-    protected InteractionResult onSoftMalletClick(ExtendedUseOnContext context) {
-        var controllable = GTCapabilityHelper.getControllable(getLevel(), getBlockPos(), context.getGridSide());
-        if (controllable == null) return InteractionResult.PASS;
-        if (!context.getItemInHand().canPerformAction(GTItemAbilities.MALLET_PAUSE)) {
-            return InteractionResult.PASS;
-        }
-        if (!isRemote()) {
-            controllable.setWorkingEnabled(!controllable.isWorkingEnabled());
-            context.getPlayer().sendSystemMessage(Component.translatable(controllable.isWorkingEnabled() ?
-                    "behaviour.soft_hammer.enabled" : "behaviour.soft_hammer.disabled_cycle"));
-        }
-        return InteractionResult.sidedSuccess(getLevel().isClientSide);
-    }
-
-    protected InteractionResult onScrewdriverClick(ExtendedUseOnContext context) {
-        if (isRemote()) return InteractionResult.SUCCESS;
-        return InteractionResult.PASS;
-    }
-
-    /**
-     * Called when a machine is right clicked with an item.
-     *
-     * @param context The context which this interaction is being performed from.
-     * @return The result of this interaction callback.
-     */
-    public InteractionResult onUseWithItem(ExtendedUseOnContext context) {
-        var types = context.getToolType();
-        var itemStack = context.getItemInHand();
-        var player = context.getPlayer();
-        if (!types.isEmpty() && ToolHelper.canUse(itemStack) || types.isEmpty() && player.isShiftKeyDown()) {
-            var result = onToolClick(context);
-            if (result.getSecond() == InteractionResult.CONSUME && player instanceof ServerPlayer serverPlayer) {
-                ToolHelper.playToolSound(result.getFirst(), serverPlayer);
-
-                if (!serverPlayer.isCreative()) {
-                    ToolHelper.damageItem(itemStack, serverPlayer, 1);
+            if (type.isItem()) {
+                if (this instanceof IAutoOutputItem autoOutputItem &&
+                        (!hasFrontFacing() || gridSide != getFrontFacing())) {
+                    autoOutputItem.setOutputFacingItems(gridSide);
                 }
             }
-            if (result.getSecond() != InteractionResult.PASS) return result.getSecond();
-        }
-        return InteractionResult.PASS;
-    }
-
-    /**
-     * Called when a machine is right clicked without an item, or if this machine was clicked with an item but no
-     * item-specific interaction was performed.
-     *
-     * @param context The context which this interaction is being performed from.
-     * @return The result of this interaction callback.
-     */
-    public InteractionResult onUse(ExtendedUseOnContext context) {
-        if (context.getPlayer().isShiftKeyDown()) {
-            var cover = coverContainer.getCoverAtSide(context.getGridSide());
-            if (cover != null) {
-                var result = cover.onScrewdriverClick(context);
-                if (result != InteractionResult.PASS) return result;
+            if (type.isFluid()) {
+                if (this instanceof IAutoOutputFluid autoOutputFluid &&
+                        (!hasFrontFacing() || gridSide != getFrontFacing())) {
+                    autoOutputFluid.setOutputFacingFluids(gridSide);
+                }
             }
         }
-
-        for (var trait : getTraitHolder().getTraitsByInterface(IInteractionTrait.class)) {
-            InteractionResult result = trait.onUse(context);
-            if (result != InteractionResult.PASS) return result;
-        }
-
-        return InteractionResult.PASS;
+        return InteractionResult.sidedSuccess(isRemote());
     }
 
-    /**
-     * Called when a machine is left clicked.
-     *
-     * @param player Player that clicked
-     * @param hand   Player hand
-     * @param face   Clicked face
-     * @return true to cancel the click event, false to continue processing
-     */
-    public boolean onLeftClick(Player player, InteractionHand hand, @Nullable Direction face) {
-        for (var trait : getTraitHolder().getTraitsByInterface(IInteractionTrait.class)) {
-            if (trait.onLeftClick(player, hand, face)) return true;
+    protected InteractionResult onSoftMalletClick(Player playerIn, InteractionHand hand, Direction gridSide,
+                                                  BlockHitResult hitResult) {
+        var controllable = GTCapabilityHelper.getControllable(getLevel(), getPos(), gridSide);
+        if (controllable == null) return InteractionResult.PASS;
+        if (!isRemote()) {
+            controllable.setWorkingEnabled(!controllable.isWorkingEnabled());
+            playerIn.sendSystemMessage(Component.translatable(controllable.isWorkingEnabled() ?
+                    "behaviour.soft_hammer.enabled" : "behaviour.soft_hammer.disabled_cycle"));
         }
-        return false;
+        return InteractionResult.sidedSuccess(playerIn.level().isClientSide);
+    }
+
+    protected InteractionResult onScrewdriverClick(Player playerIn, InteractionHand hand, Direction gridSide,
+                                                   BlockHitResult hitResult) {
+        if (isRemote()) return InteractionResult.SUCCESS;
+        if (playerIn.isShiftKeyDown()) {
+            boolean changed = false;
+            if (this instanceof IAutoOutputItem autoOutputItem) {
+                if (autoOutputItem.getOutputFacingItems() == gridSide) {
+                    autoOutputItem.setAllowInputFromOutputSideItems(!autoOutputItem.isAllowInputFromOutputSideItems());
+                    playerIn.displayClientMessage(Component
+                            .translatable("gtceu.machine.basic.input_from_output_side." +
+                                    (autoOutputItem.isAllowInputFromOutputSideItems() ? "allow" : "disallow"))
+                            .append(Component.translatable("gtceu.creative.chest.item")), true);
+                    changed = true;
+                }
+            }
+            if (this instanceof IAutoOutputFluid autoOutputFluid) {
+                if (autoOutputFluid.getOutputFacingFluids() == gridSide) {
+                    autoOutputFluid
+                            .setAllowInputFromOutputSideFluids(!autoOutputFluid.isAllowInputFromOutputSideFluids());
+                    playerIn.displayClientMessage(Component
+                            .translatable("gtceu.machine.basic.input_from_output_side." +
+                                    (autoOutputFluid.isAllowInputFromOutputSideFluids() ? "allow" : "disallow"))
+                            .append(Component.translatable("gtceu.creative.tank.fluid")), true);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                return InteractionResult.sidedSuccess(playerIn.level().isClientSide);
+            }
+        } else {
+            boolean changed = false;
+            if (this instanceof IAutoOutputItem autoOutputItem) {
+                if (autoOutputItem.getOutputFacingItems() == gridSide) {
+                    autoOutputItem.setAutoOutputItems(!autoOutputItem.isAutoOutputItems());
+                    changed = true;
+                }
+            }
+            if (this instanceof IAutoOutputFluid autoOutputFluid) {
+                if (autoOutputFluid.getOutputFacingFluids() == gridSide) {
+                    autoOutputFluid.setAutoOutputFluids(!autoOutputFluid.isAutoOutputFluids());
+                    changed = true;
+
+                }
+            }
+            if (changed) {
+                return InteractionResult.sidedSuccess(playerIn.level().isClientSide);
+            }
+        }
+        return InteractionResult.PASS;
     }
 
     //////////////////////////////////////
@@ -600,108 +487,69 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
 
     @Nullable
     public static MetaMachine getMachine(BlockGetter level, BlockPos pos) {
-        if (level.getBlockEntity(pos) instanceof MetaMachine m) {
-            return m;
+        if (level.getBlockEntity(pos) instanceof IMachineBlockEntity machineBlockEntity) {
+            return machineBlockEntity.getMetaMachine();
         }
         return null;
     }
 
-    public @UnknownNullability Level getLevel() {
-        return super.getLevel();
+    /**
+     * All traits should be initialized while MetaMachine is creating. you cannot add them on the fly.
+     */
+    public void attachTraits(MachineTrait trait) {
+        traits.add(trait);
     }
 
-    @ApiStatus.Internal
-    public void setOwnerUUID(UUID uuid) {
-        ownerUUID = uuid;
-        syncDataHolder.markClientSyncFieldDirty("ownerUUID");
-    }
-
-    @Override
-    public boolean triggerEvent(int id, int para) {
-        if (id == 1) { // chunk re render
-            if (level != null && level.isClientSide) {
-                scheduleRenderUpdate();
+    public void clearInventory(IItemHandlerModifiable inventory) {
+        for (int i = 0; i < inventory.getSlots(); i++) {
+            ItemStack stackInSlot = inventory.getStackInSlot(i);
+            if (!stackInSlot.isEmpty()) {
+                inventory.setStackInSlot(i, ItemStack.EMPTY);
+                Block.popResource(getLevel(), getPos(), stackInSlot);
             }
-            return true;
         }
-        return false;
-    }
-
-    public void setRenderState(MachineRenderState renderState) {
-        this.renderState = renderState;
-        if (level != null && !level.isClientSide) {
-            syncDataHolder.markClientSyncFieldDirty("renderState");
-        }
-        scheduleRenderUpdate();
-    }
-
-    public void setPaintingColor(int color) {
-        if (color == this.paintingColor) return;
-
-        this.paintingColor = color;
-        syncDataHolder.markClientSyncFieldDirty("paintingColor");
-        this.onPaintingColorChanged(color);
-
-        MachineRenderState renderState = getRenderState();
-        if (renderState.hasProperty(GTMachineModelProperties.IS_PAINTED)) {
-            setRenderState(renderState.setValue(GTMachineModelProperties.IS_PAINTED, this.isPainted()));
-        }
-    }
-
-    public void onPaintingColorChanged(int color) {}
-
-    public void setOffsetBound(int offsetBound) {
-        var bound = Math.max(offsetBound, MIN_OFFSET_BOUND);
-        offset = GTValues.RNG.nextInt(bound);
     }
 
     @Override
     public boolean shouldRenderGrid(Player player, BlockPos pos, BlockState state, ItemStack held,
                                     Set<GTToolType> toolTypes) {
-        if (toolTypes.contains(GTToolType.WRENCH) || held.canPerformAction(GTItemAbilities.WRENCH_ROTATE)) {
+        if (toolTypes.contains(GTToolType.WRENCH)) return true;
+        if (toolTypes.contains(GTToolType.SCREWDRIVER) &&
+                (this instanceof IAutoOutputItem || this instanceof IAutoOutputFluid))
             return true;
+        for (CoverBehavior cover : coverContainer.getCovers()) {
+            if (cover.shouldRenderGrid(player, pos, state, held, toolTypes)) return true;
         }
-
-        for (var trait : getTraitHolder().getTraitsByInterface(IRenderingTrait.class)) {
-            var result = trait.shouldRenderGridOverlay(player, pos, state, held, toolTypes);
-            if (result) return true;
-        }
-
         return false;
     }
 
     @Override
-    public @Nullable UITexture sideTips(Player player, BlockPos pos, BlockState state, Set<GTToolType> toolTypes,
-                                        ItemStack held, Direction side) {
-        if (toolTypes.contains(GTToolType.WRENCH) || held.canPerformAction(GTItemAbilities.WRENCH_ROTATE)) {
+    public @Nullable ResourceTexture sideTips(Player player, BlockPos pos, BlockState state, Set<GTToolType> toolTypes,
+                                              Direction side) {
+        var cover = coverContainer.getCoverAtSide(side);
+        if (cover != null) {
+            var tips = cover.sideTips(player, pos, state, toolTypes, side);
+            if (tips != null) return tips;
+        }
+
+        if (toolTypes.contains(GTToolType.WRENCH)) {
             if (player.isShiftKeyDown()) {
-                if (isFacingValid(side) || (allowExtendedFacing() && hasFrontFacing() && side == getFrontFacing())) {
-                    return GTGuiTextures.TOOL_FRONT_FACING_ROTATION;
+                if (isFacingValid(side)) {
+                    return GuiTextures.TOOL_FRONT_FACING_ROTATION;
                 }
             }
-        } else if (toolTypes.contains(GTToolType.SOFT_MALLET) || held.canPerformAction(GTItemAbilities.MALLET_PAUSE)) {
+        } else if (toolTypes.contains(GTToolType.SOFT_MALLET)) {
             if (this instanceof IControllable controllable) {
-                return controllable.isWorkingEnabled() ? GTGuiTextures.TOOL_START : GTGuiTextures.TOOL_PAUSE;
+                return controllable.isWorkingEnabled() ? GuiTextures.TOOL_START : GuiTextures.TOOL_PAUSE;
             }
-        } else if (toolTypes.contains(GTToolType.HARD_HAMMER) || held.canPerformAction(GTItemAbilities.HAMMER_MUTE)) {
+        } else if (toolTypes.contains(GTToolType.HARD_HAMMER)) {
             if (this instanceof IMufflableMachine mufflableMachine) {
-                return mufflableMachine.isMuffled() ? GTGuiTextures.TOOL_SOUND : GTGuiTextures.TOOL_MUTE;
+                return mufflableMachine.isMuffled() ? GuiTextures.TOOL_SOUND : GuiTextures.TOOL_MUTE;
             }
         }
-
-        for (var trait : getTraitHolder().getTraitsByInterface(IRenderingTrait.class)) {
-            var result = trait.getGridOverlayIcon(player, pos, state, toolTypes, held, side);
-            if (result != null) return result;
-        }
-
         return null;
     }
 
-    /**
-     * Adds extra information to the F3 debug overlay when looking at this machine.
-     *
-     * @param lines A string consumer which lines are added to.
-     */
     public void addDebugOverlayText(Consumer<String> lines) {
         lines.accept(ChatFormatting.UNDERLINE + "Targeted Machine: ");
         lines.accept(this.getDefinition().getId().toString());
@@ -709,154 +557,112 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
         // add render state info
         MachineRenderState renderState = this.getRenderState();
         for (var property : renderState.getValues().entrySet()) {
-            lines.accept(GTStringUtils.getPropertyValueString(property));
+            lines.accept(ModelUtils.getPropertyValueString(property));
         }
     }
 
-    /**
-     * The {@link MachineDefinition} of this machine.
-     *
-     * @return The {@link MachineDefinition}
-     */
     public MachineDefinition getDefinition() {
-        if (getBlockState().getBlock() instanceof MetaMachineBlock machineBlock) {
-            return machineBlock.getDefinition();
-        } else {
-            throw new IllegalStateException(
-                    "MetaMachine created for an incompatible block: " + getBlockState().getBlock());
-        }
+        return holder.getDefinition();
     }
 
-    /**
-     * Called to obtain list of AxisAlignedBB used for collision testing, highlight rendering
-     * and ray tracing this machine's block in world
-     */
-    public void addCollisionBoundingBox(List<VoxelShape> collisionList) {
-        collisionList.add(Shapes.block());
-    }
-
-    /**
-     * Gets the direction which this machine is facing.
-     *
-     * @return The direction the machine is facing, or north if this machine does not have a front face.
-     */
-    public Direction getFrontFacing() {
-        return getRotationState() == RotationState.NONE ? Direction.NORTH :
-                getBlockState().getValue(getRotationState().property);
-    }
-
-    /**
-     * Returns whether this machine has a front face.
-     *
-     * @return If this machine has a front face.
-     */
-    public final boolean hasFrontFacing() {
-        return getRotationState() != RotationState.NONE;
-    }
-
-    /**
-     * Returns whether this machine can be rotated to face a specific direction
-     *
-     * @param facing The direction to test
-     * @return If it is possible to rotate this machine to face the given direction.
-     */
-    public boolean isFacingValid(Direction facing) {
-        if (hasFrontFacing() && facing == getFrontFacing()) return false;
-
-        for (var trait : getTraitHolder().getTraitsByInterface(IFrontFacingTrait.class)) {
-            if (!trait.isValidFrontFace(facing)) return false;
-        }
-
-        return getRotationState().test(facing);
-    }
-
-    /**
-     * Returns the {@link RotationState} properties which this machine type supports.
-     *
-     * @return The {@link RotationState}
-     */
     public RotationState getRotationState() {
         return getDefinition().getRotationState();
     }
 
     /**
-     * Rotates this machine to face a specific direction, if that direction is a valid facing direction.
-     *
-     * @param facing The new facing direction.
+     * Called to obtain list of AxisAlignedBB used for collision testing, highlight rendering
+     * and ray tracing this meta tile entity's block in world
      */
+    public void addCollisionBoundingBox(List<VoxelShape> collisionList) {
+        collisionList.add(Shapes.block());
+    }
+
+    public boolean canSetIoOnSide(@Nullable Direction direction) {
+        return !hasFrontFacing() || getFrontFacing() != direction;
+    }
+
+    public static @NotNull Direction getFrontFacing(@Nullable MetaMachine machine) {
+        return machine == null ? Direction.NORTH : machine.getFrontFacing();
+    }
+
+    public Direction getFrontFacing() {
+        return getRotationState() == RotationState.NONE ? Direction.NORTH :
+                getBlockState().getValue(getRotationState().property);
+    }
+
+    public final boolean hasFrontFacing() {
+        return getRotationState() != RotationState.NONE;
+    }
+
+    public boolean isFacingValid(Direction facing) {
+        if (hasFrontFacing() && facing == getFrontFacing()) return false;
+        var coverContainer = getCoverContainer();
+        if (coverContainer.hasCover(facing)) {
+            // noinspection DataFlowIssue
+            var coverDefinition = coverContainer.getCoverAtSide(facing).coverDefinition;
+            var behaviour = coverDefinition.createCoverBehavior(coverContainer, getFrontFacing());
+            if (!behaviour.canAttach()) {
+                return false;
+            }
+        }
+        return getRotationState().test(facing);
+    }
+
     public void setFrontFacing(Direction facing) {
         var oldFacing = getFrontFacing();
-        if (oldFacing == facing) return;
 
-        if (getUpwardsFacing().getAxis() == facing.getAxis()) {
+        if (allowExtendedFacing()) {
             var newUpwardsFacing = RelativeDirection.simulateAxisRotation(facing, oldFacing, getUpwardsFacing());
             setUpwardsFacing(newUpwardsFacing);
         }
 
         var blockState = getBlockState();
         if (isFacingValid(facing)) {
-            getLevel().setBlockAndUpdate(getBlockPos(), blockState.setValue(getRotationState().property, facing));
+            getLevel().setBlockAndUpdate(getPos(), blockState.setValue(getRotationState().property, facing));
         }
 
         if (getLevel() != null && !getLevel().isClientSide) {
             notifyBlockUpdate();
+            markDirty();
         }
     }
 
-    /**
-     * Gets the direction which is this machine's upwards face.
-     *
-     * @return The upwards facing direction, or north if this machine does not allow extended facing.
-     */
-    public Direction getUpwardsFacing() {
-        return this.allowExtendedFacing() ? this.getBlockState().getValue(GTBlockStateProperties.UPWARDS_FACING) :
-                Direction.UP;
+    public static @NotNull Direction getUpwardFacing(@Nullable MetaMachine machine) {
+        return machine == null || !machine.allowExtendedFacing() ? Direction.NORTH :
+                machine.getBlockState().getValue(GTBlockStateProperties.UPWARDS_FACING);
     }
 
-    /**
-     * Changes this machine's upwards facing direction, if this machine supports extended facing directions.
-     *
-     * @param upwardsFacing The new upwards facing direction.
-     */
-    public void setUpwardsFacing(Direction upwardsFacing) {
+    public Direction getUpwardsFacing() {
+        return this.allowExtendedFacing() ? this.getBlockState().getValue(GTBlockStateProperties.UPWARDS_FACING) :
+                Direction.NORTH;
+    }
+
+    public void setUpwardsFacing(@NotNull Direction upwardsFacing) {
         if (!getDefinition().isAllowExtendedFacing()) {
             return;
         }
-
+        if (upwardsFacing.getAxis() == Direction.Axis.Y) {
+            GTCEu.LOGGER.error("Tried to set upwards facing to invalid facing {}! Skipping", upwardsFacing);
+            return;
+        }
         var blockState = getBlockState();
         if (blockState.getBlock() instanceof MetaMachineBlock &&
                 blockState.getValue(GTBlockStateProperties.UPWARDS_FACING) != upwardsFacing) {
-            getLevel().setBlockAndUpdate(getBlockPos(),
+            getLevel().setBlockAndUpdate(getPos(),
                     blockState.setValue(GTBlockStateProperties.UPWARDS_FACING, upwardsFacing));
             if (getLevel() != null && !getLevel().isClientSide) {
                 notifyBlockUpdate();
+                markDirty();
             }
         }
     }
 
-    /**
-     * Returns whether this machine supports extended facing directions.
-     *
-     * @return If extended facing directions are supported.
-     */
+    public void onRotated(Direction oldFacing, Direction newFacing) {}
+
     public boolean allowExtendedFacing() {
         return getDefinition().isAllowExtendedFacing();
     }
 
-    /**
-     * Called when this machine is rotated
-     *
-     * @param oldFacing The previous facing direction
-     * @param newFacing The new facing direction
-     */
-    public void onRotated(Direction oldFacing, Direction newFacing) {}
-
-    /**
-     * Called by the block colour handler to get tint colour for a specific layer index
-     *
-     * @param index colour layer index
-     * @return Integer colour, or -1 to not apply a colour tint.
-     */
     public int tintColor(int index) {
         // index < -100 => emission if shimmer is installed.
         if (index == 1 || index == -111) {
@@ -865,140 +671,59 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
         return -1;
     }
 
-    /**
-     * @see ModelData
-     * @return ModelData to be passed to the {@link BakedModel}
-     */
-    @Override
-    public ModelData getModelData() {
-        return super.getModelData().derive().build();
-    }
-
-    /**
-     * Called when a neighboring block is updated.
-     *
-     * @param neighborBlock The neighbor block type.
-     * @param neighborPos   The neighbor position.
-     * @param isMoving      If the neighbor block is moving (e.g. moved by a piston)
-     */
-    public void onNeighborChanged(Block neighborBlock, BlockPos neighborPos, boolean isMoving) {
-        getAllTraits().forEach(t -> t.onMachineNeighborChanged(neighborBlock, neighborPos, isMoving));
+    public void onNeighborChanged(Block block, BlockPos fromPos, boolean isMoving) {
+        coverContainer.onNeighborChanged(block, fromPos, isMoving);
     }
 
     public void animateTick(RandomSource random) {}
 
-    /**
-     * Returns the {@link BlockState} that this block reports at a given side.
-     *
-     * @param level       The level this block is in
-     * @param pos         The block's position in the level
-     * @param side        The side of the block that is being queried
-     * @param sourceState The state of the block that is querying the appearance, or {@code null} if not applicable
-     * @param sourcePos   The position of the block that is querying the appearance, or {@code null} if not applicable
-     * @return The appearance of this block from the given side
-     * @see IBlockExtension#getAppearance(BlockState, BlockAndTintGetter, BlockPos, Direction, BlockState, BlockPos)
-     */
+    @NotNull
     public BlockState getBlockAppearance(BlockState state, BlockAndTintGetter level, BlockPos pos, Direction side,
-                                         @Nullable BlockState sourceState, @Nullable BlockPos sourcePos) {
+                                         BlockState sourceState, BlockPos sourcePos) {
         var appearance = getCoverContainer().getBlockAppearance(state, level, pos, side, sourceState, sourcePos);
         if (appearance != null) return appearance;
+        if (this instanceof IMultiPart part && part.isFormed()) {
+            appearance = part.getFormedAppearance(sourceState, sourcePos, side);
+            if (appearance != null) return appearance;
+        }
         return getDefinition().getAppearance().get();
     }
 
-    /**
-     * Gets the current tick offset, which can be used to run code after a certain number of ticks.
-     * For example, {@code getOffsetTimer() % 20 == 0} will be true every 20 ticks (1 second)
-     *
-     * @return The current tick offset.
-     */
-    public final long getOffsetTimer() {
-        if (getLevel() == null) return getOffset();
-        else if (getLevel().isClientSide()) return GTValues.CLIENT_TIME + getOffset();
-
-        var server = getLevel().getServer();
-        if (server == null) return getOffset();
-        return server.getTickCount() + getOffset();
+    @MustBeInvokedByOverriders
+    public void updateModelData(ModelData.Builder builder) {
+        for (MachineTrait trait : this.getTraits()) {
+            trait.updateModelData(builder);
+        }
     }
 
-    ////////////////////////////////
-    // ***** Redstone Signals ****//
-    ////////////////////////////////
+    public MachineRenderState getRenderState() {
+        return this.getHolder().getRenderState();
+    }
 
-    /**
-     * Gets the redstone output signal at a specific side
-     *
-     * @param side Side
-     * @return Output signal
-     */
+    public void setRenderState(MachineRenderState state) {
+        this.getHolder().setRenderState(state);
+    }
+
+    @Override
     public int getOutputSignal(@Nullable Direction side) {
         if (side == null) return 0;
 
         // For some reason, Minecraft requests the output signal from the opposite side...
         CoverBehavior cover = getCoverContainer().getCoverAtSide(side.getOpposite());
+        if (cover == null) return 0;
 
-        if (cover != null) return cover.getRedstoneSignalOutput();
-
-        var signal = 0;
-
-        for (var trait : getTraitHolder().getTraitsByInterface(IRedstoneSignalTrait.class)) {
-            signal = Math.max(signal, trait.getOutputSignal(side));
-        }
-
-        return signal;
+        return cover.getRedstoneSignalOutput();
     }
 
-    /**
-     * Gets the direct output signal at a specific side
-     *
-     * @param side Side
-     * @return Direct output signal
-     */
-    public int getOutputDirectSignal(@Nullable Direction side) {
-        if (side == null) return 0;
+    @Override
+    public boolean canConnectRedstone(Direction side) {
+        if (side == null) return false;
 
         // For some reason, Minecraft requests the output signal from the opposite side...
-        CoverBehavior cover = getCoverContainer().getCoverAtSide(side.getOpposite());
-
-        if (cover != null) return cover.getRedstoneSignalOutput();
-
-        var signal = 0;
-
-        for (var trait : getTraitHolder().getTraitsByInterface(IRedstoneSignalTrait.class)) {
-            signal = Math.max(signal, trait.getOutputDirectSignal(side));
-        }
-
-        return signal;
-    }
-
-    /**
-     * Gets the analog (comparator) output signal
-     *
-     * @return Analog output signal.
-     */
-    public int getAnalogOutputSignal() {
-        var signal = 0;
-        for (var trait : getTraitHolder().getTraitsByInterface(IRedstoneSignalTrait.class)) {
-            signal = Math.max(signal, trait.getAnalogOutputSignal());
-        }
-
-        return signal;
-    }
-
-    /**
-     * Returns if redstone can be connected to a specific side of this machine
-     *
-     * @param side The side to check
-     * @return If redstone can be connected
-     */
-    public boolean canConnectRedstone(@Nullable Direction side) {
         CoverBehavior cover = getCoverContainer().getCoverAtSide(side);
-        if (cover != null) return cover.canConnectRedstone();
+        if (cover == null) return false;
 
-        for (var trait : getTraitHolder().getTraitsByInterface(IRedstoneSignalTrait.class)) {
-            if (trait.canConnectRedstone(side)) return true;
-        }
-
-        return false;
+        return cover.canConnectRedstone();
     }
 
     //////////////////////////////////////
@@ -1013,75 +738,33 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
         return MachineOwner.getPlayerOwner(ownerUUID);
     }
 
-    @Override
-    public int getDefaultPaintingColor() {
-        return getDefinition().getDefaultPaintingColor().getAsInt();
-    }
-
     //////////////////////////////////////
-    // ******** Capabilities *********//
+    // ****** Capability ********//
     //////////////////////////////////////
 
-    /**
-     * Gets the item filter for a specific side of this machine.
-     *
-     * @param side Side
-     * @param io   The IO mode this filter should be applicable to.
-     * @return A {@code Predicate<ItemStack>} representing this filter
-     */
     public Predicate<ItemStack> getItemCapFilter(@Nullable Direction side, IO io) {
         if (side != null) {
             var cover = getCoverContainer().getCoverAtSide(side);
-            if (cover instanceof ItemFilterCover filterCover) {
-                if (!filterCover.getFilterMode().filters(io)) {
-                    if (filterCover.getAllowFlow() == ManualIOMode.DISABLED) {
-                        return item -> false;
-                    }
-                    if (filterCover.getAllowFlow() == ManualIOMode.UNFILTERED) {
-                        return item -> true;
-                    }
-                }
+            if (cover instanceof ItemFilterCover filterCover && filterCover.getFilterMode().filters(io)) {
                 return filterCover.getItemFilter();
             }
         }
         return item -> true;
     }
 
-    /**
-     * Gets the fluid filter for a specific side of this machine.
-     *
-     * @param side Side
-     * @param io   The IO mode this filter should be applicable to.
-     * @return A {@code Predicate<FluidStack>} representing this filter
-     */
     public Predicate<FluidStack> getFluidCapFilter(@Nullable Direction side, IO io) {
         if (side != null) {
             var cover = getCoverContainer().getCoverAtSide(side);
-            if (cover instanceof FluidFilterCover filterCover) {
-                if (!filterCover.getFilterMode().filters(io)) {
-                    if (filterCover.getAllowFlow() == ManualIOMode.DISABLED) {
-                        return fluid -> false;
-                    }
-                    if (filterCover.getAllowFlow() == ManualIOMode.UNFILTERED) {
-                        return fluid -> true;
-                    }
-                }
+            if (cover instanceof FluidFilterCover filterCover && filterCover.getFilterMode().filters(io)) {
                 return filterCover.getFluidFilter();
             }
         }
         return fluid -> true;
     }
 
-    /**
-     * Gets the item handler capability for a specific side of this machine
-     *
-     * @param side               The side
-     * @param useCoverCapability Whether to return an item handler provided by an attached cover, if present.
-     * @return The {@link IItemHandlerModifiable} capability, or null.
-     */
     @Nullable
     public IItemHandlerModifiable getItemHandlerCap(@Nullable Direction side, boolean useCoverCapability) {
-        var list = getAllTraits().stream()
+        var list = getTraits().stream()
                 .filter(IItemHandlerModifiable.class::isInstance)
                 .filter(t -> t.hasCapability(side))
                 .map(IItemHandlerModifiable.class::cast)
@@ -1090,32 +773,22 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
         if (list.isEmpty()) return null;
 
         var io = IO.BOTH;
-        var autoOutputTrait = getTrait(AutoOutputTrait.class);
-        if (side != null && autoOutputTrait != null && autoOutputTrait.getItemOutputDirection() == side &&
-                !autoOutputTrait.allowsItemInputFromOutputSide()) {
+        if (side != null && this instanceof IAutoOutputItem autoOutput && autoOutput.getOutputFacingItems() == side &&
+                !autoOutput.isAllowInputFromOutputSideItems()) {
             io = IO.OUT;
         }
 
         IOFilteredInvWrapper handlerList = new IOFilteredInvWrapper(list, io,
                 getItemCapFilter(side, IO.IN), getItemCapFilter(side, IO.OUT));
-        if (!useCoverCapability || side == null) {
-            return handlerList;
-        }
+        if (!useCoverCapability || side == null) return handlerList;
 
         CoverBehavior cover = getCoverContainer().getCoverAtSide(side);
         return cover != null ? cover.getItemHandlerCap(handlerList) : handlerList;
     }
 
-    /**
-     * Gets the fluid handler capability for a specific side of this machine
-     *
-     * @param side               The side
-     * @param useCoverCapability Whether to return a fluid handler provided by an attached cover, if present.
-     * @return The {@link IFluidHandlerModifiable} capability, or null.
-     */
     @Nullable
     public IFluidHandlerModifiable getFluidHandlerCap(@Nullable Direction side, boolean useCoverCapability) {
-        var list = getAllTraits().stream()
+        var list = getTraits().stream()
                 .filter(IFluidHandler.class::isInstance)
                 .filter(t -> t.hasCapability(side))
                 .map(IFluidHandler.class::cast)
@@ -1124,9 +797,8 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
         if (list.isEmpty()) return null;
 
         var io = IO.BOTH;
-        var autoOutputTrait = getTrait(AutoOutputTrait.class);
-        if (side != null && autoOutputTrait != null && autoOutputTrait.getFluidOutputDirection() == side &&
-                !autoOutputTrait.allowsFluidInputFromOutputSide()) {
+        if (side != null && this instanceof IAutoOutputFluid autoOutput && autoOutput.getOutputFacingFluids() == side &&
+                !autoOutput.isAllowInputFromOutputSideFluids()) {
             io = IO.OUT;
         }
 
@@ -1138,100 +810,37 @@ public class MetaMachine extends ManagedSyncBlockEntity implements IGregtechBloc
         return cover != null ? cover.getFluidHandlerCap(handlerList) : handlerList;
     }
 
-    // NBT keys for machine config values
-    private static final String COVER = "cover";
-    private static final String FACING_DIR = "front_facing";
-
-    private static final String ITEM_OUTPUT_SIDE = "output_direction_item";
-    private static final String ITEM_AUTO_OUTPUT = "item_auto_output";
-    private static final String ALLOW_ITEM_IN_FROM_OUT = "allow_input_from_output_item";
-
-    private static final String FLUID_OUTPUT_SIDE = "output_direction_fluid";
-    private static final String FLUID_AUTO_OUTPUT = "fluid_auto_output";
-    private static final String ALLOW_FLUID_IN_FROM_OUT = "allow_input_from_output_fluid";
-
-    private static final String MUFFLED = "muffled";
-    private static final String CIRCUIT = "circuit_config";
-
+    //////////////////////////////////////
+    // ******** GUI *********//
+    //////////////////////////////////////
     @Override
-    public void copyConfig(CompoundTag tag) {
-        tag.putString(FACING_DIR, MachineConfigCopyBehaviour.directionToString(getFrontFacing()));
-
-        var outputTrait = getTrait(AutoOutputTrait.class);
-        if (outputTrait != null && outputTrait.supportsAutoOutputItems() &&
-                outputTrait.getItemOutputDirection() != null) {
-            tag.putString(ITEM_OUTPUT_SIDE,
-                    MachineConfigCopyBehaviour.directionToString(outputTrait.getItemOutputDirection()));
-            tag.putBoolean(ITEM_AUTO_OUTPUT, outputTrait.isAutoOutputItems());
-            tag.putBoolean(ALLOW_ITEM_IN_FROM_OUT, outputTrait.allowsItemInputFromOutputSide());
-        }
-
-        if (outputTrait != null && outputTrait.supportsAutoOutputFluids() &&
-                outputTrait.getFluidOutputDirection() != null) {
-            tag.putString(FLUID_OUTPUT_SIDE,
-                    MachineConfigCopyBehaviour.directionToString(outputTrait.getFluidOutputDirection()));
-            tag.putBoolean(FLUID_AUTO_OUTPUT, outputTrait.isAutoOutputFluids());
-            tag.putBoolean(ALLOW_FLUID_IN_FROM_OUT, outputTrait.allowsFluidInputFromOutputSide());
-        }
-
-        if (this instanceof IMufflableMachine mufflableMachine) {
-            tag.putBoolean(MUFFLED, mufflableMachine.isMuffled());
-        }
-
-        var circuit = getTrait(ProgrammableCircuitSlotTrait.class);
-
-        if (circuit != null && circuit.isEnabled() && circuit.getCurrentCircuit() != 0) {
-            tag.putInt(CIRCUIT, circuit.getCurrentCircuit());
-        }
-
-        var coverTag = new CompoundTag();
-        getCoverContainer().copyConfig(coverTag);
-        tag.put(COVER, coverTag);
+    public IGuiTexture getFancyTooltipIcon() {
+        return GuiTextures.INFO_ICON;
     }
 
     @Override
-    public void pasteConfig(ServerPlayer player, CompoundTag tag) {
-        var outputTrait = getTrait(AutoOutputTrait.class);
-        if (outputTrait != null) {
-            if (tag.contains(ITEM_OUTPUT_SIDE))
-                outputTrait.setItemOutputDirection(
-                        MachineConfigCopyBehaviour.stringToDirection(tag.getString(ITEM_OUTPUT_SIDE)));
-            if (tag.contains(ITEM_AUTO_OUTPUT)) outputTrait.setAllowAutoOutputItems(tag.getBoolean(ITEM_AUTO_OUTPUT));
-            if (tag.contains(ALLOW_ITEM_IN_FROM_OUT))
-                outputTrait.setAllowItemInputFromOutputSide(tag.getBoolean(ALLOW_ITEM_IN_FROM_OUT));
-            if (tag.contains(FLUID_OUTPUT_SIDE))
-                outputTrait.setFluidOutputDirection(
-                        MachineConfigCopyBehaviour.stringToDirection(tag.getString(FLUID_OUTPUT_SIDE)));
-            if (tag.contains(FLUID_AUTO_OUTPUT))
-                outputTrait.setAllowAutoOutputFluids(tag.getBoolean(FLUID_AUTO_OUTPUT));
-            if (tag.contains(ALLOW_FLUID_IN_FROM_OUT))
-                outputTrait.setAllowFluidInputFromOutputSide(tag.getBoolean(ALLOW_FLUID_IN_FROM_OUT));
-        }
-
-        Direction facingDir = Direction.byName(tag.getString(FACING_DIR));
-        if (facingDir != null) setFrontFacing(facingDir);
-
-        if (this instanceof IMufflableMachine mufflableMachine) {
-            if (tag.contains(MUFFLED)) mufflableMachine.setMuffled(tag.getBoolean(MUFFLED));
-        }
-
-        if (tag.contains(CIRCUIT)) {
-            getTraitOptional(ProgrammableCircuitSlotTrait.class)
-                    .ifPresent(t -> t.setCurrentCircuit(tag.getInt(CIRCUIT)));
-        }
-
-        getCoverContainer().pasteConfig(player, tag.getCompound(COVER));
+    public final List<Component> getFancyTooltip() {
+        var tooltips = new ArrayList<Component>();
+        onAddFancyInformationTooltip(tooltips);
+        return tooltips;
     }
 
     @Override
-    public List<ItemStack> getItemsRequiredToPaste() {
-        return coverContainer.getItemsRequiredToPaste();
+    public boolean showFancyTooltip() {
+        return !getFancyTooltip().isEmpty();
     }
 
-    public static MachineDefinition definitionOf(BlockEntityCreationInfo info) {
-        if (info.state().getBlock() instanceof MetaMachineBlock machineBlock) {
-            return machineBlock.getDefinition();
+    public void onAddFancyInformationTooltip(List<Component> tooltips) {
+        getDefinition().getTooltipBuilder().accept(getDefinition().asStack(), tooltips);
+        String mainKey = String.format("%s.machine.%s.tooltip", getDefinition().getId().getNamespace(),
+                getDefinition().getId().getPath());
+        if (Language.getInstance().has(mainKey)) {
+            tooltips.add(0, Component.translatable(mainKey));
         }
-        throw new IllegalStateException("MetaMachine created for an incompatible block: " + info.state().getBlock());
+    }
+
+    @Override
+    public int getDefaultPaintingColor() {
+        return getDefinition().getDefaultPaintingColor();
     }
 }

@@ -1,5 +1,7 @@
 package com.gregtechceu.gtceu.common.block;
 
+import javax.annotation.Nonnull;
+
 public enum StoneBlockType {
 
     STONE("stone", "%s"),
@@ -22,11 +24,11 @@ public enum StoneBlockType {
     public final float hardness;
     public final float resistance;
 
-    StoneBlockType(String id, String blockId) {
+    StoneBlockType(@Nonnull String id, @Nonnull String blockId) {
         this(id, blockId, 1.5f, 6.0f); // vanilla stone stats
     }
 
-    StoneBlockType(String id, String blockId, float hardness, float resistance) {
+    StoneBlockType(@Nonnull String id, @Nonnull String blockId, float hardness, float resistance) {
         this.id = id;
         this.blockId = blockId;
         this.hardness = hardness;

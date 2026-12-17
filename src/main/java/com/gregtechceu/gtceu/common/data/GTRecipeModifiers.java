@@ -1,17 +1,12 @@
 package com.gregtechceu.gtceu.common.data;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
 import com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability;
-import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
 import com.gregtechceu.gtceu.api.data.medicalcondition.MedicalCondition;
-import com.gregtechceu.gtceu.api.item.spoilage.ISpoilableItem;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.feature.IOverclockMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.machine.multiblock.CoilWorkableElectricMultiblockMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
-import com.gregtechceu.gtceu.api.recipe.ConsumedInputsData;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.OverclockingLogic;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
@@ -25,11 +20,9 @@ import com.gregtechceu.gtceu.config.ConfigHolder;
 
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
+
+import org.jetbrains.annotations.NotNull;
 
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -45,8 +38,7 @@ public class GTRecipeModifiers {
             .memoize(logic -> (machine, recipe) -> {
                 if (!(machine instanceof IOverclockMachine overclockMachine)) return ModifierFunction.IDENTITY;
                 if (RecipeHelper.getRecipeEUtTier(recipe) > overclockMachine.getMaxOverclockTier()) {
-                    return ModifierFunction
-                            .cancel(Component.translatable("gtceu.recipe_modifier.insufficient_voltage"));
+                    return ModifierFunction.NULL;
                 }
                 return logic.getModifier(machine, recipe, overclockMachine.getOverclockVoltage());
             });
@@ -56,46 +48,15 @@ public class GTRecipeModifiers {
     public static final RecipeModifier OC_NON_PERFECT = ELECTRIC_OVERCLOCK.apply(NON_PERFECT_OVERCLOCK);
     public static final RecipeModifier OC_PERFECT_SUBTICK = ELECTRIC_OVERCLOCK.apply(PERFECT_OVERCLOCK_SUBTICK);
     public static final RecipeModifier OC_NON_PERFECT_SUBTICK = ELECTRIC_OVERCLOCK.apply(NON_PERFECT_OVERCLOCK_SUBTICK);
-    public static final RecipeModifier SPOILAGE_TRANSFER = (machine, recipe) -> ModifierFunction.builder()
-            .modifyItemOutputs((r, stackObject) -> {
-                if (!r.keepSpoilingProgress) return;
-                if (!(stackObject instanceof ItemStack stack)) return;
 
-                ISpoilableItem outputSpoilable = GTCapabilityHelper.getSpoilable(stack);
-                if (outputSpoilable == null) return;
-
-                double spoilProgress = 0;
-                int spoilableCount = 0;
-                ConsumedInputsData inputs = machine.getTraitOptional(RecipeLogic.class)
-                        .map(RecipeLogic::getConsumedInputs).orElse(null);
-                if (inputs == null) return;
-
-                for (Object inObject : inputs.getConsumedInputs(ItemRecipeCapability.CAP)) {
-                    if (!(inObject instanceof SizedIngredient ingredient)) continue;
-                    if (ingredient.getItems().length == 0) continue;
-                    ItemStack in = ingredient.getItems()[0];
-                    ISpoilableItem spoilable = GTCapabilityHelper.getSpoilable(in);
-                    if (spoilable != null && spoilable.shouldSpoil()) {
-                        spoilableCount += in.getCount();
-                        spoilProgress += in.getCount() * (double) spoilable.getTicksUntilSpoiled() /
-                                spoilable.getSpoilTicks();
-                    }
-                }
-
-                if (outputSpoilable.shouldSpoil() && spoilableCount > 0) {
-                    double spoiled = spoilProgress / spoilableCount;
-                    outputSpoilable.setTicksUntilSpoiled((long) (spoiled * outputSpoilable.getSpoilTicks()));
-                }
-            }).build();
-
-    public static final BiFunction<Holder<MedicalCondition>, Integer, RecipeModifier> ENVIRONMENT_REQUIREMENT = Util
-            .memoize((conditionHolder, maxAllowedStrength) -> (machine, recipe) -> {
+    public static final BiFunction<MedicalCondition, Integer, RecipeModifier> ENVIRONMENT_REQUIREMENT = Util
+            .memoize((condition, maxAllowedStrength) -> (machine, recipe) -> {
                 if (!ConfigHolder.INSTANCE.gameplay.environmentalHazards) return ModifierFunction.IDENTITY;
                 if (!(machine.getLevel() instanceof ServerLevel serverLevel)) return ModifierFunction.NULL;
 
                 EnvironmentalHazardSavedData data = EnvironmentalHazardSavedData.getOrCreate(serverLevel);
-                BlockPos machinePos = machine.getBlockPos();
-                var zone = data.getZoneByContainedPosAndCondition(machinePos, conditionHolder.value());
+                BlockPos machinePos = machine.getPos();
+                var zone = data.getZoneByContainedPosAndCondition(machinePos, condition);
                 if (zone == null) return ModifierFunction.IDENTITY;
 
                 float strength = zone.strength();
@@ -121,12 +82,12 @@ public class GTRecipeModifiers {
      * Looks for the Parallel Hatch on a Multiblock and attempts to parallelize the recipe up to the set amount
      * </p>
      *
-     * @param machine a {@link MultiblockControllerMachine} machine
+     * @param machine an {@link IMultiController} machine
      * @param recipe  recipe
      * @return A {@link ModifierFunction} for the given Parallel Multiblock
      */
-    public static ModifierFunction hatchParallel(MetaMachine machine, GTRecipe recipe) {
-        if (machine instanceof MultiblockControllerMachine controller && controller.isFormed()) {
+    public static @NotNull ModifierFunction hatchParallel(@NotNull MetaMachine machine, @NotNull GTRecipe recipe) {
+        if (machine instanceof IMultiController controller && controller.isFormed()) {
             int parallels = controller.getParallelHatch()
                     .map(hatch -> ParallelLogic.getParallelAmount(machine, recipe, hatch.getCurrentParallel()))
                     .orElse(1);
@@ -141,9 +102,8 @@ public class GTRecipeModifiers {
         return ModifierFunction.IDENTITY;
     }
 
-    public static ModifierFunction batchMode(MetaMachine machine, GTRecipe recipe) {
-        if (machine instanceof MultiblockControllerMachine controller && controller.isFormed() &&
-                controller.isBatchEnabled()) {
+    public static @NotNull ModifierFunction batchMode(@NotNull MetaMachine machine, @NotNull GTRecipe recipe) {
+        if (machine instanceof IMultiController controller && controller.isFormed() && controller.isBatchEnabled()) {
             if (recipe.duration < ConfigHolder.INSTANCE.machines.batchDuration) {
                 int parallel = ConfigHolder.INSTANCE.machines.batchDuration / recipe.duration;
                 parallel = ParallelLogic.getParallelAmountWithoutEU(machine, recipe, parallel);
@@ -173,7 +133,7 @@ public class GTRecipeModifiers {
      * @param recipe  recipe
      * @return A {@link ModifierFunction} for the given Cracker
      */
-    public static ModifierFunction crackerOverclock(MetaMachine machine, GTRecipe recipe) {
+    public static @NotNull ModifierFunction crackerOverclock(@NotNull MetaMachine machine, @NotNull GTRecipe recipe) {
         if (!(machine instanceof CoilWorkableElectricMultiblockMachine coilMachine)) {
             return RecipeModifier.nullWrongType(CoilWorkableElectricMultiblockMachine.class, machine);
         }
@@ -205,7 +165,7 @@ public class GTRecipeModifiers {
      * @param recipe  recipe
      * @return A {@link ModifierFunction} for the given Blast Furnace
      */
-    public static ModifierFunction ebfOverclock(MetaMachine machine, GTRecipe recipe) {
+    public static @NotNull ModifierFunction ebfOverclock(@NotNull MetaMachine machine, @NotNull GTRecipe recipe) {
         if (!(machine instanceof CoilWorkableElectricMultiblockMachine coilMachine)) {
             return RecipeModifier.nullWrongType(CoilWorkableElectricMultiblockMachine.class, machine);
         }
@@ -214,11 +174,11 @@ public class GTRecipeModifiers {
                 (100 * Math.max(0, coilMachine.getTier() - GTValues.MV));
         int recipeTemp = recipe.data.getInt("ebf_temp");
         if (!recipe.data.contains("ebf_temp") || recipeTemp > blastFurnaceTemperature) {
-            return ModifierFunction.cancel(Component.translatable("gtceu.recipe_modifier.coil_temperature_too_low"));
+            return ModifierFunction.NULL;
         }
 
         if (RecipeHelper.getRecipeEUtTier(recipe) > coilMachine.getTier()) {
-            return ModifierFunction.cancel(Component.translatable("gtceu.recipe_modifier.insufficient_voltage"));
+            return ModifierFunction.NULL;
         }
 
         var discount = ModifierFunction.builder()
@@ -234,16 +194,17 @@ public class GTRecipeModifiers {
     /**
      * Recipe Modifier for <b>Pyrolyse Oven Multiblocks</b> - can be used as a valid {@link RecipeModifier}
      * <p>
-     * Recipe duration is multiplied by {@code 1.333×} for Cupronickel Coils
-     * or {@code 2 / (tier + 1)} for higher tiercoils.<br>
-     * Then, Recipe is OC'd via {@link OverclockingLogic#NON_PERFECT_OVERCLOCK_SUBTICK}.
+     * Recipe is OC'd via {@link OverclockingLogic#NON_PERFECT_OVERCLOCK_SUBTICK}.<br>
+     * Then, duration is multiplied by {@code 1.333×} for Cupronickel Coils
+     * or {@code 2 / (tier + 1)} for higher tiercoils.
      * </p>
      *
      * @param machine a {@link CoilWorkableElectricMultiblockMachine} used for Pyrolysis
      * @param recipe  recipe
      * @return A {@link ModifierFunction} for the given Pyrolyse Oven
      */
-    public static ModifierFunction pyrolyseOvenOverclock(MetaMachine machine, GTRecipe recipe) {
+    public static @NotNull ModifierFunction pyrolyseOvenOverclock(@NotNull MetaMachine machine,
+                                                                  @NotNull GTRecipe recipe) {
         if (!(machine instanceof CoilWorkableElectricMultiblockMachine coilMachine)) {
             return RecipeModifier.nullWrongType(CoilWorkableElectricMultiblockMachine.class, machine);
         }
@@ -256,7 +217,7 @@ public class GTRecipeModifiers {
                 .build();
 
         var oc = NON_PERFECT_OVERCLOCK_SUBTICK.getModifier(machine, recipe, coilMachine.getOverclockVoltage());
-        return durationModifier.andThen(oc);
+        return oc.andThen(durationModifier);
     }
 
     /**
@@ -264,10 +225,10 @@ public class GTRecipeModifiers {
      * <p>
      * Modifies the recipe in the following order:
      * <ol>
-     * <li>Calculates the maximum parallel as {@code 32 × coilLevel}</li>
+     * <li>Calculates the maximum parallels as {@code 32 × coilLevel}</li>
      * <li>Finds the actual parallel amount that the smelter can do</li>
      * <li>Sets the recipe duration to {@code 128 × 2 × parallels / maxParallels}</li>
-     * <li>Sets the recipe EUt to {@code parallels / (8 × coilDiscount)}</li>
+     * <li>Sets the recipe EUt to {@code (4 × maxParallels / (8 × coilDiscount))}</li>
      * <li>Applies {@link OverclockingLogic#NON_PERFECT_OVERCLOCK} to this modified recipe</li>
      * <li>Multiplies the recipe contents by the parallel amount</li>
      * </ol>
@@ -277,7 +238,8 @@ public class GTRecipeModifiers {
      * @param recipe  recipe
      * @return A {@link ModifierFunction} for the given Multi Smelter
      */
-    public static ModifierFunction multiSmelterParallel(MetaMachine machine, GTRecipe recipe) {
+    public static @NotNull ModifierFunction multiSmelterParallel(@NotNull MetaMachine machine,
+                                                                 @NotNull GTRecipe recipe) {
         if (!(machine instanceof CoilWorkableElectricMultiblockMachine coilMachine)) {
             return RecipeModifier.nullWrongType(CoilWorkableElectricMultiblockMachine.class, machine);
         }
@@ -287,7 +249,7 @@ public class GTRecipeModifiers {
         if (parallels == 0) return ModifierFunction.NULL;
 
         int duration = (int) (128 * 2.0 * parallels / maxParallel);
-        long eut = 4 * (long) (parallels / (8.0 * coilMachine.getCoilType().getEnergyDiscount()));
+        long eut = (long) (4 * maxParallel / (8.0 * coilMachine.getCoilType().getEnergyDiscount()));
         ModifierFunction baseModifier = r -> {
             var copy = r.copy();
             EURecipeCapability.putEUContent(copy.tickInputs, new EnergyStack(Math.max(1, eut)));

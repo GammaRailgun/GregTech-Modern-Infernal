@@ -1,10 +1,8 @@
 package com.gregtechceu.gtceu.api.misc.forge;
 
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
-
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.templates.FluidHandlerItemStack;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.templates.FluidHandlerItemStack;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -29,7 +27,7 @@ public class VoidFluidHandlerItemStack extends FluidHandlerItemStack {
      * @param capacity  max amount to void in each operation
      */
     public VoidFluidHandlerItemStack(@NotNull ItemStack container, final int capacity) {
-        super(GTDataComponents.FLUID_CONTENT, container, capacity);
+        super(container, capacity);
     }
 
     @Override

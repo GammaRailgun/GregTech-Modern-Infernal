@@ -1,12 +1,14 @@
 package com.gregtechceu.gtceu.integration.ae2.machine;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
+import com.gregtechceu.gtceu.api.gui.fancy.ConfiguratorPanel;
+import com.gregtechceu.gtceu.api.gui.fancy.TabsWidget;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.MetaMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
+import com.gregtechceu.gtceu.api.machine.fancyconfigurator.AutoStockingFancyConfigurator;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
+import com.gregtechceu.gtceu.common.item.IntCircuitBehaviour;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.integration.ae2.machine.feature.multiblock.IMEStockingPart;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEFluidList;
@@ -14,13 +16,21 @@ import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEFluidSlot;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAESlot;
 import com.gregtechceu.gtceu.integration.ae2.slot.IConfigurableSlotList;
 import com.gregtechceu.gtceu.integration.ae2.utils.AEUtil;
-import com.gregtechceu.gtceu.utils.ExtendedUseOnContext;
 
-import net.minecraft.core.HolderLookup;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DropSaved;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
+import net.minecraft.MethodsReturnNonnullByDefault;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.fluids.FluidStack;
 
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
@@ -37,31 +47,40 @@ import java.util.Comparator;
 import java.util.PriorityQueue;
 import java.util.function.Predicate;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class MEStockingHatchPartMachine extends MEInputHatchPartMachine implements IMEStockingPart {
+
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
+            MEStockingHatchPartMachine.class, MEInputHatchPartMachine.MANAGED_FIELD_HOLDER);
 
     private static final int CONFIG_SIZE = 16;
 
-    @SyncToClient
-    @SaveField
+    @DescSynced
+    @Persisted
     @Getter
     private boolean autoPull;
 
     @Getter
     @Setter
-    @SaveField
+    @Persisted
+    @DropSaved
     private int minStackSize = 1;
 
     @Getter
-    @SaveField
+    @Setter
+    @Persisted
+    @DropSaved
     private int ticksPerCycle = 40;
 
     @Setter
     private Predicate<GenericStack> autoPullTest;
 
-    public MEStockingHatchPartMachine(BlockEntityCreationInfo info) {
-        super(info);
+    public MEStockingHatchPartMachine(IMachineBlockEntity holder, Object... args) {
+        super(holder, args);
         this.autoPullTest = $ -> false;
-        setOffsetBound(ticksPerCycle);
     }
 
     /////////////////////////////////
@@ -69,21 +88,26 @@ public class MEStockingHatchPartMachine extends MEInputHatchPartMachine implemen
     /////////////////////////////////
 
     @Override
-    public void addedToController(MultiblockControllerMachine controller, String name) {
-        super.addedToController(controller, name);
-        IMEStockingPart.super.addedToController(controller, name);
+    public void addedToController(IMultiController controller) {
+        super.addedToController(controller);
+        IMEStockingPart.super.addedToController(controller);
     }
 
     @Override
-    public void removedFromController(MultiblockControllerMachine controller) {
+    public void removedFromController(IMultiController controller) {
         IMEStockingPart.super.removedFromController(controller);
         super.removedFromController(controller);
     }
 
     @Override
-    protected NotifiableFluidTank createTank(int initialCapacity, int slots) {
+    protected NotifiableFluidTank createTank(int initialCapacity, int slots, Object... args) {
         this.aeFluidHandler = new ExportOnlyAEStockingFluidList(this, CONFIG_SIZE);
         return this.aeFluidHandler;
+    }
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     /////////////////////////////////
@@ -121,12 +145,10 @@ public class MEStockingHatchPartMachine extends MEInputHatchPartMachine implemen
         }
     }
 
-    /*
-     * @Override
-     * public void attachSideTabs(TabsWidget sideTabs) {
-     * sideTabs.setMainTab(this); // removes the cover configurator, it's pointless and clashes with layout.
-     * }
-     */
+    @Override
+    public void attachSideTabs(TabsWidget sideTabs) {
+        sideTabs.setMainTab(this); // removes the cover configurator, it's pointless and clashes with layout.
+    }
 
     @Override
     protected void flushInventory() {
@@ -143,8 +165,8 @@ public class MEStockingHatchPartMachine extends MEInputHatchPartMachine implemen
         if (config == null) return false;
         if (!isFormed()) return false;
 
-        for (MultiblockControllerMachine controller : getControllers()) {
-            for (MultiblockPartMachine part : controller.getParts()) {
+        for (IMultiController controller : getControllers()) {
+            for (IMultiPart part : controller.getParts()) {
                 if (part instanceof MEStockingHatchPartMachine hatch) {
                     if (hatch == this) continue;
                     if (hatch.aeFluidHandler.hasStackInConfig(config, false)) {
@@ -160,7 +182,6 @@ public class MEStockingHatchPartMachine extends MEInputHatchPartMachine implemen
     public void setAutoPull(boolean autoPull) {
         this.autoPull = autoPull;
         if (!isRemote()) {
-            syncDataHolder.markClientSyncFieldDirty("autoPull");
             if (!this.autoPull) {
                 this.aeFluidHandler.clearInventory(0);
             } else if (updateMEStatus()) {
@@ -168,11 +189,6 @@ public class MEStockingHatchPartMachine extends MEInputHatchPartMachine implemen
                 updateTankSubscription();
             }
         }
-    }
-
-    public void setTicksPerCycle(int ticksPerCycle) {
-        this.ticksPerCycle = ticksPerCycle;
-        setOffsetBound(ticksPerCycle);
     }
 
     private void refreshList() {
@@ -234,19 +250,31 @@ public class MEStockingHatchPartMachine extends MEInputHatchPartMachine implemen
         aeFluidHandler.clearInventory(index);
     }
 
+    ///////////////////////////////
+    // ********** GUI ***********//
+    ///////////////////////////////
+
+    @Override
+    public void attachConfigurators(ConfiguratorPanel configuratorPanel) {
+        IMEStockingPart.super.attachConfigurators(configuratorPanel);
+        super.attachConfigurators(configuratorPanel);
+        configuratorPanel.attachConfigurators(new AutoStockingFancyConfigurator(this));
+    }
+
     ////////////////////////////////
     // ******* Interaction *******//
     ////////////////////////////////
 
     @Override
-    protected InteractionResult onScrewdriverClick(ExtendedUseOnContext context) {
+    protected InteractionResult onScrewdriverClick(Player playerIn, InteractionHand hand, Direction gridSide,
+                                                   BlockHitResult hitResult) {
         if (!isRemote()) {
             setAutoPull(!autoPull);
             if (autoPull) {
-                context.getPlayer().sendSystemMessage(
+                playerIn.sendSystemMessage(
                         Component.translatable("gtceu.machine.me.stocking_auto_pull_enabled"));
             } else {
-                context.getPlayer().sendSystemMessage(
+                playerIn.sendSystemMessage(
                         Component.translatable("gtceu.machine.me.stocking_auto_pull_disabled"));
             }
         }
@@ -258,9 +286,9 @@ public class MEStockingHatchPartMachine extends MEInputHatchPartMachine implemen
     ////////////////////////////////
 
     @Override
-    protected CompoundTag writeConfigToTag(HolderLookup.Provider provider) {
+    protected CompoundTag writeConfigToTag() {
         if (!autoPull) {
-            CompoundTag tag = super.writeConfigToTag(provider);
+            CompoundTag tag = super.writeConfigToTag();
             tag.putBoolean("AutoPull", false);
             return tag;
         }
@@ -268,21 +296,21 @@ public class MEStockingHatchPartMachine extends MEInputHatchPartMachine implemen
         CompoundTag tag = new CompoundTag();
         tag.putBoolean("AutoPull", true);
         tag.putByte("GhostCircuit",
-                (byte) circuitSlot.getCurrentCircuit());
+                (byte) IntCircuitBehaviour.getCircuitConfiguration(circuitInventory.getStackInSlot(0)));
         return tag;
     }
 
     @Override
-    protected void readConfigFromTag(HolderLookup.Provider provider, CompoundTag tag) {
+    protected void readConfigFromTag(CompoundTag tag) {
         if (tag.getBoolean("AutoPull")) {
             // if being set to auto-pull, no need to read the configured slots
             this.setAutoPull(true);
-            circuitSlot.setCurrentCircuit(tag.getByte("GhostCircuit"));
+            circuitInventory.setStackInSlot(0, IntCircuitBehaviour.stack(tag.getByte("GhostCircuit")));
             return;
         }
         // set auto pull first to avoid issues with clearing the config after reading from the data stick
         this.setAutoPull(false);
-        super.readConfigFromTag(provider, tag);
+        super.readConfigFromTag(tag);
     }
 
     private class ExportOnlyAEStockingFluidList extends ExportOnlyAEFluidList {

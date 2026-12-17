@@ -1,28 +1,26 @@
 package com.gregtechceu.gtceu.utils.input;
 
 import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.common.network.GTNetwork;
 import com.gregtechceu.gtceu.common.network.packets.CPacketKeyDown;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.settings.IKeyConflictContext;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.settings.IKeyConflictContext;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import it.unimi.dsi.fastutil.ints.Int2BooleanMap;
 import it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import lombok.Getter;
 import org.jetbrains.annotations.ApiStatus;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
 import java.util.Set;
@@ -34,7 +32,6 @@ public final class SyncedKeyMapping {
     private static final Int2ObjectMap<SyncedKeyMapping> KEYMAPPINGS = new Int2ObjectOpenHashMap<>();
     private static int syncIndex = 0;
 
-    @Getter
     @OnlyIn(Dist.CLIENT)
     private KeyMapping keyMapping;
     @OnlyIn(Dist.CLIENT)
@@ -48,8 +45,8 @@ public final class SyncedKeyMapping {
     private static final Int2BooleanMap updatingKeyDown = new Int2BooleanOpenHashMap();
 
     private final WeakHashMap<ServerPlayer, Boolean> serverMapping = new WeakHashMap<>();
-    private final WeakHashMap<ServerPlayer, Set<TextPressedListener>> playerListeners = new WeakHashMap<>();
-    private final Set<TextPressedListener> globalListeners = Collections.newSetFromMap(new WeakHashMap<>());
+    private final WeakHashMap<ServerPlayer, Set<IKeyPressedListener>> playerListeners = new WeakHashMap<>();
+    private final Set<IKeyPressedListener> globalListeners = Collections.newSetFromMap(new WeakHashMap<>());
 
     private SyncedKeyMapping(Supplier<Supplier<KeyMapping>> mcKeyMapping) {
         if (GTCEu.isClientSide()) {
@@ -85,7 +82,7 @@ public final class SyncedKeyMapping {
      * @param mcKeyMapping Doubly-wrapped supplier around a keymapping from
      *                     {@link net.minecraft.client.Options Minecraft.getInstance().options}.
      */
-    public static @NotNull SyncedKeyMapping createFromMC(@NotNull Supplier<Supplier<KeyMapping>> mcKeyMapping) {
+    public static SyncedKeyMapping createFromMC(Supplier<Supplier<KeyMapping>> mcKeyMapping) {
         return new SyncedKeyMapping(mcKeyMapping);
     }
 
@@ -94,7 +91,7 @@ public final class SyncedKeyMapping {
      *
      * @param keyCode The key code.
      */
-    public static @NotNull SyncedKeyMapping create(int keyCode) {
+    public static SyncedKeyMapping create(int keyCode) {
         return new SyncedKeyMapping(keyCode);
     }
 
@@ -106,9 +103,7 @@ public final class SyncedKeyMapping {
      * @param ctx     Conflict context for the keymapping options category.
      * @param keyCode The key code, from {@link InputConstants}.
      */
-    public static @NotNull SyncedKeyMapping createConfigurable(@NotNull String nameKey,
-                                                               @NotNull IKeyConflictContext ctx,
-                                                               int keyCode) {
+    public static SyncedKeyMapping createConfigurable(String nameKey, IKeyConflictContext ctx, int keyCode) {
         return createConfigurable(nameKey, ctx, keyCode, GTCEu.NAME);
     }
 
@@ -121,28 +116,14 @@ public final class SyncedKeyMapping {
      * @param keyCode  The key code, from {@link InputConstants}.
      * @param category The category in the MC options page.
      */
-    public static @NotNull SyncedKeyMapping createConfigurable(@NotNull String nameKey,
-                                                               @NotNull IKeyConflictContext ctx,
-                                                               int keyCode, @NotNull String category) {
+    public static SyncedKeyMapping createConfigurable(String nameKey, IKeyConflictContext ctx, int keyCode,
+                                                      String category) {
         return new SyncedKeyMapping(nameKey, ctx, keyCode, category);
     }
 
     @OnlyIn(Dist.CLIENT)
-    private @NotNull Object createKeyMapping(@NotNull String nameKey, @NotNull IKeyConflictContext ctx, int keyCode,
-                                             String category) {
+    private Object createKeyMapping(String nameKey, IKeyConflictContext ctx, int keyCode, String category) {
         return new KeyMapping(nameKey, ctx, InputConstants.Type.KEYSYM, keyCode, category);
-    }
-
-    /**
-     * Check if the current client-side player is holding down this key.
-     *
-     * @return If the key is held. Always returns false on the server.
-     */
-    public boolean isKeyDown() {
-        if (GTCEu.isClientSide()) {
-            return isKeyDownClient();
-        }
-        return false;
     }
 
     /**
@@ -152,44 +133,33 @@ public final class SyncedKeyMapping {
      *
      * @return If the key is held.
      */
-    public boolean isKeyDown(@NotNull Player player) {
-        if (player.level().isClientSide()) {
-            return isKeyDownClient();
+    public boolean isKeyDown(Player player) {
+        if (player.level().isClientSide) {
+            if (keyMapping != null) {
+                return keyMapping.isDown();
+            }
+            long id = Minecraft.getInstance().getWindow().getWindow();
+            return InputConstants.isKeyDown(id, keyCode);
         }
         Boolean isKeyDown = serverMapping.get((ServerPlayer) player);
         return isKeyDown != null ? isKeyDown : false;
     }
 
     /**
-     * Is only safe to call on the client side
-     *
-     * @return if the key is down
-     */
-    private boolean isKeyDownClient() {
-        if (keyMapping != null) {
-            return keyMapping.isDown();
-        }
-        long id = Minecraft.getInstance().getWindow().getWindow();
-        return InputConstants.isKeyDown(id, keyCode);
-    }
-
-    /**
-     * Registers an {@link TextPressedListener} to this key, which will have its {@link TextPressedListener#onKeyPressed
+     * Registers an {@link IKeyPressedListener} to this key, which will have its {@link IKeyPressedListener#onKeyPressed
      * onKeyPressed} method called when the provided player presses this key.
      *
      * @param player   The player who owns this listener.
      * @param listener The handler for the key clicked event.
      */
-    public @NotNull SyncedKeyMapping registerPlayerListener(@NotNull ServerPlayer player,
-                                                            @NotNull TextPressedListener listener) {
-        Set<TextPressedListener> listenerSet = playerListeners
+    public SyncedKeyMapping registerPlayerListener(ServerPlayer player, IKeyPressedListener listener) {
+        Set<IKeyPressedListener> listenerSet = playerListeners
                 .computeIfAbsent(player, $ -> Collections.newSetFromMap(new WeakHashMap<>()));
         listenerSet.add(listener);
         return this;
     }
 
-    @ApiStatus.Internal
-    public static void onRegisterKeyBinds(@NotNull RegisterKeyMappingsEvent event) {
+    public static void onRegisterKeyBinds(RegisterKeyMappingsEvent event) {
         for (SyncedKeyMapping value : KEYMAPPINGS.values()) {
             if (value.keyMappingGetter != null) {
                 value.keyMapping = value.keyMappingGetter.get().get();
@@ -207,20 +177,20 @@ public final class SyncedKeyMapping {
      * @param player   The player who owns this listener.
      * @param listener The handler for the key clicked event.
      */
-    public void removePlayerListener(@NotNull ServerPlayer player, @NotNull TextPressedListener listener) {
-        Set<TextPressedListener> listenerSet = playerListeners.get(player);
+    public void removePlayerListener(ServerPlayer player, IKeyPressedListener listener) {
+        Set<IKeyPressedListener> listenerSet = playerListeners.get(player);
         if (listenerSet != null) {
             listenerSet.remove(listener);
         }
     }
 
     /**
-     * Registers an {@link TextPressedListener} to this key, which will have its {@link TextPressedListener#onKeyPressed
+     * Registers an {@link IKeyPressedListener} to this key, which will have its {@link IKeyPressedListener#onKeyPressed
      * onKeyPressed} method called when any player presses this key.
      *
      * @param listener The handler for the key clicked event.
      */
-    public @NotNull SyncedKeyMapping registerGlobalListener(@NotNull TextPressedListener listener) {
+    public SyncedKeyMapping registerGlobalListener(IKeyPressedListener listener) {
         globalListeners.add(listener);
         return this;
     }
@@ -230,32 +200,33 @@ public final class SyncedKeyMapping {
      *
      * @param listener The handler for the key clicked event.
      */
-    public void removeGlobalListener(@NotNull TextPressedListener listener) {
+    public void removeGlobalListener(IKeyPressedListener listener) {
         globalListeners.remove(listener);
     }
 
-    @ApiStatus.Internal
     @SubscribeEvent
     @OnlyIn(Dist.CLIENT)
-    public static void onClientTick(ClientTickEvent.Pre event) {
-        updatingKeyDown.clear();
-        for (var entry : KEYMAPPINGS.int2ObjectEntrySet()) {
-            SyncedKeyMapping keyMapping = entry.getValue();
-            boolean previousKeyDown = keyMapping.isKeyDown;
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) {
+            updatingKeyDown.clear();
+            for (var entry : KEYMAPPINGS.int2ObjectEntrySet()) {
+                SyncedKeyMapping keyMapping = entry.getValue();
+                boolean previousKeyDown = keyMapping.isKeyDown;
 
-            if (keyMapping.keyMapping != null) {
-                keyMapping.isKeyDown = keyMapping.keyMapping.isDown();
-            } else {
-                long id = Minecraft.getInstance().getWindow().getWindow();
-                keyMapping.isKeyDown = InputConstants.isKeyDown(id, keyMapping.keyCode);
-            }
+                if (keyMapping.keyMapping != null) {
+                    keyMapping.isKeyDown = keyMapping.keyMapping.isDown();
+                } else {
+                    long id = Minecraft.getInstance().getWindow().getWindow();
+                    keyMapping.isKeyDown = InputConstants.isKeyDown(id, keyMapping.keyCode);
+                }
 
-            if (previousKeyDown != keyMapping.isKeyDown) {
-                updatingKeyDown.put(entry.getIntKey(), keyMapping.isKeyDown);
+                if (previousKeyDown != keyMapping.isKeyDown) {
+                    updatingKeyDown.put(entry.getIntKey(), keyMapping.isKeyDown);
+                }
             }
-        }
-        if (!updatingKeyDown.isEmpty()) {
-            PacketDistributor.sendToServer(new CPacketKeyDown(updatingKeyDown));
+            if (!updatingKeyDown.isEmpty()) {
+                GTNetwork.sendToServer(new CPacketKeyDown(updatingKeyDown));
+            }
         }
     }
 
@@ -264,14 +235,14 @@ public final class SyncedKeyMapping {
         this.serverMapping.put(player, keyDown);
 
         // Player listeners
-        Set<TextPressedListener> listenerSet = playerListeners.get(player);
+        Set<IKeyPressedListener> listenerSet = playerListeners.get(player);
         if (listenerSet != null && !listenerSet.isEmpty()) {
-            for (TextPressedListener listener : listenerSet) {
+            for (IKeyPressedListener listener : listenerSet) {
                 listener.onKeyPressed(player, this, keyDown);
             }
         }
         // Global listeners
-        for (TextPressedListener listener : globalListeners) {
+        for (IKeyPressedListener listener : globalListeners) {
             listener.onKeyPressed(player, this, keyDown);
         }
     }

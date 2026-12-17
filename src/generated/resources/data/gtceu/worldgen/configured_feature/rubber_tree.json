@@ -13,8 +13,10 @@
       "height": 1,
       "offset": {
         "type": "minecraft:uniform",
-        "max_inclusive": 1,
-        "min_inclusive": 0
+        "value": {
+          "max_inclusive": 1,
+          "min_inclusive": 0
+        }
       },
       "radius": 1
     },

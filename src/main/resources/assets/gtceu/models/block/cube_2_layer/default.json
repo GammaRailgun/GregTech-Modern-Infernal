@@ -16,7 +16,7 @@
     {
       "from": [  0,  0,  0 ],
       "to":   [ 16, 16, 16 ],
-      "neoforge_data": { "block_light": 15, "sky_light": 15 },
+      "forge_data": { "block_light": 15, "sky_light": 15 },
       "shade": false,
       "faces": {
         "down":  { "texture": "#top_down",  "cullface": "down"  },

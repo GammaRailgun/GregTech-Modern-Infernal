@@ -2,12 +2,11 @@ package com.gregtechceu.gtceu.api.transfer.fluid;
 
 import com.gregtechceu.gtceu.GTCEu;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.neoforged.neoforge.common.util.INBTSerializable;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.common.util.INBTSerializable;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
 import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
@@ -135,12 +134,12 @@ public class FluidHandlerList implements IFluidHandlerModifiable, INBTSerializab
     }
 
     @Override
-    public CompoundTag serializeNBT(HolderLookup.Provider provider) {
+    public CompoundTag serializeNBT() {
         var tag = new CompoundTag();
         var list = new ListTag();
         for (IFluidHandler handler : handlers) {
             if (handler instanceof INBTSerializable<?> serializable) {
-                list.add(serializable.serializeNBT(provider));
+                list.add(serializable.serializeNBT());
             } else {
                 GTCEu.LOGGER.warn("[FluidHandlerList] internal tank doesn't support serialization");
             }
@@ -150,13 +149,12 @@ public class FluidHandlerList implements IFluidHandlerModifiable, INBTSerializab
         return tag;
     }
 
-    @SuppressWarnings({ "rawtypes", "unchecked" })
     @Override
-    public void deserializeNBT(HolderLookup.Provider provider, CompoundTag nbt) {
+    public void deserializeNBT(CompoundTag nbt) {
         var list = nbt.getList("tanks", nbt.getByte("type"));
         for (int i = 0; i < list.size(); i++) {
             if (handlers[i] instanceof INBTSerializable serializable) {
-                serializable.deserializeNBT(provider, list.get(i));
+                serializable.deserializeNBT(list.get(i));
             } else {
                 GTCEu.LOGGER.warn("[FluidHandlerList] internal tank doesn't support serialization");
             }

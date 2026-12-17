@@ -5,7 +5,6 @@ import com.gregtechceu.gtceu.api.misc.virtualregistry.entries.VirtualItemStorage
 import com.gregtechceu.gtceu.api.misc.virtualregistry.entries.VirtualRedstone;
 import com.gregtechceu.gtceu.api.misc.virtualregistry.entries.VirtualTank;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 
@@ -33,8 +32,13 @@ public final class EntryTypes<T extends VirtualEntry> {
     }
 
     @Nullable
+    public static EntryTypes<? extends VirtualEntry> fromString(String name) {
+        return TYPES_MAP.getOrDefault(GTCEu.id(name), null);
+    }
+
+    @Nullable
     public static EntryTypes<? extends VirtualEntry> fromLocation(ResourceLocation location) {
-        return TYPES_MAP.get(location);
+        return TYPES_MAP.getOrDefault(location, null);
     }
 
     public static <E extends VirtualEntry> EntryTypes<E> addEntryType(ResourceLocation location, Supplier<E> supplier) {
@@ -47,9 +51,9 @@ public final class EntryTypes<T extends VirtualEntry> {
         return type;
     }
 
-    public T createInstance(HolderLookup.Provider registries, CompoundTag nbt) {
+    public T createInstance(CompoundTag nbt) {
         var entry = createInstance();
-        entry.deserializeNBT(registries, nbt);
+        entry.deserializeNBT(nbt);
         return entry;
     }
 

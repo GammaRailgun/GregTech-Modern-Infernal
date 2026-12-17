@@ -4,7 +4,7 @@ import com.gregtechceu.gtceu.api.cosmetics.event.RegisterGTCapesEvent;
 
 import net.minecraft.resources.ResourceLocation;
 
-import dev.latvian.mods.kubejs.event.KubeEvent;
+import dev.latvian.mods.kubejs.event.EventJS;
 import dev.latvian.mods.kubejs.typings.Info;
 import dev.latvian.mods.kubejs.typings.Param;
 
@@ -13,7 +13,7 @@ import java.util.UUID;
 @Info("""
         Invoked when the server is first loaded.
         """)
-public class RegisterCapesEventJS implements KubeEvent {
+public class RegisterCapesEventJS extends EventJS {
 
     private final RegisterGTCapesEvent event;
 

@@ -1,60 +1,41 @@
 package com.gregtechceu.gtceu.api.machine.feature;
 
-import com.gregtechceu.gtceu.api.capability.recipe.FluidRecipeCapability;
-import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
 import com.gregtechceu.gtceu.api.capability.recipe.RecipeCapability;
 
 import net.minecraft.util.StringRepresentable;
 
-import it.unimi.dsi.fastutil.objects.Reference2IntMap;
-import lombok.Getter;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.function.Predicate;
 
 public interface IVoidable extends IMachineFeature {
 
     default boolean canVoidRecipeOutputs(RecipeCapability<?> capability) {
-        return getVoidingMode().canVoid(capability) ||
-                self().getDefinition().getRecipeOutputLimits().getOrDefault(capability, -1) == 0;
+        return self().getDefinition().getRecipeOutputLimits().containsKey(capability);
     }
 
-    default Reference2IntMap<RecipeCapability<?>> getOutputLimits() {
+    default Object2IntMap<RecipeCapability<?>> getOutputLimits() {
         return self().getDefinition().getRecipeOutputLimits();
-    }
-
-    default void setVoidingMode(VoidingMode mode) {}
-
-    default VoidingMode getVoidingMode() {
-        return VoidingMode.VOID_NONE;
     }
 
     enum VoidingMode implements StringRepresentable {
 
-        VOID_NONE("gtceu.gui.no_voiding", cap -> false),
-        VOID_ITEMS("gtceu.gui.item_voiding", cap -> cap == ItemRecipeCapability.CAP),
-        VOID_FLUIDS("gtceu.gui.fluid_voiding", cap -> cap == FluidRecipeCapability.CAP),
-        VOID_ITEMS_FLUIDS("gtceu.gui.all_voiding",
-                cap -> cap == ItemRecipeCapability.CAP || cap == FluidRecipeCapability.CAP);
+        VOID_NONE("gtceu.gui.multiblock_no_voiding"),
+        VOID_ITEMS("gtceu.gui.multiblock_item_voiding"),
+        VOID_FLUIDS("gtceu.gui.multiblock_fluid_voiding"),
+        VOID_BOTH("gtceu.gui.multiblock_item_fluid_voiding");
 
         public static final VoidingMode[] VALUES = values();
 
-        @Getter
-        private final String tooltip;
-        private final Predicate<RecipeCapability<?>> canVoid;
+        public final String localeName;
 
-        VoidingMode(String name, Predicate<RecipeCapability<?>> canVoid) {
-            this.tooltip = name;
-            this.canVoid = canVoid;
+        VoidingMode(String name) {
+            this.localeName = name;
         }
 
-        public boolean canVoid(RecipeCapability<?> capability) {
-            return canVoid.test(capability);
-        }
-
+        @NotNull
         @Override
-        public @NotNull String getSerializedName() {
-            return tooltip;
+        public String getSerializedName() {
+            return localeName;
         }
     }
 }

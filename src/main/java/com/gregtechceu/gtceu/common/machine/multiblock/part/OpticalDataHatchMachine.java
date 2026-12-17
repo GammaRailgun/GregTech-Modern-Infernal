@@ -1,17 +1,22 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.part;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
-import com.gregtechceu.gtceu.api.capability.GTCapability;
 import com.gregtechceu.gtceu.api.capability.IDataAccessHatch;
 import com.gregtechceu.gtceu.api.capability.IOpticalDataAccessHatch;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
+import com.gregtechceu.gtceu.api.capability.forge.GTCapability;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IWorkableMultiController;
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility;
-import com.gregtechceu.gtceu.api.machine.multiblock.WorkableMultiblockMachine;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
+import com.gregtechceu.gtceu.common.blockentity.OpticalPipeBlockEntity;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
 
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
@@ -29,27 +34,27 @@ public class OpticalDataHatchMachine extends MultiblockPartMachine implements IO
     @Getter
     private final boolean isTransmitter;
 
-    public OpticalDataHatchMachine(BlockEntityCreationInfo info, boolean isTransmitter) {
-        super(info);
+    public OpticalDataHatchMachine(IMachineBlockEntity holder, boolean isTransmitter) {
+        super(holder);
         this.isTransmitter = isTransmitter;
     }
 
     @Override
-    public boolean isRecipeAvailable(GTRecipe recipe, Collection<IDataAccessHatch> seen) {
+    public boolean isRecipeAvailable(@NotNull GTRecipe recipe, @NotNull Collection<IDataAccessHatch> seen) {
         seen.add(this);
         if (!isFormed()) {
             return false;
         }
 
         if (isTransmitter()) {
-            MultiblockControllerMachine controller = getControllers().first();
-            if (!(controller instanceof WorkableMultiblockMachine workable) || !workable.getRecipeLogic().isWorking())
+            IMultiController controller = getControllers().first();
+            if (!(controller instanceof IWorkableMultiController workable) || !workable.getRecipeLogic().isWorking())
                 return false;
 
             List<IDataAccessHatch> dataAccesses = new ArrayList<>();
             List<IDataAccessHatch> transmitters = new ArrayList<>();
             for (var part : controller.getParts()) {
-                Block block = part.getBlockState().getBlock();
+                Block block = part.self().getBlockState().getBlock();
                 if (part instanceof IDataAccessHatch hatch && PartAbility.DATA_ACCESS.isApplicable(block)) {
                     dataAccesses.add(hatch);
                 }
@@ -62,10 +67,18 @@ public class OpticalDataHatchMachine extends MultiblockPartMachine implements IO
             return isRecipeAvailable(dataAccesses, seen, recipe) ||
                     isRecipeAvailable(transmitters, seen, recipe);
         } else {
-            IDataAccessHatch cap = getLevel().getCapability(GTCapability.CAPABILITY_DATA_ACCESS,
-                    getBlockPos().relative(getFrontFacing()), getFrontFacing().getOpposite());
-            return cap != null && cap.isRecipeAvailable(recipe, seen);
+            BlockEntity tileEntity = getLevel().getBlockEntity(getPos().relative(getFrontFacing()));
+            if (tileEntity == null) return false;
+
+            if (tileEntity instanceof OpticalPipeBlockEntity) {
+                // noinspection DataFlowIssue
+                IDataAccessHatch cap = tileEntity.getCapability(GTCapability.CAPABILITY_DATA_ACCESS,
+                        getFrontFacing().getOpposite()).orElse(null);
+                // noinspection ConstantValue
+                return cap != null && cap.isRecipeAvailable(recipe, seen);
+            }
         }
+        return false;
     }
 
     private static boolean isRecipeAvailable(@NotNull Iterable<? extends IDataAccessHatch> hatches,
@@ -86,7 +99,12 @@ public class OpticalDataHatchMachine extends MultiblockPartMachine implements IO
     }
 
     @Override
-    public boolean canShared(MultiblockControllerMachine controller, String substructureName) {
+    public boolean shouldOpenUI(Player player, InteractionHand hand, BlockHitResult hit) {
+        return false;
+    }
+
+    @Override
+    public boolean canShared() {
         return false;
     }
 

@@ -1,46 +1,34 @@
 package com.gregtechceu.gtceu.api.data.chemical.material.properties;
 
-import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
-import com.gregtechceu.gtceu.api.registry.registrate.GTRegistrate;
 import com.gregtechceu.gtceu.utils.memoization.GTMemoizer;
 
 import net.minecraft.Util;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 
 import com.google.common.base.Preconditions;
 import lombok.Getter;
 import lombok.Setter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
-import java.util.*;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.function.Supplier;
 
 // TODO document
 public class ArmorProperty implements IMaterialProperty {
 
-    private static final EnumMap<ArmorItem.Type, Integer> HEALTH_FUNCTION_FOR_TYPE = Util.make(
-            new EnumMap<>(ArmorItem.Type.class), (map) -> {
-                map.put(ArmorItem.Type.BOOTS, 13);
-                map.put(ArmorItem.Type.LEGGINGS, 15);
-                map.put(ArmorItem.Type.CHESTPLATE, 16);
-                map.put(ArmorItem.Type.HELMET, 11);
-            });
-
-    @Getter
     @Setter
     @Range(from = 0, to = Integer.MAX_VALUE)
     private int durabilityMultiplier;
@@ -48,19 +36,19 @@ public class ArmorProperty implements IMaterialProperty {
     private Map<ArmorItem.Type, Integer> protectionValues;
     @Setter
     private int enchantability;
-    @Setter
-    private Holder<SoundEvent> sound;
+    private Supplier<SoundEvent> sound;
     @Setter
     private float toughness;
     @Setter
     private float knockbackResistance;
 
+    @Nullable
     @Setter
-    private Supplier<@Nullable Ingredient> repairIngredient;
+    private Supplier<@NotNull Ingredient> repairIngredient;
     private boolean noRepair;
 
     @Setter
-    private ResourceLocation textureName = GTCEu.id("metal");
+    private String name = "gtceu:metal";
     @Getter
     @Setter
     private CustomTextureGetter customTextureGetter = (stack, entity, slot, overlay) -> null;
@@ -70,23 +58,24 @@ public class ArmorProperty implements IMaterialProperty {
     private boolean dyeable;
 
     @Getter
-    @Setter
-    private List<ArmorMaterial.Layer> layers = null;
-
-    @Getter
-    private Holder<ArmorMaterial> armorMaterial;
+    private final ArmorMaterial armorMaterial;
     private Material material;
 
     public ArmorProperty(int durabilityMultiplier, int[] protectionValues) {
         this.durabilityMultiplier = durabilityMultiplier;
         this.protectionValues = Util.make(new EnumMap<>(ArmorItem.Type.class), map -> {
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < ArmorItem.Type.values().length; i++) {
                 map.put(ArmorItem.Type.values()[i], protectionValues[i]);
             }
         });
-        this.sound = SoundEvents.ARMOR_EQUIP_IRON;
+        this.sound = GTMemoizer.memoize(() -> SoundEvents.ARMOR_EQUIP_IRON);
         this.toughness = 0;
         this.knockbackResistance = 0;
+        this.armorMaterial = new ArmorMaterial();
+    }
+
+    public void setSound(Supplier<SoundEvent> sound) {
+        this.sound = GTMemoizer.memoize(sound);
     }
 
     @Override
@@ -94,23 +83,9 @@ public class ArmorProperty implements IMaterialProperty {
         if (this.material == null) {
             this.material = properties.getMaterial();
         }
-
-        if (this.repairIngredient == null && noRepair) {
-            this.repairIngredient = () -> null;
-        } else if (this.repairIngredient == null) {
+        if (this.repairIngredient == null && !noRepair) {
             this.repairIngredient = GTMemoizer
                     .memoize(() -> Ingredient.of(ChemicalHelper.getTag(TagPrefix.plate, material)));
-        }
-
-        if (this.layers == null) {
-            this.layers = List.of(new ArmorMaterial.Layer(this.textureName, "", this.dyeable));
-        }
-        if (this.armorMaterial == null) {
-            GTRegistrate registrate = GTRegistrate.createIgnoringListenerErrors(this.material.getModid());
-            this.armorMaterial = registrate.generic(this.material.getName(), Registries.ARMOR_MATERIAL,
-                    () -> new ArmorMaterial(protectionValues, enchantability, sound, repairIngredient,
-                            layers, toughness, knockbackResistance))
-                    .register();
         }
     }
 
@@ -175,9 +150,12 @@ public class ArmorProperty implements IMaterialProperty {
             return this;
         }
 
-        public ArmorProperty.Builder repairIngredient(@Nullable Supplier<Ingredient> repairIngredient) {
+        /**
+         * Set an Ingredient to use as the repair ingredient when repairing armors made of this Material in an Anvil.
+         */
+        public ArmorProperty.Builder repairIngredient(@Nullable Supplier<@NotNull Ingredient> repairIngredient) {
             if (repairIngredient == null) {
-                armorProperty.repairIngredient = () -> null;
+                armorProperty.repairIngredient = null;
                 armorProperty.noRepair = true;
             } else {
                 armorProperty.repairIngredient = GTMemoizer.memoize(repairIngredient);
@@ -216,19 +194,10 @@ public class ArmorProperty implements IMaterialProperty {
             return this;
         }
 
-        public ArmorProperty.Builder layers(ArmorMaterial.Layer... layers) {
-            return layers(Arrays.asList(layers));
-        }
-
-        public ArmorProperty.Builder layers(List<ArmorMaterial.Layer> layers) {
-            armorProperty.layers = layers;
-            return this;
-        }
-
         /**
          * Set a custom worn armor texture for armor made of this Material.
          */
-        public ArmorProperty.Builder customTexture(ArmorProperty.CustomTextureGetter textureGetter) {
+        public ArmorProperty.Builder customTexture(ArmorProperty.@NotNull CustomTextureGetter textureGetter) {
             armorProperty.customTextureGetter = textureGetter;
             return this;
         }
@@ -241,7 +210,63 @@ public class ArmorProperty implements IMaterialProperty {
     @FunctionalInterface
     public interface CustomTextureGetter {
 
-        ResourceLocation getCustomTexture(ItemStack stack, Entity entity, EquipmentSlot slot,
-                                          ArmorMaterial.Layer layer);
+        ResourceLocation getCustomTexture(ItemStack stack, Entity entity, EquipmentSlot slot, boolean overlay);
+    }
+
+    public class ArmorMaterial implements net.minecraft.world.item.ArmorMaterial {
+
+        private static final EnumMap<ArmorItem.Type, Integer> HEALTH_FUNCTION_FOR_TYPE = Util
+                .make(new EnumMap<>(ArmorItem.Type.class), (map) -> {
+                    map.put(ArmorItem.Type.BOOTS, 13);
+                    map.put(ArmorItem.Type.LEGGINGS, 15);
+                    map.put(ArmorItem.Type.CHESTPLATE, 16);
+                    map.put(ArmorItem.Type.HELMET, 11);
+                });
+
+        @Override
+        public int getDurabilityForType(ArmorItem.@NotNull Type type) {
+            return HEALTH_FUNCTION_FOR_TYPE.get(type) * ArmorProperty.this.durabilityMultiplier;
+        }
+
+        @Override
+        public int getDefenseForType(ArmorItem.@NotNull Type type) {
+            return ArmorProperty.this.protectionValues.get(type);
+        }
+
+        @Override
+        public int getEnchantmentValue() {
+            return ArmorProperty.this.enchantability;
+        }
+
+        @Override
+        public @NotNull SoundEvent getEquipSound() {
+            return ArmorProperty.this.sound.get();
+        }
+
+        @Override
+        public @NotNull Ingredient getRepairIngredient() {
+            return ArmorProperty.this.repairIngredient != null ?
+                    ArmorProperty.this.repairIngredient.get() :
+                    Ingredient.EMPTY;
+        }
+
+        @Override
+        public @NotNull String getName() {
+            return ArmorProperty.this.name;
+        }
+
+        @Override
+        public float getToughness() {
+            return ArmorProperty.this.toughness;
+        }
+
+        @Override
+        public float getKnockbackResistance() {
+            return ArmorProperty.this.knockbackResistance;
+        }
+
+        public ArmorProperty getArmorProperty() {
+            return ArmorProperty.this;
+        }
     }
 }

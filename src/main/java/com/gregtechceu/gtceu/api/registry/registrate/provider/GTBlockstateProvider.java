@@ -5,23 +5,27 @@ import com.gregtechceu.gtceu.api.data.RotationState;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
 import com.gregtechceu.gtceu.client.util.ExtendedBlockModelRotation;
 
+import net.minecraft.core.Direction;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.models.blockstates.*;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.client.model.generators.IGeneratedBlockState;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
-import net.neoforged.neoforge.common.data.ExistingFileHelper.ResourceType;
+import net.minecraftforge.client.model.generators.IGeneratedBlockState;
+import net.minecraftforge.common.data.ExistingFileHelper;
+import net.minecraftforge.common.data.ExistingFileHelper.ResourceType;
+import net.minecraftforge.data.event.GatherDataEvent;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.tterrag.registrate.AbstractRegistrate;
 import com.tterrag.registrate.providers.ProviderType;
 import com.tterrag.registrate.providers.RegistrateBlockstateProvider;
+import com.tterrag.registrate.providers.RegistrateProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -36,10 +40,11 @@ public class GTBlockstateProvider extends RegistrateBlockstateProvider {
     public static final ResourceType TEXTURE = new ResourceType(PackType.CLIENT_RESOURCES, ".png", "textures");
     public static final ResourceType MODEL = new ResourceType(PackType.CLIENT_RESOURCES, ".json", "models");
 
-    public GTBlockstateProvider(ProviderType.Context<GTBlockstateProvider> context) {
-        this(context.parent(), context.output(), context.fileHelper());
+    public GTBlockstateProvider(AbstractRegistrate<?> parent, GatherDataEvent event,
+                                Map<ProviderType<?>, RegistrateProvider> existing) {
+        this(parent, event.getGenerator().getPackOutput(), event.getExistingFileHelper());
         // replace the default blockstate provider with this one
-        context.existing().put(ProviderType.BLOCKSTATE, this);
+        existing.put(ProviderType.BLOCKSTATE, this);
     }
 
     public GTBlockstateProvider(AbstractRegistrate<?> parent, PackOutput packOutput, ExistingFileHelper exFileHelper) {
@@ -73,17 +78,14 @@ public class GTBlockstateProvider extends RegistrateBlockstateProvider {
 
     public MultiVariantGenerator multiVariantGenerator(Block block, Variant baseVariant) {
         var multiVariant = MultiVariantGenerator.multiVariant(block, baseVariant);
-        return addVanillaGenerator(block, multiVariant);
+        registeredBlocks.put(block, new BlockStateGeneratorWrapper(multiVariant));
+        return multiVariant;
     }
 
     public MultiPartGenerator multiPartGenerator(Block block) {
         var multiPart = MultiPartGenerator.multiPart(block);
-        return addVanillaGenerator(block, multiPart);
-    }
-
-    public <T extends BlockStateGenerator> T addVanillaGenerator(Block block, T generator) {
-        registeredBlocks.put(block, new BlockStateGeneratorWrapper(generator));
-        return generator;
+        registeredBlocks.put(block, new BlockStateGeneratorWrapper(multiPart));
+        return multiPart;
     }
 
     public static @Nullable PropertyDispatch createFacingDispatch(MachineDefinition definition) {
@@ -100,14 +102,14 @@ public class GTBlockstateProvider extends RegistrateBlockstateProvider {
             var disp = PropertyDispatch.property(rotationState.property);
 
             dispatch = disp.generate((front) -> {
-                var orientation = ExtendedBlockModelRotation.get(front);
+                var orientation = ExtendedBlockModelRotation.get(front, Direction.NORTH);
                 return applyOrientation(Variant.variant(), orientation);
             });
         } else {
             var disp = PropertyDispatch.properties(rotationState.property, GTBlockStateProperties.UPWARDS_FACING);
 
             dispatch = disp.generate((front, up) -> {
-                var orientation = ExtendedBlockModelRotation.getExtended(front, up);
+                var orientation = ExtendedBlockModelRotation.get(front, up);
                 return applyOrientation(Variant.variant(), orientation);
             });
         }
@@ -164,7 +166,7 @@ public class GTBlockstateProvider extends RegistrateBlockstateProvider {
     public record BlockStateGeneratorWrapper(BlockStateGenerator generator) implements IGeneratedBlockState {
 
         @Override
-        public @NotNull JsonObject toJson() {
+        public JsonObject toJson() {
             return generator.get().getAsJsonObject();
         }
     }

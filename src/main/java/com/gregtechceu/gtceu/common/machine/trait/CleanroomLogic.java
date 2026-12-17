@@ -4,11 +4,13 @@ import com.gregtechceu.gtceu.api.GTValues;
 import com.gregtechceu.gtceu.api.capability.IEnergyContainer;
 import com.gregtechceu.gtceu.api.capability.IWorkable;
 import com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMaintenanceMachine;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.common.capability.EnvironmentalHazardSavedData;
 import com.gregtechceu.gtceu.common.machine.multiblock.electric.CleanroomMachine;
-import com.gregtechceu.gtceu.common.machine.multiblock.part.MaintenanceHatchPartMachine;
+
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -18,14 +20,14 @@ import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
-
 public class CleanroomLogic extends RecipeLogic implements IWorkable {
 
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(CleanroomLogic.class,
+            RecipeLogic.MANAGED_FIELD_HOLDER);
     public static final int BASE_CLEAN_AMOUNT = 2;
     @Setter
     @Nullable
-    private MaintenanceHatchPartMachine maintenanceMachine;
+    private IMaintenanceMachine maintenanceMachine;
     @Setter
     @Nullable
     private IEnergyContainer energyContainer;
@@ -34,21 +36,21 @@ public class CleanroomLogic extends RecipeLogic implements IWorkable {
      */
     @Getter
     @Setter
-    @SaveField
+    @Persisted
     private boolean isActiveAndNeedsUpdate;
 
-    public CleanroomLogic() {
-        super();
+    public CleanroomLogic(CleanroomMachine machine) {
+        super(machine);
     }
 
     @Override
     public CleanroomMachine getMachine() {
-        return (CleanroomMachine) super.getMachine();
+        return (CleanroomMachine) machine;
     }
 
     @Override
-    protected List<Class<?>> validMachineClasses() {
-        return List.of(CleanroomMachine.class);
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     /**
@@ -60,18 +62,18 @@ public class CleanroomLogic extends RecipeLogic implements IWorkable {
         if (duration > 0) {
             EnvironmentalHazardSavedData environmentalHazards = EnvironmentalHazardSavedData
                     .getOrCreate((ServerLevel) this.getMachine().getLevel());
-            var zone = environmentalHazards.getZoneByContainedPos(getMachine().getBlockPos());
+            var zone = environmentalHazards.getZoneByContainedPos(getMachine().getPos());
             // all maintenance problems not being fixed or there are environmental hazards in the area
             // means the machine does not run
             if (maintenanceMachine == null || maintenanceMachine.getNumMaintenanceProblems() < 6 || zone != null) {
                 // drain the energy
                 if (!consumeEnergy()) {
-                    if (progress > 0 && regressWhenWaiting) {
+                    if (progress > 0 && machine.regressWhenWaiting()) {
                         this.progress = 1;
                     }
 
                     // the cleanroom does not have enough energy, so it looses cleanliness
-                    if (getMachine().getOffsetTimer() % duration == 0) {
+                    if (machine.self().getOffsetTimer() % duration == 0) {
                         adjustCleanAmount(true);
                     }
 
@@ -82,13 +84,13 @@ public class CleanroomLogic extends RecipeLogic implements IWorkable {
                 setStatus(Status.WORKING);
                 // increase progress
                 if (progress++ < getMaxProgress()) {
-                    if (!getMachine().onWorking()) {
+                    if (!machine.onWorking()) {
                         this.interruptRecipe();
                     }
                     return;
                 }
                 progress = 0;
-                if (!getMachine().beforeWorking(null)) {
+                if (!machine.beforeWorking(null)) {
                     return;
                 }
                 adjustCleanAmount(false);
@@ -97,11 +99,11 @@ public class CleanroomLogic extends RecipeLogic implements IWorkable {
                 if (progress > 0) {
                     progress--;
                 }
-                if (getMachine().getOffsetTimer() % duration == 0) {
+                if (machine.self().getOffsetTimer() % duration == 0) {
                     adjustCleanAmount(true);
                 }
                 setStatus(Status.IDLE);
-                getMachine().afterWorking();
+                machine.afterWorking();
             }
         }
     }
@@ -119,12 +121,11 @@ public class CleanroomLogic extends RecipeLogic implements IWorkable {
     }
 
     protected boolean consumeEnergy() {
-        var cleanroomTrait = getMachine().getTrait(CleanroomProviderTrait.class);
-        if (cleanroomTrait == null) return false;
+        var cleanroom = getMachine();
         // clamp to max for VA indexing
-        var tier = Mth.clamp(getMachine().getTier(), GTValues.ULV, GTValues.MAX);
+        var tier = Mth.clamp(cleanroom.getTier(), GTValues.ULV, GTValues.MAX);
         // use 3/16th an amp when fully clean otherwise 15/16th an amp during cleaning
-        long energyToDrain = cleanroomTrait.isActive() ? Math.max(8, (3 * GTValues.V[tier] / 16)) :
+        long energyToDrain = cleanroom.isClean() ? Math.max(8, (3 * GTValues.V[tier] / 16)) :
                 GTValues.VA[tier];
         if (energyContainer != null) {
             long resultEnergy = energyContainer.getEnergyStored() - energyToDrain;

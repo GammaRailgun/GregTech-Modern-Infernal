@@ -1,34 +1,47 @@
 package com.gregtechceu.gtceu.data.recipe.builder;
 
-import net.minecraft.core.NonNullList;
-import net.minecraft.data.recipes.RecipeOutput;
+import com.gregtechceu.gtceu.GTCEu;
+
+import com.lowdragmc.lowdraglib.utils.NBTToJsonConverter;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.recipes.FinishedRecipe;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
+import net.minecraftforge.common.crafting.StrictNBTIngredient;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 @Accessors(chain = true, fluent = true)
 public class ShapelessRecipeBuilder {
 
-    private final NonNullList<Ingredient> ingredients = NonNullList.create();
+    private List<Ingredient> ingredients = new ArrayList<>();
     @Setter
-    protected String group = "";
-    @Setter
-    private CraftingBookCategory category = CraftingBookCategory.MISC;
+    protected String group;
 
     private ItemStack output = ItemStack.EMPTY;
     @Setter
+    private float experience;
+    @Setter
+    private int cookingTime;
+    @Setter
     protected ResourceLocation id;
 
-    public ShapelessRecipeBuilder(ResourceLocation id) {
+    public ShapelessRecipeBuilder(@Nullable ResourceLocation id) {
         this.id = id;
     }
 
@@ -37,11 +50,7 @@ public class ShapelessRecipeBuilder {
     }
 
     public ShapelessRecipeBuilder requires(ItemStack itemStack) {
-        if (!itemStack.getComponentsPatch().isEmpty()) {
-            requires(DataComponentIngredient.of(true, itemStack));
-        } else {
-            requires(Ingredient.of(itemStack));
-        }
+        requires(itemStack.hasTag() ? StrictNBTIngredient.of(itemStack) : Ingredient.of(itemStack));
         return this;
     }
 
@@ -65,14 +74,74 @@ public class ShapelessRecipeBuilder {
         return this;
     }
 
-    public ShapelessRecipe build() {
-        return new ShapelessRecipe(this.group, this.category,
-                this.output, this.ingredients);
+    public ShapelessRecipeBuilder output(ItemStack itemStack, int count, CompoundTag nbt) {
+        this.output = itemStack.copy();
+        this.output.setCount(count);
+        this.output.setTag(nbt);
+        return this;
     }
 
-    public void save(RecipeOutput consumer) {
-        var recipeId = id;
+    protected ResourceLocation defaultId() {
+        return BuiltInRegistries.ITEM.getKey(output.getItem());
+    }
 
-        consumer.accept(recipeId.withPrefix("shapeless/"), build(), null);
+    public void toJson(JsonObject json) {
+        if (group != null) {
+            json.addProperty("group", group);
+        }
+
+        JsonArray jsonarray = new JsonArray();
+        for (Ingredient ingredient : ingredients) {
+            jsonarray.add(ingredient.toJson());
+        }
+        json.add("ingredients", jsonarray);
+
+        if (output.isEmpty()) {
+            GTCEu.LOGGER.error("shapeless recipe {} output is empty", id);
+            throw new IllegalArgumentException(id + ": output items is empty");
+        } else {
+            JsonObject result = new JsonObject();
+            result.addProperty("item", BuiltInRegistries.ITEM.getKey(output.getItem()).toString());
+            if (output.getCount() > 1) {
+                result.addProperty("count", output.getCount());
+            }
+            if (output.hasTag() && output.getTag() != null) {
+                result.add("nbt", NBTToJsonConverter.getObject(output.getTag()));
+            }
+            json.add("result", result);
+        }
+    }
+
+    public void save(Consumer<FinishedRecipe> consumer) {
+        consumer.accept(new FinishedRecipe() {
+
+            @Override
+            public void serializeRecipeData(JsonObject pJson) {
+                toJson(pJson);
+            }
+
+            @Override
+            public ResourceLocation getId() {
+                var ID = id == null ? defaultId() : id;
+                return new ResourceLocation(ID.getNamespace(), "shapeless" + "/" + ID.getPath());
+            }
+
+            @Override
+            public RecipeSerializer<?> getType() {
+                return RecipeSerializer.SHAPELESS_RECIPE;
+            }
+
+            @Nullable
+            @Override
+            public JsonObject serializeAdvancement() {
+                return null;
+            }
+
+            @Nullable
+            @Override
+            public ResourceLocation getAdvancementId() {
+                return null;
+            }
+        });
     }
 }

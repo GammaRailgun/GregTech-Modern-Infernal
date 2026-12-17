@@ -1,44 +1,54 @@
 package com.gregtechceu.gtceu.integration.ae2.machine;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableItemStackHandler;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.common.machine.multiblock.part.ItemBusPartMachine;
 import com.gregtechceu.gtceu.integration.ae2.machine.feature.IGridConnectedMachine;
 import com.gregtechceu.gtceu.integration.ae2.machine.trait.GridNodeHolder;
 
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.Direction;
 
 import appeng.api.networking.*;
 import appeng.api.networking.security.IActionSource;
 import lombok.Getter;
+import lombok.Setter;
 
 import java.util.EnumSet;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
 @Getter
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public abstract class MEBusPartMachine extends ItemBusPartMachine implements IGridConnectedMachine {
 
-    @SaveField
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(MEBusPartMachine.class,
+            ItemBusPartMachine.MANAGED_FIELD_HOLDER);
+
+    @Persisted
     protected final GridNodeHolder nodeHolder;
 
-    @SyncToClient
+    @DescSynced
     @Getter
+    @Setter
     protected boolean isOnline;
 
     protected final IActionSource actionSource;
 
-    public MEBusPartMachine(BlockEntityCreationInfo info, IO io, NotifiableItemStackHandler inventory) {
-        super(info, GTValues.LuV, io, inventory);
-        this.nodeHolder = attachTrait(new GridNodeHolder(this));
+    public MEBusPartMachine(IMachineBlockEntity holder, IO io, Object... args) {
+        super(holder, GTValues.LuV, io, args);
+        this.nodeHolder = createNodeHolder();
         this.actionSource = IActionSource.ofMachine(nodeHolder.getMainNode()::getNode);
     }
 
-    public void setOnline(boolean online) {
-        isOnline = online;
-        syncDataHolder.markClientSyncFieldDirty("isOnline");
+    protected GridNodeHolder createNodeHolder() {
+        return new GridNodeHolder(this);
     }
 
     @Override
@@ -70,6 +80,11 @@ public abstract class MEBusPartMachine extends ItemBusPartMachine implements IGr
     public void onRotated(Direction oldFacing, Direction newFacing) {
         super.onRotated(oldFacing, newFacing);
         getMainNode().setExposedOnSides(EnumSet.of(newFacing));
+    }
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     // By returning false here, we don't allow shift-clicking

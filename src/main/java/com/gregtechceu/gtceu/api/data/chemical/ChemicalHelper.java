@@ -1,6 +1,7 @@
 package com.gregtechceu.gtceu.api.data.chemical;
 
 import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.data.chemical.material.ItemMaterialData;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.data.chemical.material.properties.FluidProperty;
@@ -9,12 +10,11 @@ import com.gregtechceu.gtceu.api.data.chemical.material.stack.ItemMaterialInfo;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialStack;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
+import com.gregtechceu.gtceu.api.data.tag.TagUtil;
 import com.gregtechceu.gtceu.api.fluids.store.FluidStorageKey;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
-import com.gregtechceu.gtceu.common.data.GTMaterialBlocks;
-import com.gregtechceu.gtceu.common.data.GTMaterialItems;
-import com.gregtechceu.gtceu.utils.TagUtil;
+import com.gregtechceu.gtceu.common.data.GTMaterials;
 
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.TagKey;
@@ -25,21 +25,22 @@ import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
 
 import com.mojang.datafixers.util.Pair;
-import dev.latvian.mods.rhino.util.HideFromJS;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
 import static com.gregtechceu.gtceu.api.GTValues.M;
 import static com.gregtechceu.gtceu.api.data.chemical.material.ItemMaterialData.*;
-import static com.gregtechceu.gtceu.common.data.GTMaterialItems.ITEMS_WITHOUT_MATERIAL;
 
-@SuppressWarnings("unused")
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class ChemicalHelper {
 
     public static @Nullable ItemMaterialInfo getMaterialInfo(@Nullable Object object) {
@@ -54,22 +55,13 @@ public class ChemicalHelper {
         } else if (object instanceof MaterialEntry entry) {
             var items = getItems(entry);
             if (!items.isEmpty()) {
-                return ItemMaterialData.getMaterialInfo(items.getFirst());
+                return ItemMaterialData.getMaterialInfo(items.get(0));
             }
         } else if (object instanceof Ingredient ing) {
-            if (!ing.isCustom()) {
-                for (Ingredient.Value value : ing.getValues()) {
-                    if (value instanceof Ingredient.TagValue) {
-                        return null;
-                    }
-                }
-            }
             for (var stack : ing.getItems()) {
                 var ms = ItemMaterialData.getMaterialInfo(stack.getItem());
                 if (ms != null) return ms;
             }
-        } else if (object instanceof SizedIngredient ing) {
-            return getMaterialInfo(ing.ingredient());
         }
         return null;
     }
@@ -79,58 +71,54 @@ public class ChemicalHelper {
         return getMaterialStack(itemStack.getItem());
     }
 
-    public static MaterialStack getMaterialStack(MaterialEntry entry) {
+    public static MaterialStack getMaterialStack(@NotNull MaterialEntry entry) {
         Material entryMaterial = entry.material();
-        return new MaterialStack(entryMaterial, entry.tagPrefix().getMaterialAmount(entryMaterial));
+        if (!entryMaterial.isNull()) {
+            return new MaterialStack(entryMaterial, entry.tagPrefix().getMaterialAmount(entryMaterial));
+        }
+        return MaterialStack.EMPTY;
     }
 
     public static MaterialStack getMaterialStack(ItemLike itemLike) {
         var entry = getMaterialEntry(itemLike);
-        if (entry != null) {
-            return getMaterialStack(entry);
+        if (!entry.isEmpty()) {
+            Material entryMaterial = entry.material();
+            return new MaterialStack(entryMaterial, entry.tagPrefix().getMaterialAmount(entryMaterial));
         }
         ItemMaterialInfo info = ITEM_MATERIAL_INFO.get(itemLike.asItem());
         if (info == null) return MaterialStack.EMPTY;
-        if (info.getMaterial() == null) {
+        if (info.getMaterial().isEmpty()) {
             GTCEu.LOGGER.error("ItemMaterialInfo for {} is empty!", itemLike);
             return MaterialStack.EMPTY;
         }
         return info.getMaterial();
     }
 
-    public static @Nullable Material getMaterial(Fluid fluid) {
+    public static Material getMaterial(Fluid fluid) {
         if (FLUID_MATERIAL.isEmpty()) {
             Set<TagKey<Fluid>> allFluidTags = BuiltInRegistries.FLUID.getTagNames().collect(Collectors.toSet());
-            for (final Material material : GTRegistries.MATERIALS) {
+            for (final Material material : GTCEuAPI.materialManager.getRegisteredMaterials()) {
                 if (material.hasProperty(PropertyKey.FLUID)) {
-                    FluidProperty property = material.getPropertyOrThrow(PropertyKey.FLUID);
+                    FluidProperty property = material.getProperty(PropertyKey.FLUID);
                     FluidStorageKey.allKeys().stream()
-                            .map(Objects.requireNonNull(property)::get)
+                            .map(property::get)
                             .filter(Objects::nonNull)
                             .map(f -> Pair.of(f, TagUtil.createFluidTag(BuiltInRegistries.FLUID.getKey(f).getPath())))
                             .filter(pair -> allFluidTags.contains(pair.getSecond()))
                             .forEach(pair -> {
                                 allFluidTags.remove(pair.getSecond());
-                                FLUID_MATERIAL.put(Objects.requireNonNull(pair.getFirst()), material);
+                                FLUID_MATERIAL.put(pair.getFirst(), material);
                             });
                 }
             }
         }
-        return FLUID_MATERIAL.get(fluid);
+        return FLUID_MATERIAL.getOrDefault(fluid, GTMaterials.NULL);
     }
 
-    public static @Nullable TagPrefix getPrefix(ItemLike itemLike) {
+    public static TagPrefix getPrefix(ItemLike itemLike) {
         MaterialEntry entry = getMaterialEntry(itemLike);
-        if (entry != null) return entry.tagPrefix();
-        return null;
-    }
-
-    public static TagPrefix getPrefixOrThrow(ItemLike itemLike) {
-        return Objects.requireNonNull(getPrefix(itemLike), "No tag prefix present for %s".formatted(itemLike.asItem()));
-    }
-
-    public static @Nullable TagPrefix getPrefix(ItemStack itemStack) {
-        return getPrefix(itemStack.getItem());
+        if (!entry.isEmpty()) return entry.tagPrefix();
+        return TagPrefix.NULL_PREFIX;
     }
 
     public static ItemStack getDust(Material material, long materialAmount) {
@@ -186,7 +174,7 @@ public class ChemicalHelper {
         return getDust(materialStack);
     }
 
-    public static @Nullable MaterialEntry getMaterialEntry(ItemLike itemLike) {
+    public static MaterialEntry getMaterialEntry(ItemLike itemLike) {
         // asItem is a bit slow, avoid calling it multiple times
         var itemKey = itemLike.asItem();
         var materialEntry = ITEM_MATERIAL_ENTRY_COLLECTED.get(itemKey);
@@ -196,41 +184,33 @@ public class ChemicalHelper {
             // for unification entries.
             for (var entry : ITEM_MATERIAL_ENTRY) {
                 ITEM_MATERIAL_ENTRY_COLLECTED.put(entry.getFirst().get().asItem(), entry.getSecond());
-                ITEMS_WITHOUT_MATERIAL.remove(entry.getFirst().get().asItem());
             }
             ITEM_MATERIAL_ENTRY.clear();
-
-            if (ITEMS_WITHOUT_MATERIAL.contains(itemKey)) return null;
 
             // guess an entry based on the item's tags if none are pre-registered.
             materialEntry = ITEM_MATERIAL_ENTRY_COLLECTED.computeIfAbsent(itemKey, item -> {
                 for (TagKey<Item> itemTag : item.asItem().builtInRegistryHolder().tags().toList()) {
-                    MaterialEntry e = getMaterialEntry(itemTag);
-                    // check that it's null and that it's not a parent tag
-                    if (e != null && e.tagPrefix().getItemParentTags().stream().noneMatch(itemTag::equals)) {
-                        return e;
+                    MaterialEntry materialEntry1 = getMaterialEntry(itemTag);
+                    // check that it's not the empty marker and that it's not a parent tag
+                    if (!materialEntry1.isEmpty() &&
+                            Arrays.stream(materialEntry1.tagPrefix().getItemParentTags()).noneMatch(itemTag::equals)) {
+                        return materialEntry1;
                     }
                 }
-                ITEMS_WITHOUT_MATERIAL.add(item);
-                return null;
+                return MaterialEntry.NULL_ENTRY;
             });
         }
         return materialEntry;
     }
 
-    public static MaterialEntry getMaterialEntryOrThrow(ItemLike itemLike) {
-        return Objects.requireNonNull(getMaterialEntry(itemLike),
-                "No material entry for %s".formatted(itemLike.asItem()));
-    }
-
-    public static @Nullable MaterialEntry getMaterialEntry(TagKey<Item> tag) {
+    public static MaterialEntry getMaterialEntry(TagKey<Item> tag) {
         if (TAG_MATERIAL_ENTRY.isEmpty()) {
             // If the map is empty, resolve all possible tags to their values in an attempt to save time on later
             // lookups.
             Set<TagKey<Item>> allItemTags = BuiltInRegistries.ITEM.getTagNames().collect(Collectors.toSet());
-            for (TagPrefix prefix : GTRegistries.TAG_PREFIXES) {
-                for (Material material : GTRegistries.MATERIALS) {
-                    prefix.getItemTags(material).stream()
+            for (TagPrefix prefix : TagPrefix.values()) {
+                for (Material material : GTCEuAPI.materialManager.getRegisteredMaterials()) {
+                    Arrays.stream(prefix.getItemTags(material))
                             .filter(allItemTags::contains)
                             .forEach(tagKey -> {
                                 // remove the tag so that the next iteration is faster.
@@ -240,10 +220,11 @@ public class ChemicalHelper {
                 }
             }
         }
-        return TAG_MATERIAL_ENTRY.get(tag);
+        return TAG_MATERIAL_ENTRY.getOrDefault(tag, MaterialEntry.NULL_ENTRY);
     }
 
     public static List<ItemLike> getItems(MaterialEntry materialEntry) {
+        if (materialEntry.material().isNull()) return new ArrayList<>();
         return MATERIAL_ENTRY_ITEM_MAP.computeIfAbsent(materialEntry, entry -> {
             TagPrefix prefix = entry.tagPrefix();
             var items = new ArrayList<Supplier<? extends Item>>();
@@ -252,209 +233,77 @@ public class ChemicalHelper {
                     items.add(itemHolder::value);
                 }
             }
-            if (!items.isEmpty()) return items;
-
-            if (GTMaterialItems.MATERIAL_ITEMS.contains(entry.tagPrefix(), entry.material())) {
-                return Collections.singletonList(Objects
-                        .requireNonNull(GTMaterialItems.MATERIAL_ITEMS.get(entry.tagPrefix(), entry.material())));
+            if (items.isEmpty() && prefix.hasItemTable() && prefix.doGenerateItem(entry.material())) {
+                return List.of(() -> prefix.getItemFromTable(entry.material()).get().asItem());
             }
-            if (GTMaterialBlocks.MATERIAL_BLOCKS.contains(entry.tagPrefix(), entry.material())) {
-                return Collections.singletonList(Objects.requireNonNull(
-                        GTMaterialBlocks.MATERIAL_BLOCKS.get(entry.tagPrefix(), entry.material()))::asItem);
-            }
-
-            Supplier<? extends ItemLike> fromTable = prefix.getItemFromTable(entry.material());
-            if (fromTable != null) return Collections.singletonList(fromTable.get()::asItem);
-            return List.of();
-
+            return items;
         }).stream().map(Supplier::get).collect(Collectors.toList());
-    }
-
-    public static @Nullable Item getItem(MaterialEntry materialEntry) {
-        List<ItemLike> items = getItems(materialEntry);
-        if (items.isEmpty()) return null;
-        return items.getFirst().asItem();
-    }
-
-    @HideFromJS
-    public static @Nullable Item getItem(TagPrefix tagPrefix, Material material) {
-        return getItem(new MaterialEntry(tagPrefix, material));
-    }
-
-    @HideFromJS
-    public static Item getItemOrThrow(TagPrefix tagPrefix, Material material) {
-        return Objects.requireNonNull(getItem(tagPrefix, material),
-                "Item for (%s %s) was null".formatted(tagPrefix, material));
-    }
-
-    @HideFromJS
-    public static @Nullable Item getItem(Holder<TagPrefix> tagPrefix, Material material) {
-        return getItem(new MaterialEntry(tagPrefix, material));
-    }
-
-    @HideFromJS
-    public static Item getItemOrThrow(Holder<TagPrefix> tagPrefix, Material material) {
-        return Objects.requireNonNull(getItem(tagPrefix, material),
-                "Item for (%s %s) was null".formatted(tagPrefix, material));
-    }
-
-    public static @Nullable Item getItem(Holder<TagPrefix> tagPrefix, Holder<Material> material) {
-        return getItem(new MaterialEntry(tagPrefix, material));
-    }
-
-    public static Item getItemOrThrow(Holder<TagPrefix> tagPrefix, Holder<Material> material) {
-        return Objects.requireNonNull(getItem(tagPrefix, material),
-                "Item for (%s %s) was null".formatted(tagPrefix, material));
     }
 
     public static ItemStack get(MaterialEntry materialEntry, int size) {
         var list = getItems(materialEntry);
         if (list.isEmpty()) return ItemStack.EMPTY;
-        var stack = list.getFirst().asItem().getDefaultInstance();
+        var stack = list.get(0).asItem().getDefaultInstance();
         stack.setCount(size);
         return stack;
     }
 
-    @HideFromJS
-    public static ItemStack get(TagPrefix tagPrefix, Material material, int stackSize) {
-        return get(new MaterialEntry(tagPrefix, material), stackSize);
+    public static ItemStack get(TagPrefix orePrefix, Material material, int stackSize) {
+        return get(new MaterialEntry(orePrefix, material), stackSize);
     }
 
-    @HideFromJS
-    public static ItemStack get(TagPrefix tagPrefix, Material material) {
-        return get(tagPrefix, material, 1);
-    }
-
-    @HideFromJS
-    public static ItemStack get(Holder<TagPrefix> tagPrefix, Material material, int stackSize) {
-        return get(new MaterialEntry(tagPrefix, material), stackSize);
-    }
-
-    @HideFromJS
-    public static ItemStack get(Holder<TagPrefix> tagPrefix, Material material) {
-        return get(tagPrefix, material, 1);
-    }
-
-    public static ItemStack get(Holder<TagPrefix> tagPrefix, Holder<Material> material, int stackSize) {
-        return get(new MaterialEntry(tagPrefix, material), stackSize);
-    }
-
-    public static ItemStack get(Holder<TagPrefix> tagPrefix, Holder<Material> material) {
-        return get(tagPrefix, material, 1);
+    public static ItemStack get(TagPrefix orePrefix, Material material) {
+        return get(orePrefix, material, 1);
     }
 
     public static List<Block> getBlocks(MaterialEntry materialEntry) {
+        if (materialEntry.isEmpty()) return Collections.emptyList();
         return MATERIAL_ENTRY_BLOCK_MAP.computeIfAbsent(materialEntry, entry -> {
             TagPrefix prefix = entry.tagPrefix();
             var blocks = new ArrayList<Supplier<? extends Block>>();
             for (TagKey<Block> tag : prefix.getBlockTags(entry.material())) {
-                for (Holder<Block> holder : BuiltInRegistries.BLOCK.getTagOrEmpty(tag)) {
-                    blocks.add(holder::value);
+                for (Holder<Block> itemHolder : BuiltInRegistries.BLOCK.getTagOrEmpty(tag)) {
+                    blocks.add(itemHolder::value);
                 }
             }
-            if (!blocks.isEmpty()) return blocks;
-
-            if (GTMaterialBlocks.MATERIAL_BLOCKS.contains(entry.tagPrefix(), entry.material())) {
-                return Collections.singletonList(Objects
-                        .requireNonNull(GTMaterialBlocks.MATERIAL_BLOCKS.get(entry.tagPrefix(), entry.material())));
+            if (blocks.isEmpty() && prefix.hasItemTable() && prefix.doGenerateBlock(entry.material())) {
+                var blockSupplier = ItemMaterialData.convertToBlock(prefix.getItemFromTable(entry.material()));
+                if (blockSupplier != null) {
+                    return Collections.singletonList(blockSupplier);
+                }
             }
-            var fromTable = ItemMaterialData.convertToBlock(prefix.getItemFromTable(entry.material()));
-            if (fromTable != null) return Collections.singletonList(fromTable);
-            return List.of();
+            return blocks;
         }).stream().map(Supplier::get).collect(Collectors.toList());
     }
 
     @Nullable
-    @HideFromJS
     public static Block getBlock(MaterialEntry materialEntry) {
         var list = getBlocks(materialEntry);
         if (list.isEmpty()) return null;
-        return list.getFirst();
+        return list.get(0);
     }
 
     @Nullable
-    @HideFromJS
     public static Block getBlock(TagPrefix orePrefix, Material material) {
         return getBlock(new MaterialEntry(orePrefix, material));
     }
 
-    @HideFromJS
-    public static Block getBlockOrThrow(TagPrefix tagPrefix, Material material) {
-        return Objects.requireNonNull(getBlock(tagPrefix, material),
-                "Block for (%s, %s) was null.".formatted(tagPrefix, material));
-    }
-
     @Nullable
-    @HideFromJS
-    public static Block getBlock(Holder<TagPrefix> tagPrefix, Material material) {
-        return getBlock(new MaterialEntry(tagPrefix.value(), material));
-    }
-
-    @HideFromJS
-    public static Block getBlockOrThrow(Holder<TagPrefix> tagPrefix, Material material) {
-        return Objects.requireNonNull(getBlock(tagPrefix, material),
-                "Block for (%s, %s) was null.".formatted(tagPrefix, material));
-    }
-
-    @Nullable
-    public static Block getBlock(Holder<TagPrefix> orePrefix, Holder<Material> material) {
-        return getBlock(new MaterialEntry(orePrefix, material));
-    }
-
-    public static Block getBlockOrThrow(Holder<TagPrefix> tagPrefix, Holder<Material> material) {
-        return Objects.requireNonNull(getBlock(tagPrefix, material),
-                "Block for (%s, %s) was null.".formatted(tagPrefix, material));
-    }
-
-    @Nullable
-    public static TagKey<Block> getBlockTag(TagPrefix orePrefix, Material material) {
+    public static TagKey<Block> getBlockTag(TagPrefix orePrefix, @NotNull Material material) {
         var tags = orePrefix.getBlockTags(material);
-        if (!tags.isEmpty()) {
-            return tags.getFirst();
+        if (tags.length > 0) {
+            return tags[0];
         }
         return null;
     }
 
     @Nullable
-    @HideFromJS
-    public static TagKey<Item> getTag(TagPrefix orePrefix, Material material) {
+    public static TagKey<Item> getTag(TagPrefix orePrefix, @NotNull Material material) {
         var tags = orePrefix.getItemTags(material);
-        if (!tags.isEmpty()) {
-            return tags.getFirst();
+        if (tags.length > 0) {
+            return tags[0];
         }
         return null;
-    }
-
-    @HideFromJS
-    public static TagKey<Item> getTagOrThrow(TagPrefix orePrefix, Material material) {
-        return Objects.requireNonNull(getTag(orePrefix, material),
-                "No item tag for %s %s".formatted(orePrefix, material));
-    }
-
-    @Nullable
-    @HideFromJS
-    public static TagKey<Item> getTag(Holder<TagPrefix> orePrefix, Material material) {
-        return getTag(orePrefix.value(), material);
-    }
-
-    @HideFromJS
-    public static TagKey<Item> getTagOrThrow(Holder<TagPrefix> orePrefix, Material material) {
-        return Objects.requireNonNull(getTag(orePrefix, material),
-                "No item tag for %s %s".formatted(orePrefix, material));
-    }
-
-    @Nullable
-    public static TagKey<Item> getTag(Holder<TagPrefix> orePrefix, Holder<Material> material) {
-        return getTag(orePrefix.value(), material.value());
-    }
-
-    public static TagKey<Item> getTagOrThrow(Holder<TagPrefix> orePrefix, Holder<Material> material) {
-        return Objects.requireNonNull(getTag(orePrefix, material),
-                "No item tag for %s %s".formatted(orePrefix, material));
-    }
-
-    public static List<TagKey<Item>> getTags(TagPrefix orePrefix, Material material) {
-        return orePrefix.getItemTags(material);
     }
 
     public static List<Pair<ItemStack, ItemMaterialInfo>> getAllItemInfos() {

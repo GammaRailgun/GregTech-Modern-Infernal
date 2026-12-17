@@ -1,27 +1,34 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.part;
 
+import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.IDataAccessHatch;
 import com.gregtechceu.gtceu.api.capability.IMonitorComponent;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability;
+import com.gregtechceu.gtceu.api.gui.GuiTextures;
+import com.gregtechceu.gtceu.api.gui.widget.SlotWidget;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.IDataInfoProvider;
-import com.gregtechceu.gtceu.api.machine.feature.IMuiMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
+import com.gregtechceu.gtceu.api.machine.feature.IMachineLife;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
+import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.TieredPartMachine;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableItemStackHandler;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableItemStackHandler;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
-import com.gregtechceu.gtceu.common.item.behavior.PortableScannerBehavior;
+import com.gregtechceu.gtceu.common.data.GTRecipeTypes;
+import com.gregtechceu.gtceu.common.item.PortableScannerBehavior;
 import com.gregtechceu.gtceu.common.machine.multiblock.electric.research.DataBankMachine;
-import com.gregtechceu.gtceu.common.mui.GTGuiTextures;
-import com.gregtechceu.gtceu.common.mui.GTMuiMachineUtil;
 import com.gregtechceu.gtceu.common.recipe.condition.ResearchCondition;
 import com.gregtechceu.gtceu.utils.ItemStackHashStrategy;
 import com.gregtechceu.gtceu.utils.ResearchManager;
+
+import com.lowdragmc.lowdraglib.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
+import com.lowdragmc.lowdraglib.gui.widget.Widget;
+import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.network.chat.Component;
@@ -29,16 +36,12 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandler;
 
-import brachy.modularui.api.drawable.IDrawable;
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.widget.ParentWidget;
 import it.unimi.dsi.fastutil.objects.ObjectOpenCustomHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 
@@ -47,25 +50,27 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
 public class DataAccessHatchMachine extends TieredPartMachine
-                                    implements IMuiMachine, IDataAccessHatch, IDataInfoProvider, IMonitorComponent {
+                                    implements IMachineLife, IDataAccessHatch, IDataInfoProvider, IMonitorComponent {
+
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
+            DataAccessHatchMachine.class, MultiblockPartMachine.MANAGED_FIELD_HOLDER);
 
     private final Set<GTRecipe> recipes;
     @Getter
     private final boolean isCreative;
-    @SyncToClient
-    @SaveField
+    @Persisted
     public final NotifiableItemStackHandler importItems;
 
-    public DataAccessHatchMachine(BlockEntityCreationInfo info, int tier, boolean isCreative) {
-        super(info, tier);
+    public DataAccessHatchMachine(IMachineBlockEntity holder, int tier, boolean isCreative) {
+        super(holder, tier);
         this.isCreative = isCreative;
         this.recipes = isCreative ? Collections.emptySet() : new ObjectOpenHashSet<>();
-        this.importItems = attachTrait(createImportItemHandler());
+        this.importItems = createImportItemHandler();
     }
 
     protected NotifiableItemStackHandler createImportItemHandler() {
-        if (isCreative) return new NotifiableItemStackHandler(0, IO.BOTH);
-        return new NotifiableItemStackHandler(getInventorySize(), IO.BOTH) {
+        if (isCreative) return new NotifiableItemStackHandler(this, 0, IO.BOTH);
+        return new NotifiableItemStackHandler(this, getInventorySize(), IO.BOTH) {
 
             @Override
             public void onContentsChanged() {
@@ -73,10 +78,11 @@ public class DataAccessHatchMachine extends TieredPartMachine
                 rebuildData(isFormed() && getControllers().first() instanceof DataBankMachine);
             }
 
+            @NotNull
             @Override
-            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            public ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
                 boolean isDataBank = isFormed() && getControllers().first() instanceof DataBankMachine;
-                if (ResearchManager.isStackDataItem(stack, isDataBank) && stack.has(GTDataComponents.RESEARCH_ITEM)) {
+                if (ResearchManager.isStackDataItem(stack, isDataBank)) {
                     return super.insertItem(slot, stack, simulate);
                 }
                 return stack;
@@ -84,16 +90,21 @@ public class DataAccessHatchMachine extends TieredPartMachine
         };
     }
 
-    // TODO MUI: Might need EIO widget? Not sure
     @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        var grid = GTMuiMachineUtil.createSlotGroupFromInventory(importItems.storage, "data_inventory",
-                getInventorySize(), 'I',
-                i -> i.background(GTGuiTextures.SLOT, GTGuiTextures.DATA_ORB_OVERLAY), syncManager,
-                GTMuiMachineUtil.createSquareMatrix(importItems.getSlots(), 'I'));
+    public Widget createUIWidget() {
+        int rowSize = (int) Math.sqrt(getInventorySize());
+        int xOffset = 18 * rowSize / 2;
+        WidgetGroup group = new WidgetGroup(0, 0, 18 * rowSize, 18 * rowSize);
 
-        mainWidget.child(grid.center());
+        for (int y = 0; y < rowSize; y++) {
+            for (int x = 0; x < rowSize; x++) {
+                int index = y * rowSize + x;
+                group.addWidget(new SlotWidget(importItems, index,
+                        rowSize * 9 + x * 18 - xOffset, y * 18, true, true)
+                        .setBackgroundTexture(GuiTextures.SLOT));
+            }
+        }
+        return group;
     }
 
     @Override
@@ -110,12 +121,17 @@ public class DataAccessHatchMachine extends TieredPartMachine
         };
     }
 
+    @Override
+    public void onMachineRemoved() {
+        clearInventory(importItems.storage);
+    }
+
     private void rebuildData(boolean isDataBank) {
         if (isCreative || getLevel() == null || getLevel().isClientSide) return;
         recipes.clear();
         for (int i = 0; i < this.importItems.getSlots(); i++) {
             ItemStack stack = this.importItems.getStackInSlot(i);
-            ResearchManager.ResearchItem researchData = stack.get(GTDataComponents.RESEARCH_ITEM);
+            ResearchManager.ResearchItem researchData = ResearchManager.readResearchId(stack);
             boolean isValid = ResearchManager.isStackDataItem(stack, isDataBank);
             if (researchData != null && isValid) {
                 Collection<GTRecipe> collection = researchData.recipeType()
@@ -128,11 +144,12 @@ public class DataAccessHatchMachine extends TieredPartMachine
     }
 
     @Override
-    public boolean isRecipeAvailable(GTRecipe recipe, Collection<IDataAccessHatch> seen) {
+    public boolean isRecipeAvailable(@NotNull GTRecipe recipe, @NotNull Collection<IDataAccessHatch> seen) {
         seen.add(this);
         return recipe.conditions.stream().noneMatch(ResearchCondition.class::isInstance) || recipes.contains(recipe);
     }
 
+    @NotNull
     @Override
     public List<Component> getDataInfo(PortableScannerBehavior.DisplayMode mode) {
         if (mode == PortableScannerBehavior.DisplayMode.SHOW_ALL ||
@@ -141,12 +158,13 @@ public class DataAccessHatchMachine extends TieredPartMachine
                 return Collections.emptyList();
             List<Component> list = new ArrayList<>();
 
-            list.add(Component.translatable("behavior.data_item.title"));
+            list.add(Component.translatable("behavior.data_item.title",
+                    Component.translatable(GTRecipeTypes.ASSEMBLY_LINE_RECIPES.registryName.toLanguageKey())));
             list.add(Component.empty());
             Collection<ItemStack> itemsAdded = new ObjectOpenCustomHashSet<>(ItemStackHashStrategy.comparingAll());
             for (GTRecipe recipe : recipes) {
                 ItemStack stack = ItemRecipeCapability.CAP
-                        .of(recipe.getOutputContents(ItemRecipeCapability.CAP).getFirst().content()).getItems()[0];
+                        .of(recipe.getOutputContents(ItemRecipeCapability.CAP).get(0).content).getItems()[0];
                 if (!itemsAdded.contains(stack)) {
                     itemsAdded.add(stack);
                     list.add(Component.translatable("behavior.data_item.data", stack.getDisplayName()));
@@ -158,14 +176,14 @@ public class DataAccessHatchMachine extends TieredPartMachine
     }
 
     @Override
-    public boolean canShared(MultiblockControllerMachine controller, String substructureName) {
+    public boolean canShared() {
         return isCreative;
     }
 
     @Override
-    public void addedToController(MultiblockControllerMachine controller, String name) {
+    public void addedToController(IMultiController controller) {
         rebuildData(controller instanceof DataBankMachine);
-        super.addedToController(controller, name);
+        super.addedToController(controller);
     }
 
     @Override
@@ -174,17 +192,17 @@ public class DataAccessHatchMachine extends TieredPartMachine
     }
 
     @Override
-    public IDrawable getIcon() {
-        return GTGuiTextures.DATA_HATCH;
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    @Override
+    public IGuiTexture getComponentIcon() {
+        return new ResourceTexture(GTCEu.id("textures/item/data_module.png")).getSubTexture(0, 0, 1, 1 / 13f);
     }
 
     @Override
     public IItemHandler getDataItems() {
         return importItems.storage;
-    }
-
-    @Override
-    public Component getFailReason() {
-        return Component.translatable("gtceu.machine.data_access_hatch.missing_research");
     }
 }

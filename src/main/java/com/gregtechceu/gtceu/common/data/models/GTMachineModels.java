@@ -2,37 +2,37 @@ package com.gregtechceu.gtceu.common.data.models;
 
 import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.block.MetaMachineBlock;
+import com.gregtechceu.gtceu.api.block.IMachineBlock;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
-import com.gregtechceu.gtceu.api.multiblock.util.RelativeDirection;
-import com.gregtechceu.gtceu.api.registry.registrate.builder.MachineBuilder;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
+import com.gregtechceu.gtceu.api.pattern.util.RelativeDirection;
+import com.gregtechceu.gtceu.api.registry.registrate.MachineBuilder;
 import com.gregtechceu.gtceu.api.registry.registrate.provider.GTBlockstateProvider;
 import com.gregtechceu.gtceu.client.model.machine.MachineRenderState;
 import com.gregtechceu.gtceu.client.model.machine.overlays.EnergyIOOverlay;
 import com.gregtechceu.gtceu.client.model.machine.overlays.HPCAOverlay;
 import com.gregtechceu.gtceu.client.model.machine.overlays.WorkableOverlays;
 import com.gregtechceu.gtceu.common.data.GTMaterials;
-import com.gregtechceu.gtceu.common.machine.electric.BatteryBufferMachine;
+import com.gregtechceu.gtceu.common.machine.electric.ChargerMachine;
 import com.gregtechceu.gtceu.common.machine.multiblock.part.DiodePartMachine;
 import com.gregtechceu.gtceu.data.model.builder.MachineModelBuilder;
 
 import net.minecraft.Util;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.data.models.blockstates.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.client.model.generators.*;
+import net.minecraftforge.client.model.generators.*;
 
 import com.google.common.collect.ImmutableMap;
 import com.tterrag.registrate.providers.DataGenContext;
 import com.tterrag.registrate.util.nullness.NonNullBiConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Locale;
 
 import static com.gregtechceu.gtceu.api.machine.property.GTMachineModelProperties.*;
 import static com.gregtechceu.gtceu.client.model.machine.overlays.EnergyIOOverlay.*;
@@ -51,7 +51,8 @@ public class GTMachineModels {
 
     public static final Int2ObjectMap<ResourceLocation> TIERED_HULL_MODELS = Util.make(new Int2ObjectOpenHashMap<>(), map -> {
         for (int tier : GTValues.ALL_TIERS) {
-            map.put(tier, GTCEu.id("block/casings/voltage/" + GTValues.VNL[tier]));
+            String vn = GTValues.VN[tier].toLowerCase(Locale.ROOT);
+            map.put(tier, GTCEu.id("block/casings/voltage/" + vn));
         }
         map.defaultReturnValue(GTCEu.id("block/casings/voltage/lv"));
     });
@@ -69,14 +70,14 @@ public class GTMachineModels {
     public static MachineBuilder.ModelInitializer createBasicMachineModel(ResourceLocation baseModel) {
         return (ctx, prov, builder) -> {
             var model = prov.models().getExistingFile(baseModel);
-            builder.partialState().setModel(model);
+            builder.forAllStatesModels(state -> model);
         };
     }
 
     public static MachineBuilder.ModelInitializer createBasicReplaceableTextureMachineModel(ResourceLocation baseModel) {
         return (ctx, prov, builder) -> {
             var model = prov.models().getExistingFile(baseModel);
-            builder.partialState().setModel(model);
+            builder.forAllStatesModels(state -> model);
             builder.addReplaceableTextures("bottom", "top", "side");
         };
     }
@@ -87,7 +88,7 @@ public class GTMachineModels {
                     .parent(prov.models().getExistingFile(parentModel));
             tieredHullTextures(model, builder.getOwner().getTier());
 
-            builder.partialState().setModel(model);
+            builder.forAllStatesModels(state -> model);
         };
     }
 
@@ -96,7 +97,7 @@ public class GTMachineModels {
             BlockModelBuilder model = prov.models().nested()
                     .parent(prov.models().getExistingFile(overlayModel));
             tieredHullTextures(model, builder.getOwner().getTier());
-            builder.partialState().setModel(model);
+            builder.forAllStatesModels(state -> model);
 
             builder.addReplaceableTextures("bottom", "top", "side");
         };
@@ -109,7 +110,7 @@ public class GTMachineModels {
                     .parent(prov.models().getExistingFile(overlayModel));
             model.texture("all", baseCasingTexture);
 
-            builder.partialState().setModel(model);
+            builder.forAllStatesModels(state -> model);
             builder.addReplaceableTextures("all");
         };
     }
@@ -118,11 +119,11 @@ public class GTMachineModels {
                                                                                            @Nullable ResourceLocation pipeOverlay,
                                                                                            @Nullable ResourceLocation emissiveOverlay) {
         return (ctx, prov, builder) -> {
-            builder.forAllStatesModelsExcept(state -> {
-                BlockModelBuilder model = colorOverlayHullModel(overlay, pipeOverlay, emissiveOverlay,
-                        state, prov.models());
+            builder.forAllStatesModels(state -> {
+                BlockModelBuilder model = colorOverlayHullModel(overlay, pipeOverlay, emissiveOverlay, state,
+                        prov.models());
                 return tieredHullTextures(model, builder.getOwner().getTier());
-            }, IS_FORMED);
+            });
 
             builder.addReplaceableTextures("bottom", "top", "side");
         };
@@ -136,7 +137,7 @@ public class GTMachineModels {
                     .texture("overlay", overlayTexture)
                     .texture("overlay_emissive", emissiveOverlayTexture);
             tieredHullTextures(model, builder.getOwner().getTier());
-            builder.partialState().setModel(model);
+            builder.forAllStatesModels(state -> model);
 
             builder.addReplaceableTextures("bottom", "top", "side");
         };
@@ -146,25 +147,25 @@ public class GTMachineModels {
         return (ctx, prov, builder) -> {
             WorkableOverlays overlays = WorkableOverlays.get(overlayDir, prov.getExistingFileHelper());
 
-            builder.forAllStatesModelsExcept(state -> {
+            builder.forAllStates(state -> {
                 RecipeLogic.Status status = state.getValue(RECIPE_LOGIC_STATUS);
 
                 BlockModelBuilder model = prov.models().nested().parent(tieredHullModel(prov.models(), builder));
                 return addWorkableOverlays(overlays, status, model);
-            }, IS_FORMED);
+            });
         };
     }
 
     public static MachineBuilder.ModelInitializer createOverlaySteamHullMachineModel(ResourceLocation overlayModel) {
         return (ctx, prov, builder) -> {
-            builder.forAllStatesModelsExcept(state -> {
+            builder.forAllStatesModels(state -> {
                 boolean steel = state.getOptionalValue(IS_STEEL_MACHINE).orElse(false);
 
                 BlockModelBuilder model = prov.models().nested()
                         .parent(prov.models().getExistingFile(overlayModel));
                 steamCasingTextures(model, steel);
                 return model;
-            }, IS_FORMED);
+            });
 
             builder.addReplaceableTextures("bottom", "top", "side");
         };
@@ -174,12 +175,12 @@ public class GTMachineModels {
                                                                                           @Nullable ResourceLocation pipeOverlay,
                                                                                           @Nullable ResourceLocation emissiveOverlay) {
         return (ctx, prov, builder) -> {
-            builder.forAllStatesModelsExcept(state -> {
-                BlockModelBuilder model = colorOverlayHullModel(overlay, pipeOverlay, emissiveOverlay,
-                        state, prov.models());
+            builder.forAllStatesModels(state -> {
+                BlockModelBuilder model = colorOverlayHullModel(overlay, pipeOverlay, emissiveOverlay, state,
+                        prov.models());
                 steamCasingTextures(model, state.getOptionalValue(IS_STEEL_MACHINE).orElse(false));
                 return model;
-            }, IS_FORMED);
+            });
 
             builder.addReplaceableTextures("bottom", "top", "side");
         };
@@ -203,7 +204,7 @@ public class GTMachineModels {
             }
 
             for (RelativeDirection relative : RelativeDirection.VALUES) {
-                Direction dir = relative.getDefaultFacing();
+                Direction dir = relative.global;
                 builder.part().modelFile(prov.models().getExistingFile(VENT_OVERLAY))
                         .rotationX(dir == Direction.DOWN ? 90 : dir == Direction.UP ? 270 : 0)
                         .rotationY(dir.getAxis().isVertical() ? 0 : ((int) dir.toYRot() + 180) % 360)
@@ -227,14 +228,14 @@ public class GTMachineModels {
         return (ctx, prov, builder) -> {
             WorkableOverlays overlays = WorkableOverlays.get(overlayDir, prov.getExistingFileHelper());
 
-            builder.forAllStatesModelsExcept(state -> {
+            builder.forAllStates(state -> {
                 RecipeLogic.Status status = state.getValue(RECIPE_LOGIC_STATUS);
 
                 BlockModelBuilder model = prov.models().nested()
                         .parent(prov.models().getExistingFile(CUBE_ALL_SIDED_OVERLAY_MODEL))
                         .texture("all", baseCasingTexture);
                 return addWorkableOverlays(overlays, status, model);
-            }, IS_FORMED);
+            });
             builder.addTextureOverride("all", baseCasingTexture);
         };
     }
@@ -246,7 +247,7 @@ public class GTMachineModels {
             BlockModelBuilder model = prov.models().nested()
                     .parent(prov.models().getExistingFile(overlayModel));
             casingTextures(model, baseCasingTexture);
-            builder.partialState().setModel(model);
+            builder.forAllStatesModels(state -> model);
 
             builder.addReplaceableTextures("bottom", "top", "side");
         };
@@ -257,14 +258,14 @@ public class GTMachineModels {
         return (ctx, prov, builder) -> {
             WorkableOverlays overlays = WorkableOverlays.get(overlayDir, prov.getExistingFileHelper());
 
-            builder.forAllStatesModelsExcept(state -> {
+            builder.forAllStates(state -> {
                 RecipeLogic.Status status = state.getValue(RECIPE_LOGIC_STATUS);
 
                 BlockModelBuilder model = prov.models().nested()
                         .parent(prov.models().getExistingFile(SIDED_SIDED_OVERLAY_MODEL));
                 casingTextures(model, baseCasingTexture);
                 return addWorkableOverlays(overlays, status, model);
-            }, IS_FORMED);
+            });
 
             var texturePath = baseCasingTexture;
             if (!texturePath.getPath().endsWith("/")) {
@@ -280,20 +281,11 @@ public class GTMachineModels {
 
     // region per-machine models
 
-    public static final String OVERLAY_FLUID_HATCH_INPUT = "overlay_fluid_hatch_input";
-    public static final String OVERLAY_FLUID_HATCH_OUTPUT = "overlay_fluid_hatch_output";
-    public static final String OVERLAY_ITEM_HATCH_INPUT = "overlay_item_hatch_input";
-    public static final String OVERLAY_ITEM_HATCH_OUTPUT = "overlay_item_hatch_output";
-
-    // @deprecated use {@link com.gregtechceu.gtceu.common.data.models.GTMachineModels.OVERLAY_FLUID_HATCH_INPUT} or {@link com.gregtechceu.gtceu.common.data.models.GTMachineModels.OVERLAY_FLUID_HATCH_OUTPUT} instead.
-    @Deprecated
+    // spotless:off
     public static final String OVERLAY_FLUID_HATCH_TEX = "overlay_fluid_hatch";
-    // @deprecated use {@link com.gregtechceu.gtceu.common.data.models.GTMachineModels.OVERLAY_FLUID_HATCH_INPUT} or {@link com.gregtechceu.gtceu.common.data.models.GTMachineModels.OVERLAY_FLUID_HATCH_OUTPUT} instead.
-    @Deprecated
     public static final String OVERLAY_FLUID_HATCH_HALF_PX_TEX = "overlay_fluid_hatch_half_px_out";
-    // @deprecated use {@link com.gregtechceu.gtceu.common.data.models.GTMachineModels.OVERLAY_ITEM_HATCH_INPUT} or {@link com.gregtechceu.gtceu.common.data.models.GTMachineModels.OVERLAY_ITEM_HATCH_OUTPUT} instead.
-    @Deprecated
     public static final String OVERLAY_ITEM_HATCH = "overlay_item_hatch";
+    // spotless:on
 
     public static final ResourceLocation GENERATOR_MODEL = GTCEu.id("block/machine/template/generator_machine");
 
@@ -324,7 +316,7 @@ public class GTMachineModels {
                     .texture("overlay_out_io", BLANK_TEXTURE);
             tieredHullTextures(model, builder.getOwner().getTier());
 
-            builder.partialState().setModel(model);
+            builder.forAllStatesModels(state -> model);
         };
     }
 
@@ -338,7 +330,7 @@ public class GTMachineModels {
     public static MachineBuilder.ModelInitializer createChargerModel() {
         return (ctx, prov, builder) -> {
             builder.forAllStatesModels(renderState -> {
-                BatteryBufferMachine.State state = renderState.getValue(CHARGER_STATE);
+                ChargerMachine.State state = renderState.getValue(CHARGER_STATE);
 
                 BlockModelBuilder model = prov.models().nested()
                         .parent(prov.models().getExistingFile(SIDED_SIDED_OVERLAY_MODEL));
@@ -361,14 +353,17 @@ public class GTMachineModels {
             });
         };
     }
+    // spotless:on
 
     public static final ResourceLocation TRANSFORMER_LIKE = GTCEu.id("block/machine/template/transformer_like_machine");
 
     public static final ResourceLocation CONVERTER_FE_IN = GTCEu.id("block/overlay/converter/converter_native_in");
     public static final ResourceLocation CONVERTER_FE_OUT = GTCEu.id("block/overlay/converter/converter_native_out");
 
-    public static final ResourceLocation CONVERTER_FE_IN_EMISSIVE = GTCEu.id("block/overlay/converter/converter_native_in_emissive");
-    public static final ResourceLocation CONVERTER_FE_OUT_EMISSIVE = GTCEu.id("block/overlay/converter/converter_native_out_emissive");
+    public static final ResourceLocation CONVERTER_FE_IN_EMISSIVE = GTCEu
+            .id("block/overlay/converter/converter_native_in_emissive");
+    public static final ResourceLocation CONVERTER_FE_OUT_EMISSIVE = GTCEu
+            .id("block/overlay/converter/converter_native_out_emissive");
 
     public static MachineBuilder.ModelInitializer createConverterModel(int amperage) {
         return (ctx, prov, builder) -> {
@@ -394,14 +389,14 @@ public class GTMachineModels {
             tieredHullTextures(feToEuModel, builder.getOwner().getTier());
 
             builder.partialState()
-                        .with(IS_FE_TO_EU, false)
-                        .setModel(euToFeModel)
+                    .with(IS_FE_TO_EU, false)
+                    .setModel(euToFeModel)
                     .partialState()
-                        .with(IS_FE_TO_EU, true)
-                        .setModel(feToEuModel);
+                    .with(IS_FE_TO_EU, true)
+                    .setModel(feToEuModel)
+                    .end();
         };
     }
-    // spotless:on
 
     public static MachineBuilder.ModelInitializer createCrateModel(boolean wooden) {
         return (ctx, prov, builder) -> {
@@ -421,7 +416,7 @@ public class GTMachineModels {
 
     public static MachineBuilder.ModelInitializer createDiodeModel() {
         return (ctx, prov, builder) -> {
-            builder.forAllStatesModelsExcept(renderState -> {
+            builder.forAllStatesModels(renderState -> {
                 DiodePartMachine.AmpMode mode = renderState.getValue(DIODE_AMP_MODE);
                 final EnergyIOOverlay energyIn = IN_OVERLAYS_FOR_AMP.get(mode.getAmpValue());
                 final EnergyIOOverlay energyOut = OUT_OVERLAYS_FOR_AMP.get(mode.getAmpValue());
@@ -436,7 +431,7 @@ public class GTMachineModels {
                         .texture("overlay_out_tinted", energyOut.getTintedPart());
                 tieredHullTextures(model, builder.getOwner().getTier());
                 return model;
-            }, IS_FORMED);
+            });
 
             builder.addReplaceableTextures("bottom", "top", "side");
         };
@@ -444,7 +439,7 @@ public class GTMachineModels {
 
     public static MachineBuilder.ModelInitializer createTransformerModel(int baseAmp) {
         return (ctx, prov, builder) -> {
-            builder.forAllStatesModelsExcept(renderState -> {
+            builder.forAllStatesModels(renderState -> {
                 boolean transformUp = renderState.getValue(IS_TRANSFORM_UP);
                 EnergyIOOverlay frontFace = (transformUp ? OUT_OVERLAYS_FOR_AMP : IN_OVERLAYS_FOR_AMP)
                         .get(baseAmp);
@@ -460,13 +455,12 @@ public class GTMachineModels {
                         .texture("overlay_out_tinted", otherFace.getTintedPart());
                 tieredHullTextures(model, builder.getOwner().getTier());
                 return model;
-            }, IS_FORMED);
+            });
         };
     }
 
     // spotless:off
     public static final ResourceLocation ROTOR_HOLDER_BLOCK = GTCEu.id("block/machine/template/rotor_holder/block");
-    public static final ResourceLocation ROTOR_HOLDER_FORMED_BASE = GTCEu.id("block/cube/tinted/bottom_top");
     public static final ResourceLocation ROTOR_HOLDER_OVERLAY = GTCEu.id("block/machine/template/rotor_holder/overlay");
     public static final ResourceLocation ROTOR_HOLDER_ROTOR_IDLE = GTCEu.id("block/machine/template/rotor_holder/rotor_idle");
     public static final ResourceLocation ROTOR_HOLDER_ROTOR_SPINNING = GTCEu.id("block/machine/template/rotor_holder/rotor_spinning");
@@ -475,19 +469,11 @@ public class GTMachineModels {
     public static MachineBuilder.ModelInitializer createRotorHolderModel() {
         return (ctx, prov, builder) -> {
             BlockModelProvider models = prov.models();
-            var unformedModel = prov.models().nested()
+            var blockModel = prov.models().nested()
                     .parent(prov.models().getExistingFile(ROTOR_HOLDER_BLOCK));
-            tieredHullTextures(unformedModel, builder.getOwner().getTier());
-            var formedModel = prov.models().nested()
-                    .parent(prov.models().getExistingFile(ROTOR_HOLDER_FORMED_BASE));
-            tieredHullTextures(formedModel, builder.getOwner().getTier());
+            tieredHullTextures(blockModel, builder.getOwner().getTier());
 
-            builder.part(unformedModel)
-                    .condition(IS_FORMED, false)
-                    .end();
-            builder.part(formedModel)
-                    .condition(IS_FORMED, true)
-                    .end();
+            builder.part(blockModel).end();
             builder.part(ROTOR_HOLDER_OVERLAY).condition(IS_FORMED, true).end();
 
             makeRotorHolderState(builder, models, ROTOR_HOLDER_ROTOR_IDLE, false, false);
@@ -510,24 +496,20 @@ public class GTMachineModels {
                 .setModel(provider.getExistingFile(model));
     }
 
-    public static final ImmutableMap<Holder<Material>, ResourceLocation> MATERIALS_TO_CASING_TEXTURES = Util
-            .make(() -> {
-                ImmutableMap.Builder<Holder<Material>, ResourceLocation> builder = ImmutableMap.builder();
-                builder.put(GTMaterials.Bronze, GTCEu.id("block/casings/solid/machine_casing_bronze_plated_bricks"));
-                builder.put(GTMaterials.Invar, GTCEu.id("block/casings/solid/machine_casing_heatproof"));
-                builder.put(GTMaterials.Aluminium, GTCEu.id("block/casings/solid/machine_casing_frost_proof"));
-                builder.put(GTMaterials.Steel, GTCEu.id("block/casings/solid/machine_casing_solid_steel"));
-                builder.put(GTMaterials.StainlessSteel,
-                        GTCEu.id("block/casings/solid/machine_casing_clean_stainless_steel"));
-                builder.put(GTMaterials.Titanium, GTCEu.id("block/casings/solid/machine_casing_stable_titanium"));
-                builder.put(GTMaterials.TungstenSteel,
-                        GTCEu.id("block/casings/solid/machine_casing_robust_tungstensteel"));
-                builder.put(GTMaterials.Polytetrafluoroethylene,
-                        GTCEu.id("block/casings/solid/machine_casing_inert_ptfe"));
-                builder.put(GTMaterials.HSSE, GTCEu.id("block/casings/solid/machine_casing_sturdy_hsse"));
+    public static final ImmutableMap<Material, ResourceLocation> MATERIALS_TO_CASING_TEXTURES = Util.make(() -> {
+        ImmutableMap.Builder<Material, ResourceLocation> builder = ImmutableMap.builder();
+        builder.put(GTMaterials.Bronze, GTCEu.id("block/casings/solid/machine_casing_bronze_plated_bricks"));
+        builder.put(GTMaterials.Invar, GTCEu.id("block/casings/solid/machine_casing_heatproof"));
+        builder.put(GTMaterials.Aluminium, GTCEu.id("block/casings/solid/machine_casing_frost_proof"));
+        builder.put(GTMaterials.Steel, GTCEu.id("block/casings/solid/machine_casing_solid_steel"));
+        builder.put(GTMaterials.StainlessSteel, GTCEu.id("block/casings/solid/machine_casing_clean_stainless_steel"));
+        builder.put(GTMaterials.Titanium, GTCEu.id("block/casings/solid/machine_casing_stable_titanium"));
+        builder.put(GTMaterials.TungstenSteel, GTCEu.id("block/casings/solid/machine_casing_robust_tungstensteel"));
+        builder.put(GTMaterials.Polytetrafluoroethylene, GTCEu.id("block/casings/solid/machine_casing_inert_ptfe"));
+        builder.put(GTMaterials.HSSE, GTCEu.id("block/casings/solid/machine_casing_sturdy_hsse"));
 
-                return builder.build();
-            });
+        return builder.build();
+    });
 
     // spotless:off
     public static MachineBuilder.ModelInitializer createWorldAcceleratorModel(ResourceLocation beModeModelPath, ResourceLocation rtModeModelPath) {
@@ -535,9 +517,23 @@ public class GTMachineModels {
             WorkableOverlays rtOverlays = WorkableOverlays.get(rtModeModelPath, prov.getExistingFileHelper());
             WorkableOverlays beOverlays = WorkableOverlays.get(beModeModelPath, prov.getExistingFileHelper());
 
-            builder.forAllStatesModels(state -> {
-                WorkableOverlays overlays = state.getValue(IS_RANDOM_TICK_MODE) ? rtOverlays : beOverlays;
-                return createModelFromActiveWorkingState(prov, builder, overlays, state);
+            builder.forAllStates(state -> {
+                boolean rtMode = state.getValue(IS_RANDOM_TICK_MODE);
+                WorkableOverlays overlays = rtMode ? rtOverlays : beOverlays;
+
+                boolean active = state.getValue(IS_ACTIVE);
+                boolean workingEnabled = state.getValue(IS_WORKING_ENABLED);
+                RecipeLogic.Status status = active ?
+                        workingEnabled ?
+                                RecipeLogic.Status.WORKING :
+                                RecipeLogic.Status.SUSPEND :
+                        RecipeLogic.Status.IDLE;
+
+                BlockModelBuilder model = prov.models().nested()
+                        .parent(prov.models().getExistingFile(SIDED_SIDED_OVERLAY_MODEL));
+                tieredHullTextures(model, builder.getOwner().getTier());
+
+                return addWorkableOverlays(overlays, status, model);
             });
         };
     }
@@ -547,7 +543,7 @@ public class GTMachineModels {
 
     public static MachineBuilder.ModelInitializer createMaintenanceModel(ResourceLocation overlayModel) {
         return (ctx, prov, builder) -> {
-            builder.forAllStatesModelsExcept(state -> {
+            builder.forAllStatesModels(state -> {
                 var baseModel = prov.models().nested()
                         .parent(prov.models().getExistingFile(overlayModel));
                 tieredHullTextures(baseModel, builder.getOwner().getTier());
@@ -556,7 +552,7 @@ public class GTMachineModels {
                     baseModel.texture("overlay_2", MAINTENANCE_TAPED_OVERLAY);
                 }
                 return baseModel;
-            }, IS_FORMED);
+            });
 
             builder.addReplaceableTextures("bottom", "top", "side");
         };
@@ -566,7 +562,6 @@ public class GTMachineModels {
     public static final ResourceLocation HPCA_PART_MODEL = GTCEu.id("block/machine/template/part/hpca_part_machine");
     public static final ResourceLocation COMPUTER_CASING_TEXTURE = GTCEu.id("block/casings/hpca/computer_casing/");
     public static final ResourceLocation ADVANCED_COMPUTER_CASING_TEXTURE = GTCEu.id("block/casings/hpca/advanced_computer_casing/");
-    // spotless:on
 
     public static MachineBuilder.ModelInitializer createHPCAPartModel(boolean advanced,
                                                                       ResourceLocation normalTexture,
@@ -582,20 +577,19 @@ public class GTMachineModels {
             casingTexture(baseModel, "back", textures);
             casingTexture(baseModel, "side", textures);
 
-            builder.forAllStatesModelsExcept(state -> {
+            builder.forAllStatesModels(state -> {
                 boolean damaged = state.getValue(IS_HPCA_PART_DAMAGED);
                 boolean active = state.getValue(IS_ACTIVE);
 
                 return prov.models().nested().parent(baseModel)
                         .texture("overlay", overlay.getTexture(active, damaged))
                         .texture("overlay_emissive", overlay.getEmissiveTexture(active, damaged));
-            }, IS_FORMED);
+            });
         };
     }
 
     public static final ResourceLocation OVERLAY_SCREEN_TEXTURE = GTCEu.id("block/overlay/machine/overlay_screen");
-    public static final ResourceLocation OVERLAY_QTANK_EMISSIVE_TEXTURE = GTCEu
-            .id("block/overlay/machine/overlay_qtank_emissive");
+    public static final ResourceLocation OVERLAY_QTANK_EMISSIVE_TEXTURE = GTCEu.id("block/overlay/machine/overlay_qtank_emissive");
 
     public static MachineBuilder.ModelInitializer createFisherModel() {
         return (ctx, prov, builder) -> {
@@ -605,7 +599,7 @@ public class GTMachineModels {
                     .texture("overlay_emissive", OVERLAY_QTANK_EMISSIVE_TEXTURE);
             tieredHullTextures(model, builder.getOwner().getTier());
 
-            builder.partialState().setModel(model);
+            builder.forAllStatesModels(state -> model);
         };
     }
 
@@ -613,35 +607,32 @@ public class GTMachineModels {
         return (ctx, prov, builder) -> {
             WorkableOverlays overlays = WorkableOverlays.get(overlayDir, prov.getExistingFileHelper());
 
-            builder.forAllStatesModels(state -> createModelFromActiveWorkingState(prov, builder, overlays, state));
+            builder.forAllStates(state -> {
+                boolean active = state.getValue(IS_ACTIVE);
+                boolean workingEnabled = state.getValue(IS_WORKING_ENABLED);
+                RecipeLogic.Status status = active ?
+                                            workingEnabled ?
+                                            RecipeLogic.Status.WORKING :
+                                            RecipeLogic.Status.SUSPEND :
+                                            RecipeLogic.Status.IDLE;
+
+                BlockModelBuilder model = prov.models().nested()
+                        .parent(prov.models().getExistingFile(SIDED_SIDED_OVERLAY_MODEL));
+                tieredHullTextures(model, builder.getOwner().getTier());
+
+                return addWorkableOverlays(overlays, status, model);
+            });
         };
-    }
-
-    public static ModelFile createModelFromActiveWorkingState(@NotNull GTBlockstateProvider prov,
-                                                              @NotNull MachineModelBuilder<BlockModelBuilder> builder,
-                                                              WorkableOverlays overlays, MachineRenderState state) {
-        RecipeLogic.Status status = state.getValue(IS_ACTIVE) ?
-                state.getValue(IS_WORKING_ENABLED) ?
-                        RecipeLogic.Status.WORKING :
-                        RecipeLogic.Status.SUSPEND :
-                RecipeLogic.Status.IDLE;
-
-        BlockModelBuilder model = prov.models().nested()
-                .parent(prov.models().getExistingFile(SIDED_SIDED_OVERLAY_MODEL));
-        tieredHullTextures(model, builder.getOwner().getTier());
-
-        return addWorkableOverlays(overlays, status, model);
     }
 
     // endregion
 
     // region helper functions
 
-    // spotless:off
     public static NonNullBiConsumer<DataGenContext<Block, ? extends Block>, GTBlockstateProvider> createMachineModel(MachineBuilder.ModelInitializer modelInitializer) {
         return (ctx, prov) -> {
             Block block = ctx.getEntry();
-            if (!(block instanceof MetaMachineBlock machineBlock)) {
+            if (!(block instanceof IMachineBlock machineBlock)) {
                 throw new IllegalArgumentException(
                         "passed block must be a machine block, is " + block.getClass().getName());
             }
@@ -651,9 +642,8 @@ public class GTMachineModels {
             MachineModelBuilder<BlockModelBuilder> builder = prov.models().getBuilder(modelLocation)
                     .customLoader(MachineModelBuilder.begin(definition));
             modelInitializer.configureModel(ctx, prov, builder);
-
             final BlockModelBuilder model = builder.end();
-            model.parent(new ModelFile.UncheckedModelFile("block/block"));
+            model.parent(prov.models().getExistingFile(prov.mcLoc("block/block")));
 
             var generator = prov.multiVariantGenerator(block,
                     Variant.variant().with(VariantProperties.MODEL, model.getLocation()));
@@ -665,8 +655,8 @@ public class GTMachineModels {
     }
     // spotless:on
 
-    public static ModelFile addWorkableOverlays(WorkableOverlays overlays, RecipeLogic.Status status,
-                                                BlockModelBuilder model) {
+    public static ConfiguredModel[] addWorkableOverlays(WorkableOverlays overlays, RecipeLogic.Status status,
+                                                        BlockModelBuilder model) {
         for (var entry : overlays.getTextures().entrySet()) {
             var face = entry.getKey();
             var textures = entry.getValue();
@@ -681,7 +671,7 @@ public class GTMachineModels {
                 model.texture(OVERLAY_PREFIX + face.getName() + EMISSIVE_SUFFIX, overlayEmissive);
             }
         }
-        return model;
+        return ConfiguredModel.builder().modelFile(model).build();
     }
 
     public static BlockModelBuilder colorOverlayHullModel(ResourceLocation overlay,
@@ -719,7 +709,7 @@ public class GTMachineModels {
     }
 
     public static ResourceLocation getTieredHullTexture(int tier) {
-        return GTCEu.id("block/casings/voltage/%s/".formatted(GTValues.VNL[tier]));
+        return GTCEu.id("block/casings/voltage/%s/".formatted(GTValues.VN[tier].toLowerCase(Locale.ROOT)));
     }
 
     public static BlockModelBuilder tieredHullTextures(BlockModelBuilder model, int tier) {

@@ -3,12 +3,10 @@ package com.gregtechceu.gtceu.common.capability;
 import com.gregtechceu.gtceu.api.placeholder.Placeholder;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
-import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 
 @MethodsReturnNonnullByDefault
@@ -19,18 +17,16 @@ public class PlaceholderSavedData extends SavedData {
     private final CompoundTag tag;
 
     public static PlaceholderSavedData getOrCreate(ServerLevel level) {
-        return level.getDataStorage()
-                .computeIfAbsent(
-                        new SavedData.Factory<PlaceholderSavedData>(() -> new PlaceholderSavedData(level),
-                                (tag, provider) -> new PlaceholderSavedData(level, tag, provider)),
-                        "gtceu_placeholder_data");
+        return level.getDataStorage().computeIfAbsent(
+                tag -> new PlaceholderSavedData(level, tag),
+                () -> new PlaceholderSavedData(level), "gtceu_placeholder_data");
     }
 
     public PlaceholderSavedData(ServerLevel level) {
-        this(level, new CompoundTag(), (HolderLookup.Provider) null);
+        this(level, new CompoundTag());
     }
 
-    public PlaceholderSavedData(ServerLevel level, CompoundTag tag, @Nullable HolderLookup.Provider provider) {
+    public PlaceholderSavedData(ServerLevel level, CompoundTag tag) {
         this.level = level;
         this.tag = tag.getCompound("data");
     }
@@ -42,7 +38,7 @@ public class PlaceholderSavedData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+    public CompoundTag save(CompoundTag tag) {
         tag.put("data", this.tag);
         return tag;
     }

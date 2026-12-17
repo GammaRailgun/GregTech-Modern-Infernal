@@ -1,7 +1,7 @@
 package com.gregtechceu.gtceu.integration.map.cache.client;
 
 import com.gregtechceu.gtceu.api.data.worldgen.ores.GeneratedVeinMetadata;
-import com.gregtechceu.gtceu.api.item.component.prospector.ProspectorMode;
+import com.gregtechceu.gtceu.api.gui.misc.ProspectorMode;
 import com.gregtechceu.gtceu.integration.map.GenericMapRenderer;
 import com.gregtechceu.gtceu.integration.map.GroupingMapRenderer;
 import com.gregtechceu.gtceu.integration.map.cache.DimensionCache;
@@ -12,7 +12,6 @@ import com.gregtechceu.gtceu.integration.map.layer.builtin.OreRenderLayer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -35,11 +34,11 @@ public class GTClientCache extends WorldCache implements IClientCache {
         if (player == null) return;
 
         for (var vein : veins) {
-            var veinId = vein.definition().getKey().location();
-            var name = Component.translatable(veinId.toLanguageKey("ore_vein"));
+            var veinId = vein.id().toString();
+            var name = Component.translatable(veinId.replace("gtceu:", "gtceu.jei.ore_vein."));
             var material = OreRenderLayer.getMaterial(vein);
 
-            if (material != null) {
+            if (!material.isNull()) {
                 var center = vein.center();
                 name.setStyle(name.getStyle().withColor(material.getMaterialRGB()).withHoverEvent(new HoverEvent(
                         HoverEvent.Action.SHOW_TEXT,
@@ -55,12 +54,12 @@ public class GTClientCache extends WorldCache implements IClientCache {
 
     @Override
     public boolean addVein(ResourceKey<Level> dim, int gridX, int gridZ, GeneratedVeinMetadata vein) {
+        GenericMapRenderer renderer = GroupingMapRenderer.getInstance();
+        if (renderer != null) {
+            renderer.addMarker(OreRenderLayer.getName(vein).getString(), dim, vein, OreRenderLayer.getId(vein));
+        }
         boolean added = super.addVein(dim, gridX, gridZ, vein);
         if (added) {
-            GenericMapRenderer renderer = GroupingMapRenderer.getInstance();
-            if (renderer != null) {
-                renderer.addMarker(OreRenderLayer.getName(vein), dim, vein, OreRenderLayer.getId(vein));
-            }
             notifyNewVeins(vein);
         }
         return added;
@@ -72,36 +71,36 @@ public class GTClientCache extends WorldCache implements IClientCache {
     }
 
     @Override
-    public CompoundTag saveDimFile(String prefix, ResourceKey<Level> dim, HolderLookup.Provider registries) {
+    public CompoundTag saveDimFile(String prefix, ResourceKey<Level> dim) {
         if (!cache.containsKey(dim)) return null;
-        return cache.get(dim).toNBT(registries);
+        return cache.get(dim).toNBT(true);
     }
 
     @Override
-    public CompoundTag saveSingleFile(String name, HolderLookup.Provider registries) {
+    public CompoundTag saveSingleFile(String name) {
         return fluids.toNbt();
     }
 
     @Override
-    public void readDimFile(String prefix, ResourceKey<Level> dim, CompoundTag data, HolderLookup.Provider registries) {
+    public void readDimFile(String prefix, ResourceKey<Level> dim, CompoundTag data) {
         if (!cache.containsKey(dim)) {
             cache.put(dim, new DimensionCache());
         }
-        cache.get(dim).fromNBT(data, registries);
+        cache.get(dim).fromNBT(data, true);
 
         // FIXME janky hack mate
         GenericMapRenderer renderer = GroupingMapRenderer.getInstance();
         if (renderer != null) {
             for (GridCache grid : cache.get(dim).getCache().values()) {
                 for (GeneratedVeinMetadata vein : grid.getVeins()) {
-                    renderer.addMarker(OreRenderLayer.getName(vein), dim, vein, OreRenderLayer.getId(vein));
+                    renderer.addMarker(OreRenderLayer.getName(vein).getString(), dim, vein, OreRenderLayer.getId(vein));
                 }
             }
         }
     }
 
     @Override
-    public void readSingleFile(String name, CompoundTag data, HolderLookup.Provider registries) {
+    public void readSingleFile(String name, CompoundTag data) {
         fluids.fromNbt(data);
     }
 

@@ -1,16 +1,17 @@
 package com.gregtechceu.gtceu.api.data.worldgen.generator.indicators;
 
+import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
+import com.gregtechceu.gtceu.api.data.worldgen.GTOreDefinition;
 import com.gregtechceu.gtceu.api.data.worldgen.WorldGeneratorUtils;
 import com.gregtechceu.gtceu.api.data.worldgen.generator.IndicatorGenerator;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.GeneratedVeinMetadata;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.OreIndicatorPlacer;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.common.data.GTMaterialBlocks;
 
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
@@ -28,10 +29,10 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.AllArgsConstructor;
 import org.apache.commons.lang3.function.TriFunction;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -42,15 +43,18 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@MethodsReturnNonnullByDefault
+@ParametersAreNonnullByDefault
 public class SurfaceIndicatorGenerator extends IndicatorGenerator {
 
-    public static final MapCodec<SurfaceIndicatorGenerator> CODEC = RecordCodecBuilder.mapCodec(instance -> instance
-            .group(
-                    Codec.either(BlockState.CODEC, GTRegistries.MATERIALS.byNameCodec()).fieldOf("block")
-                            .forGetter(ext -> ext.block),
-                    IntProvider.codec(1, 32).fieldOf("radius").forGetter(ext -> ext.radius),
-                    FloatProvider.codec(0.0f, 2.0f).fieldOf("density").forGetter(ext -> ext.density),
-                    IndicatorPlacement.CODEC.fieldOf("placement").forGetter(ext -> ext.placement))
+    public static final Codec<SurfaceIndicatorGenerator> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.either(BlockState.CODEC, GTCEuAPI.materialManager.codec()).fieldOf("block")
+                    .forGetter(ext -> ext.block),
+            IntProvider.codec(1, 32).fieldOf("radius").forGetter(ext -> ext.radius),
+            FloatProvider.codec(0.0f, 2.0f).fieldOf("density").forGetter(ext -> ext.density),
+            IndicatorPlacement.CODEC.fieldOf("placement").forGetter(ext -> ext.placement))
             .apply(instance, SurfaceIndicatorGenerator::new));
 
     private Either<BlockState, Material> block = Either.left(Blocks.AIR.defaultBlockState());
@@ -58,7 +62,9 @@ public class SurfaceIndicatorGenerator extends IndicatorGenerator {
     private FloatProvider density = ConstantFloat.of(0.2f);
     private IndicatorPlacement placement = IndicatorPlacement.SURFACE;
 
-    public SurfaceIndicatorGenerator() {}
+    public SurfaceIndicatorGenerator(GTOreDefinition entry) {
+        super(entry);
+    }
 
     public SurfaceIndicatorGenerator(Either<BlockState, Material> block, IntProvider radius, FloatProvider density,
                                      IndicatorPlacement placement) {
@@ -75,10 +81,6 @@ public class SurfaceIndicatorGenerator extends IndicatorGenerator {
 
         this.block = Either.right(material);
         return this;
-    }
-
-    public SurfaceIndicatorGenerator surfaceRock(Holder<Material> material) {
-        return surfaceRock(material.value());
     }
 
     public SurfaceIndicatorGenerator block(Block block) {
@@ -139,12 +141,12 @@ public class SurfaceIndicatorGenerator extends IndicatorGenerator {
 
         return WorldGeneratorUtils.groupByChunks(positions).entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey,
-                        entry -> createPlacer(entry.getValue(), blockState)));
+                        entry -> createPlacer(level, entry.getValue(), blockState)));
     }
 
-    private OreIndicatorPlacer createPlacer(List<BlockPos> positionsWithoutY,
+    private OreIndicatorPlacer createPlacer(WorldGenLevel level, List<BlockPos> positionsWithoutY,
                                             BlockState blockState) {
-        return (access, level) -> {
+        return (access) -> {
             var positions = positionsWithoutY.stream()
                     .map(pos -> placement.resolver.apply(level, access, pos))
                     .filter(pos -> !level.isOutsideBuildHeight(pos))
@@ -181,7 +183,7 @@ public class SurfaceIndicatorGenerator extends IndicatorGenerator {
     }
 
     @Override
-    public MapCodec<? extends IndicatorGenerator> codec() {
+    public Codec<? extends IndicatorGenerator> codec() {
         return CODEC;
     }
 
@@ -229,7 +231,7 @@ public class SurfaceIndicatorGenerator extends IndicatorGenerator {
             return name().toLowerCase(Locale.ROOT);
         }
 
-        public static IndicatorPlacement getByName(String name) {
+        public static @NotNull IndicatorPlacement getByName(String name) {
             return IndicatorPlacement.valueOf(name.toUpperCase(Locale.ROOT));
         }
     }

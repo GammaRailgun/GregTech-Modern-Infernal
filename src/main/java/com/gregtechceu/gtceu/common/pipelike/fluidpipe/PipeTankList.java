@@ -5,13 +5,14 @@ import com.gregtechceu.gtceu.api.transfer.fluid.IFluidHandlerModifiable;
 import com.gregtechceu.gtceu.common.blockentity.FluidPipeBlockEntity;
 
 import net.minecraft.core.Direction;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 import java.util.Iterator;
 
+@SuppressWarnings("UnstableApiUsage")
 public class PipeTankList implements IFluidHandlerModifiable, Iterable<CustomFluidTank> {
 
     private final FluidPipeBlockEntity pipe;
@@ -32,7 +33,7 @@ public class PipeTankList implements IFluidHandlerModifiable, Iterable<CustomFlu
             FluidStack f = tanks[i].getFluid();
             if (f.isEmpty())
                 empty = i;
-            else if (FluidStack.isSameFluidSameComponents(f, stack))
+            else if (f.isFluidEqual(stack))
                 return i;
         }
         return empty;
@@ -90,7 +91,7 @@ public class PipeTankList implements IFluidHandlerModifiable, Iterable<CustomFlu
             }
             return newFluid.getAmount();
         }
-        if (FluidStack.isSameFluidSameComponents(currentFluid, resource)) {
+        if (currentFluid.isFluidEqual(resource)) {
             int toAdd = Math.min(tank.getCapacity() - currentFluid.getAmount(), resource.getAmount());
             if (toAdd > 0) {
                 if (action.execute()) {

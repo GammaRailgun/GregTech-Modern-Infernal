@@ -1,33 +1,35 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.electric;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
+import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.capability.recipe.*;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility;
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
-import com.gregtechceu.gtceu.api.multiblock.error.PatternStringError;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.ActionResult;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
 import com.gregtechceu.gtceu.api.recipe.content.Content;
 import com.gregtechceu.gtceu.api.recipe.content.ContentModifier;
-import com.gregtechceu.gtceu.api.recipe.ingredient.IRangedIngredient;
+import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 import com.gregtechceu.gtceu.api.recipe.modifier.ParallelLogic;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
 import com.gregtechceu.gtceu.common.data.GTRecipeTypes;
 
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+
 import net.minecraft.MethodsReturnNonnullByDefault;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
-import net.neoforged.neoforge.fluids.capability.templates.VoidFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
+import net.minecraftforge.fluids.capability.templates.VoidFluidHandler;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -40,24 +42,30 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
                                       implements FluidRecipeCapability.ICustomParallel {
 
     @Getter
-    private @Nullable List<IFluidHandler> fluidOutputs;
+    private List<IFluidHandler> fluidOutputs;
     @Getter
     @Nullable
     private IFluidHandler firstValid = null;
     private final int yOffset;
 
-    public DistillationTowerMachine(BlockEntityCreationInfo info) {
-        this(info, 1);
+    public DistillationTowerMachine(IMachineBlockEntity holder) {
+        this(holder, 1);
     }
 
     /**
      * Construct DT Machine
      * 
+     * @param holder  BlockEntity holder
      * @param yOffset The Y difference between the controller and the first fluid output
      */
-    public DistillationTowerMachine(BlockEntityCreationInfo info, int yOffset) {
-        super(info, new DistillationTowerLogic());
+    public DistillationTowerMachine(IMachineBlockEntity holder, int yOffset) {
+        super(holder);
         this.yOffset = yOffset;
+    }
+
+    @Override
+    protected RecipeLogic createRecipeLogic(Object... args) {
+        return new DistillationTowerLogic(this);
     }
 
     @Override
@@ -66,18 +74,17 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
     }
 
     @Override
-    public void formStructure(String substructureName) {
-        super.formStructure(substructureName);
-        var pState = patternStates.get(substructureName);
-        final int startY = getBlockPos().getY() + yOffset;
-        List<MultiblockPartMachine> parts = getParts().stream()
-                .filter(part -> PartAbility.EXPORT_FLUIDS.isApplicable(part.getBlockState().getBlock()))
-                .filter(part -> part.getBlockPos().getY() >= startY)
+    public void onStructureFormed() {
+        super.onStructureFormed();
+        final int startY = getPos().getY() + yOffset;
+        List<IMultiPart> parts = getParts().stream()
+                .filter(part -> PartAbility.EXPORT_FLUIDS.isApplicable(part.self().getBlockState().getBlock()))
+                .filter(part -> part.self().getPos().getY() >= startY)
                 .toList();
 
         if (!parts.isEmpty()) {
             // Loop from controller y + offset -> the highest output hatch
-            int maxY = parts.get(parts.size() - 1).getBlockPos().getY();
+            int maxY = parts.get(parts.size() - 1).self().getPos().getY();
             fluidOutputs = new ObjectArrayList<>(maxY - startY);
             int outputIndex = 0;
             for (int y = startY; y <= maxY; ++y) {
@@ -87,7 +94,7 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
                 }
 
                 var part = parts.get(outputIndex);
-                if (part.getBlockPos().getY() == y) {
+                if (part.self().getPos().getY() == y) {
                     var handler = part.getRecipeHandlers().get(0).getCapability(FluidRecipeCapability.CAP)
                             .stream()
                             .filter(IFluidHandler.class::isInstance)
@@ -96,24 +103,17 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
                             .orElse(VoidFluidHandler.INSTANCE);
                     addOutput(handler);
                     outputIndex++;
-                } else if (part.getBlockPos().getY() > y) {
+                } else if (part.self().getPos().getY() > y) {
                     fluidOutputs.add(VoidFluidHandler.INSTANCE);
                 } else {
-                    BlockPos p = part.getBlockPos();
-                    pState.setError(new PatternStringError(Component.translatable(
-                            "gtceu.predicate_error.distillery.unexpected_hatch", p.getX(), p.getY(), p.getZ())).pos(p));
-                    // GTCEu.LOGGER.error(
-                    // "The Distillation Tower at {} has a fluid export hatch with an unexpected Y position",
-                    // getBlockPos());
-                    invalidateStructure(substructureName);
+                    GTCEu.LOGGER.error(
+                            "The Distillation Tower at {} has a fluid export hatch with an unexpected Y position",
+                            getPos());
+                    onStructureInvalid();
                     return;
                 }
             }
-        } else {
-            pState.setError(
-                    new PatternStringError(Component.translatable("gtceu.predicate_error.distillery.missing_outputs")));
-            invalidateStructure(substructureName);
-        }
+        } else onStructureInvalid();
     }
 
     private void addOutput(IFluidHandler handler) {
@@ -122,10 +122,10 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
     }
 
     @Override
-    public void invalidateStructure(String name) {
+    public void onStructureInvalid() {
         fluidOutputs = null;
         firstValid = null;
-        super.invalidateStructure(name);
+        super.onStructureInvalid();
     }
 
     @Override
@@ -137,11 +137,10 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
         if (contents == null || contents.isEmpty()) return multiplier;
 
         int maxAmount = contents.stream()
-                .map(Content::content)
+                .map(Content::getContent)
                 .map(FluidRecipeCapability.CAP::of)
-                .filter(i -> !i.ingredient().hasNoFluids())
-                .mapToInt(
-                        (i -> i.ingredient() instanceof IRangedIngredient ranged ? (ranged).getMaxRoll() : i.amount()))
+                .filter(i -> !i.isEmpty())
+                .mapToInt(FluidIngredient::getAmount)
                 .max()
                 .orElse(0);
 
@@ -152,7 +151,7 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
 
         while (minMultiplier != maxMultiplier) {
             GTRecipe copy = modifyOutputs(recipe, ContentModifier.multiplier(multiplier));
-            boolean filled = getRecipeLogic().applyFluidOutputs(copy, FluidAction.SIMULATE, getVoidingMode());
+            boolean filled = getRecipeLogic().applyFluidOutputs(copy, FluidAction.SIMULATE);
             int[] bin = ParallelLogic.adjustMultiplier(filled, minMultiplier, multiplier, maxMultiplier);
             minMultiplier = bin[0];
             multiplier = bin[1];
@@ -167,20 +166,21 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
                 recipe.outputChanceLogics,
                 recipe.tickInputChanceLogics, recipe.tickOutputChanceLogics, recipe.conditions,
                 recipe.ingredientActions,
-                recipe.data, recipe.duration, recipe.recipeCategory, recipe.groupColor, recipe.keepSpoilingProgress);
+                recipe.data, recipe.duration, recipe.recipeCategory);
     }
 
     public static class DistillationTowerLogic extends RecipeLogic {
 
         @Nullable
-        @SaveField
-        @SyncToClient
+        @Persisted
+        @DescSynced
         GTRecipe workingRecipe = null;
 
-        public DistillationTowerLogic() {
-            super();
+        public DistillationTowerLogic(IRecipeLogicMachine machine) {
+            super(machine);
         }
 
+        @NotNull
         @Override
         public DistillationTowerMachine getMachine() {
             return (DistillationTowerMachine) super.getMachine();
@@ -197,7 +197,7 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
             var match = matchDTRecipe(recipe);
             if (!match.isSuccess()) return match;
 
-            return RecipeHelper.matchTickRecipe(getMachine(), recipe);
+            return RecipeHelper.matchTickRecipe(this.machine, recipe);
         }
 
         @Override
@@ -207,19 +207,18 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
         }
 
         private ActionResult matchDTRecipe(GTRecipe recipe) {
-            var result = RecipeHelper.handleRecipe(getMachine(), recipe, IO.IN, recipe.inputs,
+            var result = RecipeHelper.handleRecipe(machine, recipe, IO.IN, recipe.inputs,
                     Collections.emptyMap(), false, true);
             if (!result.isSuccess()) return result;
 
             var items = recipe.getOutputContents(ItemRecipeCapability.CAP);
             if (!items.isEmpty()) {
                 Map<RecipeCapability<?>, List<Content>> out = Map.of(ItemRecipeCapability.CAP, items);
-                result = RecipeHelper.handleRecipe(getMachine(), recipe, IO.OUT, out, Collections.emptyMap(), false,
-                        true);
+                result = RecipeHelper.handleRecipe(machine, recipe, IO.OUT, out, Collections.emptyMap(), false, true);
                 if (!result.isSuccess()) return result;
             }
 
-            if (!applyFluidOutputs(recipe, FluidAction.SIMULATE, getMachine().getVoidingMode())) {
+            if (!applyFluidOutputs(recipe, FluidAction.SIMULATE)) {
                 return ActionResult.fail(Component.translatable("gtceu.recipe_logic.insufficient_out")
                         .append(": ")
                         .append(FluidRecipeCapability.CAP.getName()), FluidRecipeCapability.CAP, IO.OUT);
@@ -229,9 +228,8 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
         }
 
         private void updateWorkingRecipe(GTRecipe recipe) {
-            if (recipe.recipeType == GTRecipeTypes.DISTILLERY_RECIPES.value()) {
+            if (recipe.recipeType == GTRecipeTypes.DISTILLERY_RECIPES) {
                 this.workingRecipe = recipe;
-                syncDataHolder.markClientSyncFieldDirty("workingRecipe");
                 return;
             }
 
@@ -243,7 +241,6 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
                 if (!(outputs.get(i) instanceof VoidFluidHandler)) trimmed.add(contents.get(i));
             }
             this.workingRecipe.outputs.put(FluidRecipeCapability.CAP, trimmed);
-            syncDataHolder.markClientSyncFieldDirty("workingRecipe");
         }
 
         @Override
@@ -261,10 +258,10 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
             var items = recipe.getOutputContents(ItemRecipeCapability.CAP);
             if (!items.isEmpty()) {
                 Map<RecipeCapability<?>, List<Content>> out = Map.of(ItemRecipeCapability.CAP, items);
-                RecipeHelper.handleRecipe(getMachine(), recipe, io, out, chanceCaches, false, false);
+                RecipeHelper.handleRecipe(this.machine, recipe, io, out, chanceCaches, false, false);
             }
 
-            if (applyFluidOutputs(recipe, FluidAction.EXECUTE, getMachine().getVoidingMode())) {
+            if (applyFluidOutputs(recipe, FluidAction.EXECUTE)) {
                 workingRecipe = null;
                 return ActionResult.SUCCESS;
             }
@@ -274,16 +271,16 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
                     .append(FluidRecipeCapability.CAP.getName()), FluidRecipeCapability.CAP, IO.OUT);
         }
 
-        private boolean applyFluidOutputs(GTRecipe recipe, FluidAction action, VoidingMode voidMode) {
+        private boolean applyFluidOutputs(GTRecipe recipe, FluidAction action) {
             var fluids = recipe.getOutputContents(FluidRecipeCapability.CAP)
                     .stream()
-                    .map(Content::content)
+                    .map(Content::getContent)
                     .map(FluidRecipeCapability.CAP::of)
                     .toList();
 
             // Distillery recipes should output to the first non-void handler
-            if (recipe.recipeType == GTRecipeTypes.DISTILLERY_RECIPES.value()) {
-                var fluid = fluids.getFirst().getFluids()[0];
+            if (recipe.recipeType == GTRecipeTypes.DISTILLERY_RECIPES) {
+                var fluid = fluids.get(0).getStacks()[0];
                 var handler = getMachine().getFirstValid();
                 if (handler == null) return false;
                 int filled = (handler instanceof NotifiableFluidTank nft) ?
@@ -296,11 +293,11 @@ public class DistillationTowerMachine extends WorkableElectricMultiblockMachine
             var outputs = getMachine().getFluidOutputs();
             for (int i = 0; i < Math.min(fluids.size(), outputs.size()); ++i) {
                 var handler = outputs.get(i);
-                var fluid = fluids.get(i).getFluids()[0];
+                var fluid = fluids.get(i).getStacks()[0];
                 int filled = (handler instanceof NotifiableFluidTank nft) ?
                         nft.fillInternal(fluid, action) :
                         handler.fill(fluid, action);
-                if (filled != fluid.getAmount() && !voidMode.canVoid(FluidRecipeCapability.CAP)) valid = false;
+                if (filled != fluid.getAmount()) valid = false;
                 if (action.simulate() && !valid) break;
             }
             return valid;

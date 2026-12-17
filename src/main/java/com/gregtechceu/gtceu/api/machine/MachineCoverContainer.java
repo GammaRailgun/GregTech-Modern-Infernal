@@ -1,108 +1,112 @@
 package com.gregtechceu.gtceu.api.machine;
 
-import com.gregtechceu.gtceu.api.blockentity.IGregtechBlockEntity;
+import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.capability.ICoverable;
 import com.gregtechceu.gtceu.api.cover.CoverBehavior;
 import com.gregtechceu.gtceu.api.cover.CoverDefinition;
-import com.gregtechceu.gtceu.api.item.tool.GTToolType;
-import com.gregtechceu.gtceu.api.machine.trait.MachineTrait;
-import com.gregtechceu.gtceu.api.machine.trait.feature.IFrontFacingTrait;
-import com.gregtechceu.gtceu.api.machine.trait.feature.IRenderingTrait;
-import com.gregtechceu.gtceu.api.sync_system.SyncDataHolder;
-import com.gregtechceu.gtceu.api.sync_system.annotations.RerenderOnChanged;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
-import com.gregtechceu.gtceu.api.sync_system.managed.ISyncManaged;
+import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.api.transfer.fluid.IFluidHandlerModifiable;
 import com.gregtechceu.gtceu.utils.GTUtil;
 
+import com.lowdragmc.lowdraglib.syncdata.IEnhancedManaged;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.annotation.ReadOnlyManaged;
+import com.lowdragmc.lowdraglib.syncdata.annotation.UpdateListener;
+import com.lowdragmc.lowdraglib.syncdata.field.FieldManagedStorage;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+import com.lowdragmc.lowdraglib.syncdata.managed.IRef;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.minecraftforge.items.IItemHandlerModifiable;
 
-import brachy.modularui.drawable.UITexture;
 import lombok.Getter;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Set;
 
-public class MachineCoverContainer extends MachineTrait
-                                   implements IFrontFacingTrait, IRenderingTrait, ICoverable, ISyncManaged {
+public class MachineCoverContainer implements ICoverable, IEnhancedManaged {
 
+    public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(MachineCoverContainer.class);
     @Getter
-    private final SyncDataHolder syncDataHolder = new SyncDataHolder(this);
+    private final FieldManagedStorage syncStorage = new FieldManagedStorage(this);
     @Getter
     private final MetaMachine machine;
-    @SyncToClient
-    @SaveField
-    @RerenderOnChanged
-    private @Nullable CoverBehavior up, down, north, south, west, east;
+    @DescSynced
+    @Persisted
+    @UpdateListener(methodName = "onCoverSet")
+    @ReadOnlyManaged(onDirtyMethod = "onCoverDirty",
+                     serializeMethod = "serializeCoverUid",
+                     deserializeMethod = "deserializeCoverUid")
+    private CoverBehavior up, down, north, south, west, east;
 
     public MachineCoverContainer(MetaMachine machine) {
         this.machine = machine;
     }
 
-    @Override
-    public IGregtechBlockEntity getHolder() {
-        return machine;
-    }
-
-    @Override
-    public void onMachineLoad() {
-        onLoad();
-    }
-
-    @Override
-    public void onMachineUnload() {
-        onUnload();
-    }
-
-    @Override
-    public void onMachineDestroyed() {
-        for (Direction direction : GTUtil.DIRECTIONS) {
-            removeCover(direction, null);
+    @SuppressWarnings("unused")
+    private void onCoverSet(CoverBehavior newValue, CoverBehavior oldValue) {
+        if (newValue != oldValue && (newValue == null || oldValue == null)) {
+            scheduleRenderUpdate();
         }
     }
 
     @Override
-    public boolean shouldRenderGridOverlay(Player player, BlockPos pos, BlockState state, ItemStack held,
-                                           Set<GTToolType> toolTypes) {
-        for (CoverBehavior cover : getCovers()) {
-            if (cover.shouldRenderGrid(player, pos, state, held, toolTypes)) return true;
-        }
-        return false;
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     @Override
-    public @Nullable UITexture getGridOverlayIcon(Player player, BlockPos pos, BlockState state,
-                                                  Set<GTToolType> toolTypes, ItemStack held, Direction side) {
-        var cover = getCoverAtSide(side);
-        if (cover != null) {
-            return cover.sideTips(player, pos, state, toolTypes, held, side);
+    public void onChanged() {
+        var level = getLevel();
+        if (level != null && !level.isClientSide && level.getServer() != null) {
+            level.getServer().execute(this::markDirty);
         }
-        return null;
     }
 
     @Override
-    public boolean isValidFrontFace(Direction direction) {
-        if (hasCover(direction)) {
-            // noinspection DataFlowIssue
-            var coverDefinition = getCoverAtSide(direction).coverDefinition;
-            var behaviour = coverDefinition.createCoverBehavior(this, getFrontFacing());
-            return behaviour.canAttach();
-        }
-        return true;
+    public Level getLevel() {
+        return machine.getLevel();
     }
 
     @Override
-    public void onMachineNeighborChanged(Block block, BlockPos fromPos, boolean isMoving) {
-        onNeighborChanged(block, fromPos, isMoving);
+    public BlockPos getPos() {
+        return machine.getPos();
+    }
+
+    @Override
+    public long getOffsetTimer() {
+        return machine.getOffsetTimer();
+    }
+
+    @Override
+    public void markDirty() {
+        machine.markDirty();
+    }
+
+    @Override
+    public void notifyBlockUpdate() {
+        machine.notifyBlockUpdate();
+    }
+
+    @Override
+    public void scheduleRenderUpdate() {
+        machine.scheduleRenderUpdate();
+    }
+
+    @Override
+    public void scheduleNeighborShapeUpdate() {
+        machine.scheduleNeighborShapeUpdate();
+    }
+
+    @Override
+    public boolean isInValid() {
+        return machine.isInValid();
     }
 
     @Override
@@ -111,7 +115,7 @@ public class MachineCoverContainer extends MachineTrait
         machine.addCollisionBoundingBox(collisionList);
         // noinspection RedundantIfStatement
         if (ICoverable.doesCoverCollide(side, collisionList, getCoverPlateThickness())) {
-            // cover collision box overlaps with machine collision box
+            // cover collision box overlaps with meta tile entity collision box
             return false;
         }
 
@@ -133,10 +137,20 @@ public class MachineCoverContainer extends MachineTrait
         return !machine.getBlockState().canOcclude();
     }
 
+    @Nullable
     @Override
-    public @Nullable CoverBehavior getCoverAtSide(@Nullable Direction side) {
+    public TickableSubscription subscribeServerTick(Runnable runnable) {
+        return machine.subscribeServerTick(runnable);
+    }
+
+    @Override
+    public void unsubscribe(@Nullable TickableSubscription current) {
+        machine.unsubscribe(current);
+    }
+
+    @Override
+    public CoverBehavior getCoverAtSide(Direction side) {
         return switch (side) {
-            case null -> null;
             case UP -> up;
             case SOUTH -> south;
             case WEST -> west;
@@ -156,16 +170,50 @@ public class MachineCoverContainer extends MachineTrait
             case EAST -> east = coverBehavior;
             case NORTH -> north = coverBehavior;
         }
-        getSyncDataHolder().resyncAllFields();
+        if (coverBehavior != null) {
+            coverBehavior.getSyncStorage().markAllDirty();
+        }
     }
 
     @Override
-    public @Nullable IItemHandlerModifiable getItemHandlerCap(@Nullable Direction side, boolean useCoverCapability) {
+    public IItemHandlerModifiable getItemHandlerCap(@Nullable Direction side, boolean useCoverCapability) {
         return machine.getItemHandlerCap(side, useCoverCapability);
     }
 
     @Override
-    public @Nullable IFluidHandlerModifiable getFluidHandlerCap(@Nullable Direction side, boolean useCoverCapability) {
+    public IFluidHandlerModifiable getFluidHandlerCap(@Nullable Direction side, boolean useCoverCapability) {
         return machine.getFluidHandlerCap(side, useCoverCapability);
+    }
+
+    @SuppressWarnings("unused")
+    private boolean onCoverDirty(CoverBehavior coverBehavior) {
+        if (coverBehavior != null) {
+            for (IRef ref : coverBehavior.getSyncStorage().getNonLazyFields()) {
+                ref.update();
+            }
+            return coverBehavior.getSyncStorage().hasDirtySyncFields() ||
+                    coverBehavior.getSyncStorage().hasDirtyPersistedFields();
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unused")
+    private CompoundTag serializeCoverUid(CoverBehavior coverBehavior) {
+        var uid = new CompoundTag();
+        uid.putString("id", GTRegistries.COVERS.getKey(coverBehavior.coverDefinition).toString());
+        uid.putInt("side", coverBehavior.attachedSide.ordinal());
+        return uid;
+    }
+
+    @SuppressWarnings("unused")
+    private CoverBehavior deserializeCoverUid(CompoundTag uid) {
+        var definitionId = new ResourceLocation(uid.getString("id"));
+        var side = GTUtil.DIRECTIONS[uid.getInt("side")];
+        var definition = GTRegistries.COVERS.get(definitionId);
+        if (definition != null) {
+            return definition.createCoverBehavior(this, side);
+        }
+        GTCEu.LOGGER.error("couldn't find cover definition {}", definitionId);
+        throw new RuntimeException();
     }
 }

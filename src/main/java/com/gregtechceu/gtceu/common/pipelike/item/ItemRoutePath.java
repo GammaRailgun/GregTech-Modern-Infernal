@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandler;
 
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
@@ -51,12 +51,12 @@ public class ItemRoutePath implements IRoutePath<IItemHandler> {
 
     @Override
     public @NotNull BlockPos getTargetPipePos() {
-        return targetPipe.getBlockPos();
+        return targetPipe.getPipePos();
     }
 
     @Override
     public @Nullable IItemHandler getHandler(Level world) {
-        return GTTransferUtils.getAdjacentItemHandler(world, getTargetPipePos(), targetFacing).orElse(null);
+        return GTTransferUtils.getAdjacentItemHandler(world, getTargetPipePos(), targetFacing).resolve().orElse(null);
     }
 
     public boolean matchesFilters(ItemStack stack) {

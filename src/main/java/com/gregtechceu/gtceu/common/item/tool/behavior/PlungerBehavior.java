@@ -1,42 +1,35 @@
 package com.gregtechceu.gtceu.common.item.tool.behavior;
 
-import com.gregtechceu.gtceu.api.item.component.IComponentCapability;
 import com.gregtechceu.gtceu.api.item.component.IInteractionItem;
+import com.gregtechceu.gtceu.api.item.component.forge.IComponentCapability;
 import com.gregtechceu.gtceu.api.item.tool.ToolHelper;
 import com.gregtechceu.gtceu.api.item.tool.behavior.IToolBehavior;
-import com.gregtechceu.gtceu.api.item.tool.behavior.ToolBehaviorType;
-import com.gregtechceu.gtceu.api.machine.MetaMachine;
-import com.gregtechceu.gtceu.common.data.GTToolBehaviors;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.misc.forge.VoidFluidHandlerItemStack;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidHandlerItemStack;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
-import com.mojang.serialization.Codec;
-import io.netty.buffer.ByteBuf;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public class PlungerBehavior implements IToolBehavior<PlungerBehavior>, IComponentCapability, IInteractionItem {
+public class PlungerBehavior implements IToolBehavior, IComponentCapability, IInteractionItem {
 
     public static final PlungerBehavior INSTANCE = PlungerBehavior.create();
-    public static final Codec<PlungerBehavior> CODEC = Codec.unit(INSTANCE);
-    public static final StreamCodec<ByteBuf, PlungerBehavior> STREAM_CODEC = StreamCodec.unit(INSTANCE);
 
     protected PlungerBehavior() {/**/}
 
@@ -58,9 +51,10 @@ public class PlungerBehavior implements IToolBehavior<PlungerBehavior>, ICompone
         }
 
         IFluidHandler fluidHandler;
-        if (level.getBlockEntity(context.getClickedPos()) instanceof MetaMachine machine) {
-            fluidHandler = machine.getFluidHandlerCap(context.getClickedFace(), false);
+        if (level.getBlockEntity(context.getClickedPos()) instanceof IMachineBlockEntity mmbe) {
+            fluidHandler = mmbe.getMetaMachine().getFluidHandlerCap(context.getClickedFace(), false);
         } else {
+            // noinspection DataFlowIssue
             fluidHandler = FluidUtil.getFluidHandler(level, context.getClickedPos(), context.getClickedFace())
                     .orElse(null);
         }
@@ -78,29 +72,27 @@ public class PlungerBehavior implements IToolBehavior<PlungerBehavior>, ICompone
     }
 
     @Override
-    public void addInformation(@NotNull ItemStack stack, Item.TooltipContext context, @NotNull List<Component> tooltip,
+    public void addInformation(@NotNull ItemStack stack, @Nullable Level world, @NotNull List<Component> tooltip,
                                @NotNull TooltipFlag flag) {
         tooltip.add(Component.translatable("item.gtceu.tool.behavior.plunger"));
     }
 
     @Override
-    public ToolBehaviorType<PlungerBehavior> getType() {
-        return GTToolBehaviors.PLUNGER.value();
-    }
+    public @NotNull <T> LazyOptional<T> getCapability(ItemStack itemStack, @NotNull Capability<T> cap) {
+        if (cap == ForgeCapabilities.FLUID_HANDLER_ITEM) {
+            return ForgeCapabilities.FLUID_HANDLER_ITEM.orEmpty(cap,
+                    LazyOptional.of(() -> new VoidFluidHandlerItemStack(itemStack) {
 
-    @Override
-    public void attachCapabilities(RegisterCapabilitiesEvent event, Item item) {
-        event.registerItem(Capabilities.FluidHandler.ITEM,
-                (stack, unused) -> new FluidHandlerItemStack(GTDataComponents.FLUID_CONTENT, stack, Integer.MAX_VALUE) {
-
-                    @Override
-                    public int fill(@NotNull FluidStack resource, @NotNull FluidAction action) {
-                        int result = resource.getAmount();
-                        if (result > 0) {
-                            ToolHelper.damageItem(this.getContainer(), null);
+                        @Override
+                        public int fill(FluidStack resource, FluidAction doFill) {
+                            int result = super.fill(resource, doFill);
+                            if (result > 0) {
+                                ToolHelper.damageItem(getContainer(), null);
+                            }
+                            return result;
                         }
-                        return result;
-                    }
-                }, item);
+                    }));
+        }
+        return LazyOptional.empty();
     }
 }

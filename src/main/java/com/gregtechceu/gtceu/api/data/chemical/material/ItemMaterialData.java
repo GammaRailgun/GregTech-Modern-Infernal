@@ -4,17 +4,16 @@ import com.gregtechceu.gtceu.api.data.chemical.material.stack.ItemMaterialInfo;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialEntry;
 import com.gregtechceu.gtceu.api.data.chemical.material.stack.MaterialStack;
 import com.gregtechceu.gtceu.api.data.tag.TagPrefix;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.common.data.GTMaterialItems;
 import com.gregtechceu.gtceu.data.recipe.misc.RecyclingRecipes;
 import com.gregtechceu.gtceu.data.recipe.misc.StoneMachineRecipes;
 import com.gregtechceu.gtceu.data.recipe.misc.WoodMachineRecipes;
+import com.gregtechceu.gtceu.data.tags.TagsHandler;
 import com.gregtechceu.gtceu.utils.ItemStackHashStrategy;
 import com.gregtechceu.gtceu.utils.memoization.MemoizedBlockSupplier;
 
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -22,17 +21,20 @@ import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.registries.DeferredHolder;
+import net.minecraftforge.registries.RegistryObject;
 
 import com.mojang.datafixers.util.Pair;
+import com.tterrag.registrate.util.entry.RegistryEntry;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenCustomHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ReferenceOpenHashMap;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class ItemMaterialData {
@@ -59,7 +61,7 @@ public class ItemMaterialData {
         ITEM_MATERIAL_INFO.put(item.asItem(), materialInfo);
     }
 
-    public static @Nullable ItemMaterialInfo getMaterialInfo(ItemLike item) {
+    public static ItemMaterialInfo getMaterialInfo(ItemLike item) {
         return ITEM_MATERIAL_INFO.get(item.asItem());
     }
 
@@ -73,8 +75,8 @@ public class ItemMaterialData {
      * @param supplier      a supplier to the item
      * @param materialEntry the entry to register
      */
-    public static void registerMaterialEntry(Supplier<? extends ItemLike> supplier,
-                                             MaterialEntry materialEntry) {
+    public static void registerMaterialEntry(@NotNull Supplier<? extends ItemLike> supplier,
+                                             @NotNull MaterialEntry materialEntry) {
         registerItemEntry(supplier, materialEntry);
         ITEM_MATERIAL_ENTRY.add(Pair.of(() -> supplier.get().asItem(), materialEntry));
         var blockSupplier = convertToBlock(supplier);
@@ -86,8 +88,8 @@ public class ItemMaterialData {
     /**
      * @see #registerMaterialEntry(Supplier, MaterialEntry)
      */
-    public static void registerMaterialEntries(Collection<Supplier<? extends ItemLike>> items,
-                                               TagPrefix tagPrefix, Material material) {
+    public static void registerMaterialEntries(@NotNull Collection<Supplier<? extends ItemLike>> items,
+                                               @NotNull TagPrefix tagPrefix, @NotNull Material material) {
         if (!items.isEmpty()) {
             MaterialEntry entry = new MaterialEntry(tagPrefix, material);
             for (var supplier : items) {
@@ -99,54 +101,51 @@ public class ItemMaterialData {
     /**
      * @see #registerMaterialEntry(Supplier, MaterialEntry)
      */
-    public static void registerMaterialEntry(Supplier<? extends ItemLike> item,
-                                             TagPrefix tagPrefix, Material material) {
+    public static void registerMaterialEntry(@NotNull Supplier<? extends ItemLike> item,
+                                             @NotNull TagPrefix tagPrefix, @NotNull Material material) {
         registerMaterialEntry(item, new MaterialEntry(tagPrefix, material));
     }
 
     /**
      * @see #registerMaterialEntry(Supplier, MaterialEntry)
      */
-    public static void registerMaterialEntry(ItemLike item,
-                                             TagPrefix tagPrefix, Material material) {
+    public static void registerMaterialEntry(@NotNull ItemLike item,
+                                             @NotNull TagPrefix tagPrefix, @NotNull Material material) {
         registerMaterialEntry(() -> item, new MaterialEntry(tagPrefix, material));
     }
 
-    public static void registerMaterialEntry(ItemLike item,
-                                             Holder<TagPrefix> tagPrefix, Material material) {
-        registerMaterialEntry(() -> item, new MaterialEntry(tagPrefix, material));
-    }
-
-    public static void registerMaterialEntry(ItemLike item,
-                                             Holder<TagPrefix> tagPrefix, Holder<Material> material) {
-        registerMaterialEntry(() -> item, new MaterialEntry(tagPrefix, material));
-    }
-
-    private static void registerItemEntry(Supplier<? extends ItemLike> supplier,
-                                          MaterialEntry materialEntry) {
+    private static void registerItemEntry(@NotNull Supplier<? extends ItemLike> supplier,
+                                          @NotNull MaterialEntry materialEntry) {
         MATERIAL_ENTRY_ITEM_MAP.computeIfAbsent(materialEntry, k -> new ArrayList<>())
                 .add(() -> supplier.get().asItem());
         if (TagPrefix.ORES.containsKey(materialEntry.tagPrefix()) &&
                 !ORES_INVERSE.containsValue(materialEntry.tagPrefix())) {
             ORES_INVERSE.put(TagPrefix.ORES.get(materialEntry.tagPrefix()).stoneType(), materialEntry.tagPrefix());
         }
-        for (TagKey<Item> tag : materialEntry.tagPrefix().getAllItemTags(materialEntry.material())) {
-            TAG_MATERIAL_ENTRY.putIfAbsent(tag, materialEntry);
+        if (!materialEntry.isEmpty()) {
+            for (TagKey<Item> tag : materialEntry.tagPrefix().getAllItemTags(materialEntry.material())) {
+                TAG_MATERIAL_ENTRY.putIfAbsent(tag, materialEntry);
+            }
         }
     }
 
-    private static void registerBlockEntry(Supplier<? extends Block> supplier,
-                                           MaterialEntry materialEntry) {
+    private static void registerBlockEntry(@NotNull Supplier<? extends Block> supplier,
+                                           @NotNull MaterialEntry materialEntry) {
         MATERIAL_ENTRY_BLOCK_MAP.computeIfAbsent(materialEntry, k -> new ArrayList<>())
                 .add(supplier);
     }
 
     @SuppressWarnings("unchecked")
-    public static @Nullable Supplier<? extends Block> convertToBlock(@Nullable Supplier<? extends ItemLike> supplier) {
-        if (supplier instanceof DeferredHolder<?, ?> registryObject) {
+    public static @Nullable Supplier<? extends Block> convertToBlock(@NotNull Supplier<? extends ItemLike> supplier) {
+        if (supplier instanceof RegistryObject<? extends ItemLike> registryObject) {
             var key = registryObject.getKey();
-            if (key.isFor(Registries.BLOCK)) {
+            if (key != null && key.isFor(Registries.BLOCK)) {
                 return (Supplier<? extends Block>) registryObject;
+            }
+        } else if (supplier instanceof RegistryEntry<? extends ItemLike> entry) {
+            var key = entry.getKey();
+            if (key.isFor(Registries.BLOCK)) {
+                return (Supplier<? extends Block>) entry;
             }
         } else if (supplier instanceof MemoizedBlockSupplier<?> blockSupplier) {
             return blockSupplier;
@@ -162,11 +161,10 @@ public class ItemMaterialData {
         FLUID_MATERIAL.clear();
 
         // Load new data
-        GTRegistries.TAG_PREFIXES.holders()
-                .filter(h -> h != null && h.isBound())
-                .map(Holder::value)
-                .forEach(prefix -> prefix.getIgnored()
-                        .forEach((material, item) -> registerMaterialEntries(item, prefix, material)));
+        TagsHandler.initExtraUnificationEntries();
+        for (TagPrefix prefix : TagPrefix.values()) {
+            prefix.getIgnored().forEach((mat, items) -> registerMaterialEntries(Arrays.asList(items), prefix, mat));
+        }
         GTMaterialItems.toUnify
                 .forEach((materialEntry, supplier) -> registerMaterialEntry(supplier, materialEntry));
         WoodMachineRecipes.registerMaterialInfo();
@@ -174,7 +172,7 @@ public class ItemMaterialData {
     }
 
     @ApiStatus.Internal
-    public static void resolveItemMaterialInfos(RecipeOutput provider) {
+    public static void resolveItemMaterialInfos(Consumer<FinishedRecipe> provider) {
         for (var iter = UNRESOLVED_ITEM_MATERIAL_INFO.entrySet().iterator(); iter.hasNext();) {
             var entry = iter.next();
             var stack = entry.getKey();
@@ -187,8 +185,7 @@ public class ItemMaterialData {
         }
     }
 
-    private static @Nullable ItemMaterialInfo recurseFindMaterialInfo(@Nullable ItemMaterialInfo info,
-                                                                      ItemStack stack) {
+    private static ItemMaterialInfo recurseFindMaterialInfo(ItemMaterialInfo info, ItemStack stack) {
         // grab material info from each input
         for (var input : UNRESOLVED_ITEM_MATERIAL_INFO.get(stack)) {
             // recurse if its nested inputs, not yet resolved

@@ -21,16 +21,16 @@
             "to":   [ 14, 14, 1 ],
             "shade": false,
             "faces": {
-                "north": { "uv": [2, 2, 14, 14], "texture": "#overlay_screen", "cullface": "north", "gtceu:face_layer": "machine_face" }
+                "north": { "uv": [2, 2, 14, 14], "texture": "#overlay_screen", "cullface": "north" }
             }
         },
         {
             "from": [ 4, 10, 1 ],
             "to":   [ 9, 12, 1 ],
-            "neoforge_data": { "block_light": 15, "sky_light": 15 },
+            "forge_data": { "block_light": 15, "sky_light": 15 },
             "shade": false,
             "faces": {
-                "north": { "uv": [4, 4, 12, 7], "texture": "#overlay_container", "cullface": "north", "tintindex": -101, "gtceu:face_layer": "machine_face" }
+                "north": { "uv": [4, 4, 12, 7], "texture": "#overlay_container", "cullface": "north", "tintindex": -101 }
             }
         },
         {

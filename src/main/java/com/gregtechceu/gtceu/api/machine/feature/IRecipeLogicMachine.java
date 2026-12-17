@@ -1,30 +1,22 @@
 package com.gregtechceu.gtceu.api.machine.feature;
 
-import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.api.capability.ICleanroomReceiver;
 import com.gregtechceu.gtceu.api.capability.IWorkable;
 import com.gregtechceu.gtceu.api.capability.recipe.IRecipeCapabilityHolder;
-import com.gregtechceu.gtceu.api.machine.MachineDefinition;
-import com.gregtechceu.gtceu.api.machine.trait.feature.IRecipeLogicModifierTrait;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.GTRecipeType;
 import com.gregtechceu.gtceu.api.recipe.RecipeHelper;
-import com.gregtechceu.gtceu.api.recipe.modifier.ModifierFunction;
 import com.gregtechceu.gtceu.config.ConfigHolder;
-import com.gregtechceu.gtceu.integration.jade.provider.RecipeLogicProvider;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.Set;
-
 /**
  * A machine can handle recipes.
  */
-public interface IRecipeLogicMachine extends IRecipeCapabilityHolder, IMachineFeature, IWorkable, IVoidable {
-
-    Set<MachineDefinition> MACHINES_LOGGING_FAILURES = new HashSet<>();
+public interface IRecipeLogicMachine extends IRecipeCapabilityHolder, IMachineFeature, IWorkable, ICleanroomReceiver,
+                                     IVoidable {
 
     /**
      * RecipeType held
@@ -40,50 +32,39 @@ public interface IRecipeLogicMachine extends IRecipeCapabilityHolder, IMachineFe
     void setActiveRecipeType(int type);
 
     /**
+     * Called when recipe logic status changed
+     */
+    default void notifyStatusChanged(RecipeLogic.Status oldStatus, RecipeLogic.Status newStatus) {}
+
+    /**
      * Recipe logic
      */
     @NotNull
     RecipeLogic getRecipeLogic();
 
-    default @Nullable GTRecipe fullModifyRecipe(GTRecipe recipe) {
+    default GTRecipe fullModifyRecipe(GTRecipe recipe) {
         return doModifyRecipe(RecipeHelper.trimRecipeOutputs(recipe, this.getOutputLimits()));
     }
 
     /**
      * Override it to modify recipe on the fly e.g. applying overclock, change chance, etc
      *
-     * @param recipe recipe to run found from search
+     * @param recipe recipe from detected from GTRecipeType
      * @return modified recipe.
      *         null -- this recipe is unavailable
      */
     @Nullable
     default GTRecipe doModifyRecipe(GTRecipe recipe) {
-        ModifierFunction recipeModifier = self().getDefinition().getRecipeModifier().getModifier(self(), recipe);
-        recipe = recipeModifier.apply(recipe);
-        if (recipe == null) {
-            if (recipeModifier.getFailReason() == ModifierFunction.DEFAULT_FAILURE &&
-                    !MACHINES_LOGGING_FAILURES.contains(self().getDefinition())) {
-                GTCEu.LOGGER.warn(String.format("Recipe Logic Machine failed without a failure reason! Machine: %s",
-                        self().getDefinition()));
-                MACHINES_LOGGING_FAILURES.add(self().getDefinition());
-            }
-            return null;
-        }
+        return self().getDefinition().getRecipeModifier().applyModifier(self(), recipe);
+    }
 
-        for (var rlTrait : self().getTraitHolder().getTraitsByInterface(IRecipeLogicModifierTrait.class)) {
-            recipe = rlTrait.modifyRecipe(recipe);
-            if (recipe == null) {
-                if (rlTrait.getFailReason() == ModifierFunction.DEFAULT_FAILURE &&
-                        !MACHINES_LOGGING_FAILURES.contains(self().getDefinition())) {
-                    GTCEu.LOGGER.warn(String.format(
-                            "Recipe Logic Machine Trait failed without a failure reason! Machine: %s, Trait: %s",
-                            self().getDefinition(), rlTrait.getClass()));
-                    MACHINES_LOGGING_FAILURES.add(self().getDefinition());
-                }
-                return null;
-            }
-        }
-        return recipe;
+    /**
+     * Whether the recipe logic should keep subscribing tick logic when no recipe is available after one cycle.
+     * if false. you should call {@link RecipeLogic#updateTickSubscription()} manually later to active recipe logic
+     * again.
+     */
+    default boolean keepSubscribing() {
+        return true;
     }
 
     /**
@@ -94,47 +75,17 @@ public interface IRecipeLogicMachine extends IRecipeCapabilityHolder, IMachineFe
     }
 
     /**
-     * Called when the recipe logic status changes
-     * 
-     * @param oldStatus Old recipe logic status
-     * @param newStatus New recipe logic status
-     */
-    default void recipeLogicStatusChanged(RecipeLogic.Status oldStatus, RecipeLogic.Status newStatus) {
-        for (var rlTrait : self().getTraitHolder().getTraitsByInterface(IRecipeLogicModifierTrait.class)) {
-            rlTrait.recipeLogicStatusChanged(oldStatus, newStatus);
-        }
-    }
-
-    /**
-     * Called when a recipe is about to be run, just before inputs are consumed.
-     *
-     * @return false to cancel the recipe, true to continue
-     *
-     * @see RecipeLogic#setupRecipe(GTRecipe)
+     * Called in {@link RecipeLogic#setupRecipe(GTRecipe)} ()}
      */
     default boolean beforeWorking(@Nullable GTRecipe recipe) {
-        if (!self().getDefinition().getBeforeWorking().test(this, recipe)) return false;
-
-        for (var rlTrait : self().getTraitHolder().getTraitsByInterface(IRecipeLogicModifierTrait.class)) {
-            if (!rlTrait.beforeWorking(recipe)) return false;
-        }
-        return true;
+        return self().getDefinition().getBeforeWorking().test(this, recipe);
     }
 
     /**
-     * Called every tick while the recipe is working.
-     *
-     * @return false to interrupt and suspend the recipe, true to continue working
-     *
-     * @see RecipeLogic#handleRecipeWorking()
+     * Called per tick in {@link RecipeLogic#handleRecipeWorking()}
      */
     default boolean onWorking() {
-        if (!self().getDefinition().getOnWorking().test(this)) return false;
-
-        for (var rlTrait : self().getTraitHolder().getTraitsByInterface(IRecipeLogicModifierTrait.class)) {
-            if (!rlTrait.onWorking()) return false;
-        }
-        return true;
+        return self().getDefinition().getOnWorking().test(this);
     }
 
     /**
@@ -145,36 +96,34 @@ public interface IRecipeLogicMachine extends IRecipeCapabilityHolder, IMachineFe
     }
 
     /**
-     * Called when the recipe finishes, before outputs are produced.
-     *
-     * @see RecipeLogic#onRecipeFinish()
+     * Called in {@link RecipeLogic#onRecipeFinish()} before outputs are produced
      */
     default void afterWorking() {
         self().getDefinition().getAfterWorking().accept(this);
-        for (var rlTrait : self().getTraitHolder().getTraitsByInterface(IRecipeLogicModifierTrait.class)) {
-            rlTrait.afterWorking();
-        }
+    }
+
+    /**
+     * Whether progress decrease when machine is waiting for pertick ingredients. (e.g. lack of EU)
+     */
+    default boolean regressWhenWaiting() {
+        return self().getDefinition().isRegressWhenWaiting();
+    }
+
+    /**
+     * Always try {@link IRecipeLogicMachine#fullModifyRecipe(GTRecipe)} before setting up recipe.
+     * 
+     * @return true - will map {@link RecipeLogic#lastOriginRecipe} to the latest recipe for next round when finishing.
+     *         false - keep using the {@link RecipeLogic#lastRecipe}, which is already modified.
+     */
+    default boolean alwaysTryModifyRecipe() {
+        // make it *always* do overclock and parallel so that the machine doesn't get stuck running a lower-tier recipe
+        // in any possible scenario.
+        return true;
     }
 
     default boolean shouldWorkingPlaySound() {
         return ConfigHolder.INSTANCE.machines.machineSounds &&
                 (!(self() instanceof IMufflableMachine mufflableMachine) || !mufflableMachine.isMuffled());
-    }
-
-    /**
-     * Display recipe voltage used by {@link RecipeLogicProvider}
-     */
-
-    default long getDisplayRecipeVoltage() {
-        return -1;
-    }
-
-    /**
-     * Max output EU/t of a generator
-     * is negative when it is not a generator
-     */
-    default long getDisplayGeneratorPower() {
-        return -1;
     }
 
     //////////////////////////////////////
@@ -213,13 +162,5 @@ public interface IRecipeLogicMachine extends IRecipeCapabilityHolder, IMachineFe
     @Override
     default boolean isActive() {
         return getRecipeLogic().isActive();
-    }
-
-    default boolean isWaiting() {
-        return getRecipeLogic().isWaiting();
-    }
-
-    default boolean isSuspend() {
-        return getRecipeLogic().isSuspend();
     }
 }

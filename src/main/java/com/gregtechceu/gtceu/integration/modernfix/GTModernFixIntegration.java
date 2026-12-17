@@ -1,14 +1,19 @@
 package com.gregtechceu.gtceu.integration.modernfix;
 
-import com.gregtechceu.gtceu.client.util.AssetEventListener;
-import com.gregtechceu.gtceu.client.util.ModelEventHelper;
+import com.gregtechceu.gtceu.client.model.machine.MachineModel;
 
+import com.lowdragmc.lowdraglib.client.model.custommodel.CustomBakedModel;
+
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.*;
+import net.minecraft.resources.ResourceLocation;
 
 import lombok.Getter;
 import org.embeddedt.modernfix.ModernFixClient;
 import org.embeddedt.modernfix.api.entrypoint.ModernFixClientIntegration;
 import org.jetbrains.annotations.ApiStatus;
+
+import java.util.function.Function;
 
 public class GTModernFixIntegration implements ModernFixClientIntegration {
 
@@ -36,13 +41,14 @@ public class GTModernFixIntegration implements ModernFixClientIntegration {
     }
 
     @Override
-    public BakedModel onBakedModelLoad(ModelResourceLocation location, UnbakedModel baseModel,
+    public BakedModel onBakedModelLoad(ResourceLocation location, UnbakedModel baseModel,
                                        BakedModel originalModel, ModelState state, ModelBakery bakery,
-                                       ModelBakery.TextureGetter textureGetter) {
-        // process all model replacers
-        for (var listener : ModelEventHelper.EVENT_LISTENERS) {
-            if (!(listener.listener() instanceof AssetEventListener.BakedModelReplacement modelReplacement)) continue;
-            originalModel = modelReplacement.modifyBakedModel(location, originalModel, baseModel, bakery);
+                                       Function<Material, TextureAtlasSprite> textureGetter) {
+        if (originalModel instanceof CustomBakedModel ctmModel) {
+            // Unwrap all machine models from LDLib CTM models so we don't need to be as aggressive with mixins
+            if (ctmModel.getParent() instanceof MachineModel machineModel) {
+                return machineModel;
+            }
         }
         return originalModel;
     }

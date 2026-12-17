@@ -1,7 +1,9 @@
 package com.gregtechceu.gtceu.api.recipe.content;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import org.apache.commons.lang3.math.NumberUtils;
 
@@ -12,13 +14,23 @@ public class SerializerDouble implements IContentSerializer<Double> {
     private SerializerDouble() {}
 
     @Override
-    public void toNetwork(RegistryFriendlyByteBuf buf, Double content) {
+    public void toNetwork(FriendlyByteBuf buf, Double content) {
         buf.writeDouble(content);
     }
 
     @Override
-    public Double fromNetwork(RegistryFriendlyByteBuf buf) {
+    public Double fromNetwork(FriendlyByteBuf buf) {
         return buf.readDouble();
+    }
+
+    @Override
+    public Double fromJson(JsonElement json) {
+        return json.getAsDouble();
+    }
+
+    @Override
+    public JsonElement toJson(Double content) {
+        return new JsonPrimitive(content);
     }
 
     @Override

@@ -1,76 +1,32 @@
 package com.gregtechceu.gtceu.api.placeholder;
 
+import com.gregtechceu.gtceu.utils.GTUtil;
+
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.*;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.*;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.Getter;
-import lombok.Setter;
-import lombok.experimental.Accessors;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 
-@Accessors(chain = true)
 public class MultiLineComponent extends ArrayList<MutableComponent> {
 
-    // spotless:off
-    public static final Codec<MultiLineComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            ComponentSerialization.CODEC.listOf().fieldOf("text").forGetter(MultiLineComponent::toImmutable),
-            GraphicsComponent.CODEC.listOf().orElse(Collections.emptyList()).fieldOf("graphics").forGetter(MultiLineComponent::getGraphics)
-    ).apply(instance, MultiLineComponent::of));
-    // spotless:on
-
-    public MultiLineComponent() {}
-
     @Getter
-    @Setter
     private boolean ignoreSpaces = false;
 
-    @Getter
-    private final List<GraphicsComponent> graphics = new ArrayList<>();
-
     public MultiLineComponent(List<MutableComponent> components) {
-        super(components);
-    }
-
-    protected static MultiLineComponent of(List<Component> lines, List<GraphicsComponent> graphics) {
-        MultiLineComponent component = lines.stream()
-                .map(Component::copy)
-                .collect(Collectors.toCollection(MultiLineComponent::new));
-        component.addGraphics(graphics);
-        return component;
-    }
-
-    public static MultiLineComponent of(List<Component> lines) {
-        List<MutableComponent> mutableLines = lines.stream()
-                .map(Component::copy)
-                .toList();
-        return new MultiLineComponent(mutableLines);
+        super();
+        this.addAll(components);
     }
 
     public static MultiLineComponent of(Component c) {
-        return MultiLineComponent.of(c.copy());
-    }
-
-    public static MultiLineComponent of(MutableComponent c) {
-        MultiLineComponent value = new MultiLineComponent();
-        value.add(c);
-        return value;
-    }
-
-    public static MultiLineComponent literal(char c) {
-        return MultiLineComponent.of(Component.literal(String.valueOf(c)));
+        return new MultiLineComponent(List.of(c.copy()));
     }
 
     public static MultiLineComponent literal(String s) {
@@ -119,16 +75,12 @@ public class MultiLineComponent extends ArrayList<MutableComponent> {
     public int toInt() {
         if (this.isEmpty()) return 0;
         if (this.size() > 1) throw new NumberFormatException(this.toString());
-        String s = this.get(0).getString();
-        if (s.startsWith("0x")) return Integer.parseInt(s.substring(2), 16);
-        if (s.startsWith("0b")) return Integer.parseInt(s.substring(2), 2);
-        return Integer.parseInt(s);
+        return Integer.parseInt(this.get(0).getString());
     }
 
     public void append(@Nullable String s) {
-        if (s != null) {
-            this.getLast().append(s);
-        }
+        if (s != null)
+            GTUtil.getLast(this).append(s);
     }
 
     public void append(char c) {
@@ -139,26 +91,15 @@ public class MultiLineComponent extends ArrayList<MutableComponent> {
         if (lines == null) return this;
         if (lines.isEmpty()) return this;
         for (Component line : lines) {
-            this.getLast().append(line);
-            this.add(Component.empty());
+            GTUtil.getLast(this).append(line);
+            this.add(MutableComponent.create(ComponentContents.EMPTY));
         }
-        this.removeLast();
+        this.remove(this.size() - 1);
         return this;
-    }
-
-    public MultiLineComponent append(@NotNull Component line) {
-        this.getLast().append(line);
-        return this;
-    }
-
-    public MultiLineComponent append(MultiLineComponent multiLineComponent) {
-        if (multiLineComponent == null) return this;
-        this.graphics.addAll(multiLineComponent.getGraphics());
-        return this.append(multiLineComponent.toImmutable());
     }
 
     public void appendNewline() {
-        this.add(Component.empty());
+        this.add(MutableComponent.create(ComponentContents.EMPTY));
     }
 
     public MultiLineComponent withStyle(Style style) {
@@ -167,29 +108,17 @@ public class MultiLineComponent extends ArrayList<MutableComponent> {
             out.append(MultiLineComponent.of(c.withStyle(style)));
             out.appendNewline();
         }
-        if (!out.isEmpty()) out.removeLast();
-        return out;
-    }
-
-    public MultiLineComponent withStyle(UnaryOperator<Style> style) {
-        MultiLineComponent out = MultiLineComponent.empty();
-        for (MutableComponent c : this) {
-            out.append(MultiLineComponent.of(c.withStyle(style)));
-            out.appendNewline();
-        }
-        if (!out.isEmpty()) out.removeLast();
-        out.addGraphics(this.getGraphics());
+        if (!out.isEmpty()) out.remove(out.size() - 1);
         return out;
     }
 
     public MultiLineComponent withStyle(ChatFormatting... style) {
         MultiLineComponent out = MultiLineComponent.empty();
         for (MutableComponent c : this) {
-            out.append(c.withStyle(style));
+            out.append(MultiLineComponent.of(c.withStyle(style)));
             out.appendNewline();
         }
-        if (!out.isEmpty()) out.removeLast();
-        out.addGraphics(this.getGraphics());
+        if (!out.isEmpty()) out.remove(out.size() - 1);
         return out;
     }
 
@@ -197,34 +126,19 @@ public class MultiLineComponent extends ArrayList<MutableComponent> {
         return new ArrayList<>(this);
     }
 
-    public Tag toTag(HolderLookup.Provider registries) {
-        CompoundTag compoundTag = new CompoundTag();
+    public Tag toTag() {
         ListTag tag = new ListTag();
         for (MutableComponent component : this) {
-            tag.add(StringTag.valueOf(Component.Serializer.toJson(component, registries)));
+            tag.add(StringTag.valueOf(Component.Serializer.toJson(component)));
         }
-        compoundTag.put("text", tag);
-        ListTag graphicsTag = new ListTag();
-        for (GraphicsComponent component : this.getGraphics()) {
-            graphicsTag.add(GraphicsComponent.CODEC.encodeStart(NbtOps.INSTANCE, component).result().orElseThrow());
-        }
-        compoundTag.put("graphics", graphicsTag);
-        return compoundTag;
+        return tag;
     }
 
-    public static MultiLineComponent fromTag(@Nullable Tag tag, HolderLookup.Provider registries) {
+    public static MultiLineComponent fromTag(ListTag tag) {
         MultiLineComponent out = MultiLineComponent.empty();
         out.clear();
-        if (tag == null) return out;
-        if (tag instanceof ListTag listTag) {
-            for (Tag i : listTag) {
-                out.add(Component.Serializer.fromJson(i.getAsString(), registries));
-            }
-        } else if (tag instanceof CompoundTag compoundTag) {
-            ListTag textTag = compoundTag.getList("text", Tag.TAG_STRING);
-            for (Tag i : textTag) out.add(Component.Serializer.fromJson(i.getAsString(), registries));
-            ListTag graphicsTag = compoundTag.getList("graphics", Tag.TAG_COMPOUND);
-            for (Tag i : graphicsTag) out.addGraphics(GraphicsComponent.CODEC.parse(NbtOps.INSTANCE, i).getOrThrow());
+        for (Tag i : tag) {
+            out.add(Component.Serializer.fromJson(i.getAsString()));
         }
         return out;
     }
@@ -232,18 +146,11 @@ public class MultiLineComponent extends ArrayList<MutableComponent> {
     public long toLong() {
         if (this.isEmpty()) return 0;
         if (this.size() > 1) throw new NumberFormatException(this.toString());
-        String s = this.get(0).getString();
-        if (s.startsWith("0b")) return Long.parseLong(s.substring(2), 2);
-        if (s.startsWith("0x")) return Long.parseLong(s.substring(2), 16);
-        return Long.parseLong(s);
+        return Long.parseLong(this.get(0).getString());
     }
 
-    public MultiLineComponent addGraphics(GraphicsComponent... graphicsComponents) {
-        return this.addGraphics(List.of(graphicsComponents));
-    }
-
-    public MultiLineComponent addGraphics(Collection<GraphicsComponent> graphicsComponents) {
-        this.graphics.addAll(graphicsComponents);
+    public MultiLineComponent setIgnoreSpaces(boolean ignoreSpaces) {
+        this.ignoreSpaces = ignoreSpaces;
         return this;
     }
 }

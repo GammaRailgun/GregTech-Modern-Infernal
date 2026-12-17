@@ -1,49 +1,52 @@
 package com.gregtechceu.gtceu.common.machine.electric;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
+import com.gregtechceu.gtceu.api.gui.GuiTextures;
+import com.gregtechceu.gtceu.api.gui.UITemplate;
+import com.gregtechceu.gtceu.api.gui.widget.TankWidget;
+import com.gregtechceu.gtceu.api.gui.widget.ToggleButtonWidget;
+import com.gregtechceu.gtceu.api.item.tool.GTToolType;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.TieredEnergyMachine;
-import com.gregtechceu.gtceu.api.machine.feature.IMuiMachine;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
+import com.gregtechceu.gtceu.api.machine.feature.IAutoOutputFluid;
+import com.gregtechceu.gtceu.api.machine.feature.IMachineLife;
+import com.gregtechceu.gtceu.api.machine.feature.IUIMachine;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
 import com.gregtechceu.gtceu.common.data.GTBlocks;
-import com.gregtechceu.gtceu.common.machine.trait.AutoOutputTrait;
-import com.gregtechceu.gtceu.common.mui.GTGuiTextures;
-import com.gregtechceu.gtceu.common.mui.GTMuiWidgets;
-import com.gregtechceu.gtceu.utils.FormattingUtil;
 
-import net.minecraft.ChatFormatting;
+import com.lowdragmc.lowdraglib.gui.modular.ModularUI;
+import com.lowdragmc.lowdraglib.gui.texture.ResourceTexture;
+import com.lowdragmc.lowdraglib.gui.widget.ImageWidget;
+import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DropSaved;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.annotation.RequireRerender;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
-import net.neoforged.neoforge.fluids.capability.wrappers.BucketPickupHandlerWrapper;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
+import net.minecraftforge.fluids.capability.wrappers.BucketPickupHandlerWrapper;
 
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.api.widget.IWidget;
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.*;
-import brachy.modularui.widget.ParentWidget;
-import brachy.modularui.widgets.layout.Flow;
-import brachy.modularui.widgets.slot.FluidSlot;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import lombok.Getter;
+import lombok.Setter;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -57,40 +60,72 @@ import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public class PumpMachine extends TieredEnergyMachine implements IMuiMachine {
+public class PumpMachine extends TieredEnergyMachine implements IAutoOutputFluid, IUIMachine, IMachineLife {
 
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(PumpMachine.class,
+            TieredEnergyMachine.MANAGED_FIELD_HOLDER);
     public static final int BASE_PUMP_RADIUS = 16;
     public static final int EXTRA_PUMP_RADIUS = 4;
     public static final int PUMP_SPEED_BASE = 80;
     private final Set<BlockPos> forbiddenBlocks = new ObjectOpenHashSet<>();
-    private @Nullable PumpQueue pumpQueue = null;
+    private PumpQueue pumpQueue = null;
     @Getter
-    @SaveField
+    @Persisted
     private int pumpHeadY;
-    @SaveField
+    @Getter
+    @Setter
+    @Persisted
+    @DescSynced
+    @RequireRerender
+    protected boolean autoOutputFluids;
+    @Persisted
+    @DropSaved
     protected final NotifiableFluidTank cache;
 
-    @SaveField
-    @SyncToClient
-    public final AutoOutputTrait autoOutput;
-
-    public PumpMachine(BlockEntityCreationInfo info, int tier) {
-        super(info, tier, false);
-        this.cache = attachTrait(
-                new NotifiableFluidTank(1, 16 * FluidType.BUCKET_VOLUME * Math.max(1, getTier()), IO.NONE,
-                        IO.OUT));
-        environmentalExplosionTrait.setEnableEnvironmentalExplosions(false);
-        this.autoOutput = attachTrait(AutoOutputTrait.ofFluids(cache));
+    public PumpMachine(IMachineBlockEntity holder, int tier, Object... args) {
+        super(holder, tier);
+        this.cache = createCacheFluidHandler(args);
     }
 
     //////////////////////////////////////
     // ***** Initialization *****//
     //////////////////////////////////////
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
+    }
+
+    protected NotifiableFluidTank createCacheFluidHandler(Object... args) {
+        return new NotifiableFluidTank(this, 1, 16 * FluidType.BUCKET_VOLUME * Math.max(1, getTier()), IO.NONE, IO.OUT);
+    }
+
+    @Override
+    public boolean isAllowInputFromOutputSideFluids() {
+        return false;
+    }
+
+    @Override
+    public void setAllowInputFromOutputSideFluids(boolean allow) {}
+
+    @Override
+    public Direction getOutputFacingFluids() {
+        return getFrontFacing();
+    }
+
+    @Override
+    public void setOutputFacingFluids(Direction outputFacing) {
+        setFrontFacing(outputFacing);
+    }
 
     @Override
     public void onLoad() {
         super.onLoad();
         subscribeServerTick(this::update);
+    }
+
+    @Override
+    public boolean shouldWeatherOrTerrainExplosion() {
+        return false;
     }
 
     //////////////////////////////////////
@@ -196,7 +231,7 @@ public class PumpMachine extends TieredEnergyMachine implements IMuiMachine {
                 // Remember all the sources we find
                 boolean isSource = fluidState.isSource();
                 if (isSource) {
-                    var fluidHandler = new BucketPickupHandlerWrapper(null, liquidBlock, level, check);
+                    var fluidHandler = new BucketPickupHandlerWrapper(liquidBlock, level, check);
                     FluidStack drainStack = fluidHandler.drain(Integer.MAX_VALUE, FluidAction.SIMULATE);
                     if (!drainStack.isEmpty()) {
                         return new SearchResult(check, true);
@@ -222,7 +257,7 @@ public class PumpMachine extends TieredEnergyMachine implements IMuiMachine {
             return;
         }
 
-        BlockPos headPos = getBlockPos().below(pumpHeadY);
+        BlockPos headPos = getPos().below(pumpHeadY);
 
         BlockPos downPos = headPos.below(1);
         var downBlock = getLevel().getBlockState(downPos);
@@ -356,7 +391,7 @@ public class PumpMachine extends TieredEnergyMachine implements IMuiMachine {
      */
     private boolean canAdvancePumpHead() {
         // position of the pump head, i.e. the position of the lowest mining pipe
-        BlockPos headPos = getBlockPos().below(pumpHeadY);
+        BlockPos headPos = getPos().below(pumpHeadY);
 
         if (pumpQueue == null || pumpQueue.queue.isEmpty()) {
             Level level;
@@ -378,10 +413,9 @@ public class PumpMachine extends TieredEnergyMachine implements IMuiMachine {
     }
 
     @Override
-    public void onMachineDestroyed() {
-        super.onMachineDestroyed();
+    public void onMachineRemoved() {
         if (getLevel() instanceof ServerLevel serverLevel) {
-            var pos = getBlockPos().relative(Direction.DOWN);
+            var pos = getPos().relative(Direction.DOWN);
             while (serverLevel.getBlockState(pos).is(GTBlocks.MINER_PIPE.get())) {
                 serverLevel.removeBlock(pos, false);
                 pos = pos.relative(Direction.DOWN);
@@ -424,7 +458,7 @@ public class PumpMachine extends TieredEnergyMachine implements IMuiMachine {
                 }
                 BlockState state = level.getBlockState(pos);
                 if (state.getBlock() instanceof LiquidBlock liquidBlock &&
-                        liquidBlock.fluid.getFluidType() == pumpQueue.fluidType()) {
+                        (liquidBlock.getFluidState(state)).getFluidType() == pumpQueue.fluidType()) {
                     states.add(new SourceState(state, pos));
                 } else {
                     break;
@@ -439,7 +473,7 @@ public class PumpMachine extends TieredEnergyMachine implements IMuiMachine {
                     states.removeLast();
                     FluidState fluidState = sourceState.state().getFluidState();
                     if (sourceState.state().getBlock() instanceof LiquidBlock liquidBlock && fluidState.isSource()) {
-                        var fluidHandler = new BucketPickupHandlerWrapper(null, liquidBlock, getLevel(), pos);
+                        var fluidHandler = new BucketPickupHandlerWrapper(liquidBlock, getLevel(), pos);
                         FluidStack drainStack = fluidHandler.drain(Integer.MAX_VALUE, FluidAction.SIMULATE);
                         if (!drainStack.isEmpty() &&
                                 cache.fillInternal(drainStack, FluidAction.SIMULATE) == drainStack.getAmount()) {
@@ -482,8 +516,8 @@ public class PumpMachine extends TieredEnergyMachine implements IMuiMachine {
     }
 
     public void update() {
-        if (autoOutput.getFluidOutputDirection() != null) {
-            cache.exportToNearby(autoOutput.getFluidOutputDirection());
+        if (getOutputFacingFluids() != null) {
+            cache.exportToNearby(getOutputFacingFluids());
         }
 
         // do not do anything without enough energy supplied
@@ -533,42 +567,37 @@ public class PumpMachine extends TieredEnergyMachine implements IMuiMachine {
     //////////////////////////////////////
     // ********** Gui ***********//
     //////////////////////////////////////
-
     @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        IntSyncValue bucketSyncer = new IntSyncValue(() -> cache.getFluidInTank(0).getAmount(), (ignored) -> {});
-        syncManager.syncValue("bucket_amount", bucketSyncer);
-
-        mainWidget
-                // Box that has the display texture BG +
-                // the buttons / text / etc
-                .child(new ParentWidget<>()
-                        .background(GTGuiTextures.DISPLAY)
-                        .size(90, 63)
-                        .center()
-                        .child(Text.lang("gtceu.gui.fluid_amount").asWidget()
-                                .color(0xffffff)
-                                .margin(8, 0, 8, 0))
-                        .child(Text.dynamic(
-                                () -> Component.literal(
-                                        FormattingUtil.formatBuckets(bucketSyncer.getIntValue()))
-                                        .withStyle(ChatFormatting.WHITE))
-                                .asWidget()
-                                .margin(8, 0, 20, 0))
-                        .child(Flow.row()
-                                .margin(4, 0, 41, 0)
-                                .coverChildren()
-                                .child(GTMuiWidgets.createAutoOutputFluidButton(autoOutput)))
-                        .child(Flow.column()
-                                .margin(68, 0, 23, 0)
-                                .coverChildren()
-                                .child(createFluidSlot(syncManager))));
+    public ModularUI createUI(Player entityPlayer) {
+        return new ModularUI(176, 166, this, entityPlayer)
+                .background(GuiTextures.BACKGROUND)
+                .widget(new ImageWidget(7, 16, 81, 55, GuiTextures.DISPLAY))
+                .widget(new LabelWidget(11, 20, "gtceu.gui.fluid_amount"))
+                .widget(new LabelWidget(11, 30, () -> cache.getFluidInTank(0).getAmount() + "").setTextColor(-1)
+                        .setDropShadow(true))
+                .widget(new LabelWidget(6, 6, getBlockState().getBlock().getDescriptionId()))
+                .widget(new TankWidget(cache.getStorages()[0], 90, 35, true, true)
+                        .setBackground(GuiTextures.FLUID_SLOT))
+                .widget(new ToggleButtonWidget(7, 53, 18, 18,
+                        GuiTextures.BUTTON_FLUID_OUTPUT, this::isAutoOutputFluids, this::setAutoOutputFluids)
+                        .setShouldUseBaseBackground()
+                        .setTooltipText("gtceu.gui.fluid_auto_output.tooltip"))
+                .widget(UITemplate.bindPlayerInventory(entityPlayer.getInventory(), GuiTextures.SLOT, 7, 84, true));
     }
 
-    private IWidget createFluidSlot(PanelSyncManager syncManager) {
-        syncManager.syncValue("fluid_slot",
-                SyncHandlers.fluidSlot(cache.getStorages()[0]).controlsAmount(false));
-        return new FluidSlot().syncHandler("fluid_slot", 0).background(GTGuiTextures.FLUID_SLOT);
+    //////////////////////////////////////
+    // ******* Rendering ********//
+    //////////////////////////////////////
+    @Override
+    public @Nullable ResourceTexture sideTips(Player player, BlockPos pos, BlockState state, Set<GTToolType> toolTypes,
+                                              Direction side) {
+        if (toolTypes.contains(GTToolType.WRENCH)) {
+            if (player.isShiftKeyDown()) {
+                if (hasFrontFacing() && side != this.getFrontFacing() && isFacingValid(side)) {
+                    return GuiTextures.TOOL_IO_FACING_ROTATION;
+                }
+            }
+        }
+        return super.sideTips(player, pos, state, toolTypes, side);
     }
 }

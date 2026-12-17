@@ -1,6 +1,6 @@
 package com.gregtechceu.gtceu.common.recipe.condition;
 
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.RecipeCondition;
 import com.gregtechceu.gtceu.api.recipe.condition.RecipeConditionType;
@@ -11,7 +11,6 @@ import com.gregtechceu.gtceu.common.machine.owner.MachineOwner;
 import net.minecraft.network.chat.Component;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.ftb.mods.ftbquests.api.FTBQuestsAPI;
 import dev.ftb.mods.ftbquests.quest.BaseQuestFile;
@@ -22,14 +21,15 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 @NoArgsConstructor
-public class FTBQuestCondition extends RecipeCondition<FTBQuestCondition> {
+public class FTBQuestCondition extends RecipeCondition {
 
     private static final Long2ObjectMap<QuestObject> QUEST_CACHE = new Long2ObjectOpenHashMap<>();
-    // spotless:off
-    public static final MapCodec<FTBQuestCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> RecipeCondition.isReverse(instance).and(
-            Codec.LONG.fieldOf("questId").forGetter(val -> val.parsedQuestId)
-    ).apply(instance, FTBQuestCondition::new));
-    // spotless:on
+    public static final Codec<FTBQuestCondition> CODEC = RecordCodecBuilder
+            .create(instance -> RecipeCondition.isReverse(instance)
+                    .and(Codec.LONG.fieldOf("questId").forGetter(val -> val.parsedQuestId))
+                    .apply(instance, FTBQuestCondition::new));
+
+    public final static FTBQuestCondition INSTANCE = new FTBQuestCondition();
 
     private long parsedQuestId;
 
@@ -47,8 +47,8 @@ public class FTBQuestCondition extends RecipeCondition<FTBQuestCondition> {
     }
 
     @Override
-    public RecipeConditionType<FTBQuestCondition> getType() {
-        return GTRecipeConditions.FTB_QUEST.value();
+    public RecipeConditionType<?> getType() {
+        return GTRecipeConditions.FTB_QUEST;
     }
 
     @Override
@@ -64,7 +64,7 @@ public class FTBQuestCondition extends RecipeCondition<FTBQuestCondition> {
 
     @Override
     public boolean testCondition(@NotNull GTRecipe recipe, @NotNull RecipeLogic recipeLogic) {
-        MachineOwner owner = recipeLogic.getMachine().getOwner();
+        MachineOwner owner = recipeLogic.machine.self().getOwner();
         if (!(owner instanceof FTBOwner ftbOwner)) return false;
         if (ftbOwner.getTeam() == null) return false;
         BaseQuestFile questFile = FTBQuestsAPI.api().getQuestFile(false);
@@ -73,7 +73,7 @@ public class FTBQuestCondition extends RecipeCondition<FTBQuestCondition> {
     }
 
     @Override
-    public FTBQuestCondition createTemplate() {
+    public RecipeCondition createTemplate() {
         return new FTBQuestCondition();
     }
 }

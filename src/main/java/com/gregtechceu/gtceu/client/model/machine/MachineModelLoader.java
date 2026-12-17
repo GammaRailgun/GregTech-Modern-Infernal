@@ -19,9 +19,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.Property;
-import net.neoforged.neoforge.client.model.ExtendedBlockModelDeserializer;
-import net.neoforged.neoforge.client.model.geometry.IGeometryLoader;
-import net.neoforged.neoforge.common.util.TransformationHelper;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.model.ExtendedBlockModelDeserializer;
+import net.minecraftforge.client.model.geometry.IGeometryLoader;
+import net.minecraftforge.common.util.TransformationHelper;
+import net.minecraftforge.fml.common.Mod;
 
 import com.google.common.base.Splitter;
 import com.google.common.collect.ImmutableList;
@@ -38,6 +40,7 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+@Mod.EventBusSubscriber(modid = GTCEu.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class MachineModelLoader implements IGeometryLoader<UnbakedMachineModel> {
 
     public static final MachineModelLoader INSTANCE = new MachineModelLoader();
@@ -60,15 +63,14 @@ public class MachineModelLoader implements IGeometryLoader<UnbakedMachineModel> 
 
     private static final Splitter COMMA_SPLITTER = Splitter.on(',');
     private static final Splitter EQUAL_SPLITTER = Splitter.on('=').limit(2);
-    public static final UnbakedModel MISSING_MARKER = new BasicUnbakedModel();
+    private static final UnbakedModel MISSING_MARKER = new BasicUnbakedModel();
 
     private MachineModelLoader() {}
 
-    @SuppressWarnings("NullableProblems")
     @Override
     public @Nullable UnbakedMachineModel read(JsonObject json,
                                               JsonDeserializationContext context) throws JsonParseException {
-        ResourceLocation machineId = ResourceLocation.parse(GsonHelper.getAsString(json, "machine"));
+        ResourceLocation machineId = new ResourceLocation(GsonHelper.getAsString(json, "machine"));
         MachineDefinition definition = GTRegistries.MACHINES.get(machineId);
         if (definition == null) return null;
 
@@ -141,7 +143,7 @@ public class MachineModelLoader implements IGeometryLoader<UnbakedMachineModel> 
         if (array != null) {
             for (JsonElement entry : array) {
                 var render = DynamicRender.CODEC.parse(JsonOps.INSTANCE, entry)
-                        .getOrThrow();
+                        .getOrThrow(true, LOGGER::error);
                 dynamicRenders.add(render);
             }
         }
@@ -160,7 +162,7 @@ public class MachineModelLoader implements IGeometryLoader<UnbakedMachineModel> 
         if (overrideJson != null) {
             for (var entry : overrideJson.asMap().entrySet()) {
                 String value = GsonHelper.convertToString(entry.getValue(), entry.getKey());
-                textureOverrides.put(entry.getKey(), ResourceLocation.parse(value));
+                textureOverrides.put(entry.getKey(), new ResourceLocation(value));
             }
         }
 
@@ -239,7 +241,7 @@ public class MachineModelLoader implements IGeometryLoader<UnbakedMachineModel> 
                                                                       JsonDeserializationContext context) throws JsonParseException {
         if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
             String modelName = value.getAsString();
-            return Either.left(ResourceLocation.parse(modelName));
+            return Either.left(new ResourceLocation(modelName));
         } else {
             return Either.right(context.deserialize(value, BlockModel.class));
         }

@@ -1,16 +1,14 @@
 package com.gregtechceu.gtceu.api.data.chemical.material.properties;
 
 import com.gregtechceu.gtceu.api.data.chemical.material.Material;
+import com.gregtechceu.gtceu.common.data.GTMaterials;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderSet;
 import net.minecraft.util.Mth;
 
 import it.unimi.dsi.fastutil.objects.ObjectIntPair;
 import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -24,7 +22,8 @@ public class OreProperty implements IMaterialProperty {
      * <p>
      * Default: none, meaning only this property's Material.
      */
-    private HolderSet<Material> oreByProducts = null;
+    @Getter
+    private final List<Material> oreByProducts = new ArrayList<>();
 
     /**
      * Crushed Ore output amount multiplier during Maceration.
@@ -61,7 +60,8 @@ public class OreProperty implements IMaterialProperty {
      */
     @Getter
     @Setter
-    private @Nullable Holder<Material> directSmeltResult = null;
+    @NotNull
+    private Material directSmeltResult = GTMaterials.NULL;
 
     /**
      * Material in which this Ore should be washed to give additional output.
@@ -70,7 +70,8 @@ public class OreProperty implements IMaterialProperty {
      * Default: none.
      */
     @Setter
-    private @Nullable Holder<Material> washedIn = null;
+    @NotNull
+    private Material washedIn = GTMaterials.NULL;
 
     /**
      * The amount of Material that the ore should be washed in
@@ -89,7 +90,7 @@ public class OreProperty implements IMaterialProperty {
      * Default: none.
      */
     @Getter
-    private @Nullable HolderSet<Material> separatedInto = null;
+    private final List<Material> separatedInto = new ArrayList<>();
 
     public OreProperty(int oreMultiplier, int byProductMultiplier) {
         this.oreMultiplier = oreMultiplier;
@@ -106,28 +107,21 @@ public class OreProperty implements IMaterialProperty {
     /**
      * Default values constructor.
      */
-    @SuppressWarnings("unused")
     public OreProperty() {
         this(1, 1);
     }
 
-    public void setWashedIn(Holder<Material> m, int washedAmount) {
+    public void setWashedIn(Material m, int washedAmount) {
         this.washedIn = m;
         this.washedAmount = washedAmount;
     }
 
-    public @NotNull ObjectIntPair<@Nullable Material> getWashedIn() {
-        return ObjectIntPair.of(this.washedIn == null ? null : washedIn.value(), this.washedAmount);
+    public @NotNull ObjectIntPair<Material> getWashedIn() {
+        return ObjectIntPair.of(this.washedIn, this.washedAmount);
     }
 
-    @SafeVarargs
-    public final void setSeparatedInto(Holder<Material>... materials) {
-        separatedInto = HolderSet.direct(Arrays.stream(materials).toList());
-    }
-
-    public HolderSet<Material> getOreByProducts() {
-        if (oreByProducts == null) return HolderSet.empty();
-        return oreByProducts;
+    public void setSeparatedInto(Material... materials) {
+        this.separatedInto.addAll(Arrays.asList(materials));
     }
 
     /**
@@ -135,8 +129,7 @@ public class OreProperty implements IMaterialProperty {
      *
      * @param materials the materials to use as byproducts
      */
-    @SafeVarargs
-    public final void setOreByProducts(@NotNull Holder<Material> @NotNull... materials) {
+    public void setOreByProducts(@NotNull Material @NotNull... materials) {
         setOreByProducts(Arrays.asList(materials));
     }
 
@@ -145,8 +138,9 @@ public class OreProperty implements IMaterialProperty {
      *
      * @param materials the materials to use as byproducts
      */
-    public void setOreByProducts(@NotNull Collection<Holder<Material>> materials) {
-        oreByProducts = HolderSet.direct(new ArrayList<>(materials));
+    public void setOreByProducts(@NotNull Collection<@NotNull Material> materials) {
+        this.oreByProducts.clear();
+        this.oreByProducts.addAll(materials);
     }
 
     /**
@@ -154,37 +148,31 @@ public class OreProperty implements IMaterialProperty {
      *
      * @param materials the materials to add as byproducts
      */
-    @SafeVarargs
-    public final void addOreByProducts(@NotNull Holder<Material> @NotNull... materials) {
-        List<Holder<Material>> toAdd = new ArrayList<>(Arrays.stream(materials).toList());
-        if (oreByProducts != null) toAdd.addAll(oreByProducts.stream().toList());
-        oreByProducts = HolderSet.direct(toAdd);
+    public void addOreByProducts(@NotNull Material @NotNull... materials) {
+        this.oreByProducts.addAll(Arrays.asList(materials));
     }
 
-    public final @Nullable Material getOreByProduct(int index) {
-        if (this.oreByProducts == null || this.oreByProducts.size() == 0) return null;
-        return this.oreByProducts.get(Mth.clamp(index, 0, this.oreByProducts.size() - 1)).value();
+    @NotNull
+    public final Material getOreByProduct(int index) {
+        if (this.oreByProducts.isEmpty()) return GTMaterials.NULL;
+        return this.oreByProducts.get(Mth.clamp(index, 0, this.oreByProducts.size() - 1));
     }
 
     @NotNull
     public final Material getOreByProduct(int index, @NotNull Material fallback) {
         Material material = getOreByProduct(index);
-        return material != null ? material : fallback;
+        return !material.isNull() ? material : fallback;
     }
 
     @Override
     public void verifyProperty(MaterialProperties properties) {
         properties.ensureSet(PropertyKey.DUST, true);
 
-        if (directSmeltResult != null)
-            directSmeltResult.value().getProperties().ensureSet(PropertyKey.DUST, true);
-        if (washedIn != null)
-            washedIn.value().getProperties().ensureSet(PropertyKey.FLUID, true);
-
-        if (separatedInto == null) separatedInto = HolderSet.empty();
-        if (oreByProducts == null) oreByProducts = HolderSet.empty();
-
-        separatedInto.forEach(m -> m.value().getProperties().ensureSet(PropertyKey.DUST, true));
-        oreByProducts.forEach(m -> m.value().getProperties().ensureSet(PropertyKey.DUST, true));
+        if (!directSmeltResult.isNull())
+            directSmeltResult.getProperties().ensureSet(PropertyKey.DUST, true);
+        if (!washedIn.isNull())
+            washedIn.getProperties().ensureSet(PropertyKey.FLUID, true);
+        separatedInto.forEach(m -> m.getProperties().ensureSet(PropertyKey.DUST, true));
+        oreByProducts.forEach(m -> m.getProperties().ensureSet(PropertyKey.DUST, true));
     }
 }

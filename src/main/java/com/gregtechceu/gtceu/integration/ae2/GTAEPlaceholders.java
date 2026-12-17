@@ -1,23 +1,21 @@
 package com.gregtechceu.gtceu.integration.ae2;
 
-import com.gregtechceu.gtceu.api.cover.filter.Filter;
-import com.gregtechceu.gtceu.api.cover.filter.Filters;
+import com.gregtechceu.gtceu.api.cover.filter.ItemFilter;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.placeholder.*;
 import com.gregtechceu.gtceu.api.placeholder.exceptions.*;
-import com.gregtechceu.gtceu.api.registry.GTRegistries;
-import com.gregtechceu.gtceu.common.registry.GTRegistration;
 import com.gregtechceu.gtceu.utils.GTStringUtils;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import appeng.api.networking.GridHelper;
 import appeng.api.networking.IGrid;
@@ -45,32 +43,36 @@ public class GTAEPlaceholders {
     private GTAEPlaceholders() {}
 
     private static IGrid getGrid(PlaceholderContext ctx) throws PlaceholderException {
-        if (ctx.pos() == null) throw new NoTargetException();
+        if (ctx.pos() == null) throw new NotSupportedException();
         IInWorldGridNodeHost nodeHost = GridHelper.getNodeHost(ctx.level(), ctx.pos());
         if (nodeHost != null) {
             IGridNode node = nodeHost.getGridNode(ctx.side());
             if (node != null) return node.getGrid();
         } ;
         BlockEntity blockEntity = ctx.level().getBlockEntity(ctx.pos());
-        if (blockEntity instanceof IGridConnectedBlockEntity gridMachine) {
-            IGrid nullable = gridMachine.getMainNode().getGrid();
-            if (nullable == null) throw new NoMENetworkException();
-            return nullable;
+        if (blockEntity instanceof IMachineBlockEntity machineBlockEntity) {
+            if (machineBlockEntity.getMetaMachine() instanceof IGridConnectedBlockEntity gridMachine) {
+                IGrid nullable = gridMachine.getMainNode().getGrid();
+                if (nullable == null) throw new NoMENetworkException();
+                return nullable;
+            }
+        }
+        if (blockEntity instanceof IGridConnectedBlockEntity gridBlockEntity) {
+            IGridNode node = gridBlockEntity.getGridNode();
+            if (node != null) return gridBlockEntity.getGridNode().getGrid();
         }
         throw new NoMENetworkException();
     }
 
     private static long countItems(String id, IGrid grid) {
-        var key = ResourceLocation.parse(id);
-        if (key == null) return 0;
-        if (!BuiltInRegistries.ITEM.containsKey(key)) return 0;
-        Item item = BuiltInRegistries.ITEM.get(key);
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(id));
+        if (item == null) return 0;
         GenericStack stack = GenericStack.fromItemStack(new ItemStack(item, 1));
         if (stack == null) return 0;
         return grid.getStorageService().getInventory().getAvailableStacks().get(stack.what());
     }
 
-    private static long countItems(@Nullable Filter<ItemStack> filter, IGrid grid) {
+    private static long countItems(@Nullable ItemFilter filter, IGrid grid) {
         KeyCounter stacks = grid.getStorageService().getCachedInventory();
         long count = 0;
         for (var stack : stacks) {
@@ -90,9 +92,8 @@ public class GTAEPlaceholders {
             }
             return count;
         }
-        var fluidId = ResourceLocation.parse(id);
-        if (!BuiltInRegistries.FLUID.containsKey(fluidId)) return 0;
-        Fluid fluid = BuiltInRegistries.FLUID.get(fluidId);
+        Fluid fluid = ForgeRegistries.FLUIDS.getValue(new ResourceLocation(id));
+        if (fluid == null) return 0;
         GenericStack stack = GenericStack.fromFluidStack(new FluidStack(fluid, 1));
         if (stack == null) return 0;
         return grid.getStorageService().getInventory().getAvailableStacks().get(stack.what());
@@ -105,18 +106,14 @@ public class GTAEPlaceholders {
         return new Vector3i(tmp.getX(), tmp.getY(), tmp.getZ()).absolute();
     }
 
-    private static void registerPlaceholder(Placeholder placeholder) {
-        GTRegistration.REGISTRATE.simple(placeholder.getName(), GTRegistries.Keys.PLACEHOLDER, () -> placeholder);
-    }
-
     public static void init() {
-        registerPlaceholder(new Placeholder("ae2_item_count") {
+        PlaceholderHandler.addPlaceholder(new Placeholder("ae2itemCount") {
 
             @Override
             public MultiLineComponent apply(PlaceholderContext ctx,
                                             List<MultiLineComponent> args) throws PlaceholderException {
                 IGrid grid = getGrid(ctx);
-                if (args.isEmpty()) return MultiLineComponent.literal(countItems((Filter<ItemStack>) null, grid));
+                if (args.isEmpty()) return MultiLineComponent.literal(countItems((ItemFilter) null, grid));
                 if (args.size() == 1)
                     return MultiLineComponent.literal(countItems(GTStringUtils.componentsToString(args.get(0)), grid));
                 if (GTStringUtils.equals(args.get(0), "filter")) {
@@ -125,7 +122,7 @@ public class GTAEPlaceholders {
                         PlaceholderUtils.checkRange("slot index", 1, 8, slot);
                         if (ctx.itemStackHandler() == null) throw new NotSupportedException();
                         return MultiLineComponent.literal(countItems(
-                                Filters.loadItemFilter(ctx.itemStackHandler().getStackInSlot(slot - 1)), grid));
+                                ItemFilter.loadFilter(ctx.itemStackHandler().getStackInSlot(slot - 1)), grid));
                     } catch (NullPointerException e) {
                         throw new MissingItemException("filter", slot);
                     }
@@ -133,7 +130,7 @@ public class GTAEPlaceholders {
                 throw new InvalidArgsException();
             }
         });
-        registerPlaceholder(new Placeholder("ae2_fluid_count") {
+        PlaceholderHandler.addPlaceholder(new Placeholder("ae2fluidCount") {
 
             @Override
             public MultiLineComponent apply(PlaceholderContext ctx,
@@ -145,7 +142,7 @@ public class GTAEPlaceholders {
                 throw new WrongNumberOfArgsException(1, args.size());
             }
         });
-        registerPlaceholder(new Placeholder("ae2_power") {
+        PlaceholderHandler.addPlaceholder(new Placeholder("ae2power") {
 
             @Override
             public MultiLineComponent apply(PlaceholderContext ctx,
@@ -155,7 +152,7 @@ public class GTAEPlaceholders {
                 return MultiLineComponent.literal(grid.getEnergyService().getStoredPower());
             }
         });
-        registerPlaceholder(new Placeholder("ae2_max_power") {
+        PlaceholderHandler.addPlaceholder(new Placeholder("ae2maxPower") {
 
             @Override
             public MultiLineComponent apply(PlaceholderContext ctx,
@@ -165,7 +162,7 @@ public class GTAEPlaceholders {
                 return MultiLineComponent.literal(grid.getEnergyService().getMaxStoredPower());
             }
         });
-        registerPlaceholder(new Placeholder("ae2_power_usage") {
+        PlaceholderHandler.addPlaceholder(new Placeholder("ae2powerUsage") {
 
             @Override
             public MultiLineComponent apply(PlaceholderContext ctx,
@@ -175,7 +172,7 @@ public class GTAEPlaceholders {
                 return MultiLineComponent.literal(grid.getEnergyService().getAvgPowerUsage());
             }
         });
-        registerPlaceholder(new Placeholder("ae2_spatial") {
+        PlaceholderHandler.addPlaceholder(new Placeholder("ae2spatial") {
 
             @Override
             public MultiLineComponent apply(PlaceholderContext ctx,
@@ -195,7 +192,7 @@ public class GTAEPlaceholders {
                 } else throw new InvalidArgsException();
             }
         });
-        registerPlaceholder(new Placeholder("ae2_crafting") {
+        PlaceholderHandler.addPlaceholder(new Placeholder("ae2crafting") {
 
             @Override
             public MultiLineComponent apply(PlaceholderContext ctx,

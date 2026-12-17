@@ -1,37 +1,47 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.part;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
 import com.gregtechceu.gtceu.api.machine.ConditionalSubscriptionHandler;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
+import com.gregtechceu.gtceu.api.machine.trait.FluidTankProxyTrait;
 import com.gregtechceu.gtceu.common.machine.multiblock.electric.MultiblockTankMachine;
-import com.gregtechceu.gtceu.common.machine.trait.FluidTankProxyTrait;
 import com.gregtechceu.gtceu.utils.GTTransferUtils;
-import com.gregtechceu.gtceu.utils.ISubscription;
 
+import com.lowdragmc.lowdraglib.syncdata.ISubscription;
+
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
 import org.jetbrains.annotations.Nullable;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@MethodsReturnNonnullByDefault
+@ParametersAreNonnullByDefault
 public class TankValvePartMachine extends MultiblockPartMachine {
 
-    private final FluidTankProxyTrait tankProxy;
-    private final ConditionalSubscriptionHandler autoIOSubscription;
+    private FluidTankProxyTrait tankProxy;
+    private ConditionalSubscriptionHandler autoIOSubscription;
     private ISubscription tankChangeListener;
 
-    public TankValvePartMachine(BlockEntityCreationInfo info, boolean isMetal) {
-        super(info);
+    public TankValvePartMachine(IMachineBlockEntity holder, boolean isMetal, Object... args) {
+        super(holder);
 
-        tankProxy = attachTrait(new FluidTankProxyTrait(getIO()));
+        tankProxy = createTank(args);
         autoIOSubscription = new ConditionalSubscriptionHandler(this, this::autoIO, this::shouldAutoIO);
     }
 
+    protected FluidTankProxyTrait createTank(Object... args) {
+        return new FluidTankProxyTrait(this, IO.BOTH);
+    }
+
     @Override
-    public boolean canShared(MultiblockControllerMachine controller, String substructureName) {
+    public boolean canShared() {
         return false;
     }
 
@@ -42,8 +52,8 @@ public class TankValvePartMachine extends MultiblockPartMachine {
     }
 
     @Override
-    public void addedToController(MultiblockControllerMachine controller, String name) {
-        super.addedToController(controller, name);
+    public void addedToController(IMultiController controller) {
+        super.addedToController(controller);
 
         if (controller instanceof MultiblockTankMachine multiblockTank) {
             tankProxy.setProxy(multiblockTank.getTank());
@@ -54,7 +64,7 @@ public class TankValvePartMachine extends MultiblockPartMachine {
     }
 
     @Override
-    public void removedFromController(MultiblockControllerMachine controller) {
+    public void removedFromController(IMultiController controller) {
         super.removedFromController(controller);
 
         tankProxy.setProxy(null);
@@ -74,15 +84,14 @@ public class TankValvePartMachine extends MultiblockPartMachine {
     }
 
     @Override
-    public void onNeighborChanged(net.minecraft.world.level.block.Block block, BlockPos fromPos, boolean isMoving) {
+    public void onNeighborChanged(Block block, BlockPos fromPos, boolean isMoving) {
         super.onNeighborChanged(block, fromPos, isMoving);
         autoIOSubscription.updateSubscription();
     }
 
     @Nullable
     private IFluidHandler getTargetTank() {
-        return GTTransferUtils.getAdjacentFluidHandler(getLevel(), getBlockPos(), getFrontFacing())
-                .orElse(null);
+        return GTTransferUtils.getAdjacentFluidHandler(getLevel(), getPos(), getFrontFacing()).resolve().orElse(null);
     }
 
     private void autoIO() {
@@ -97,10 +106,8 @@ public class TankValvePartMachine extends MultiblockPartMachine {
         if (!isFormed()) return false;
         if (getFrontFacing() != Direction.DOWN) return false;
         if (tankProxy.isEmpty()) return false;
-        return getTargetTank() != null;
-    }
+        if (getTargetTank() == null) return false;
 
-    private IO getIO() {
-        return shouldAutoIO() ? IO.OUT : IO.BOTH;
+        return true;
     }
 }

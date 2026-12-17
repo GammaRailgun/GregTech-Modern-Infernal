@@ -1,31 +1,42 @@
 package com.gregtechceu.gtceu.api.recipe;
 
-import com.gregtechceu.gtceu.common.data.GTRecipeSerializers;
 import com.gregtechceu.gtceu.core.mixins.ShapedRecipeAccessor;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.MethodsReturnNonnullByDefault;
+import net.minecraft.core.NonNullList;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.google.gson.JsonObject;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Map;
+
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class StrictShapedRecipe extends ShapedRecipe {
 
-    public StrictShapedRecipe(String group, CraftingBookCategory category, ShapedRecipePattern pattern,
-                              ItemStack result, boolean showNotification) {
-        super(group, category, pattern, result, showNotification);
+    public static final RecipeSerializer<StrictShapedRecipe> SERIALIZER = new Serializer();
+
+    public StrictShapedRecipe(ResourceLocation id, String group, CraftingBookCategory category, int width, int height,
+                              NonNullList<Ingredient> recipeItems, ItemStack result) {
+        super(id, group, category, width, height, recipeItems, result);
     }
 
     @Override
-    public boolean matches(CraftingInput inv, Level level) {
-        for (int i = 0; i <= inv.width() - this.getWidth(); ++i) {
-            for (int j = 0; j <= inv.height() - this.getHeight(); ++j) {
+    public boolean matches(CraftingContainer inv, Level level) {
+        for (int i = 0; i <= inv.getWidth() - this.getWidth(); ++i) {
+            for (int j = 0; j <= inv.getHeight() - this.getHeight(); ++j) {
                 if (this.matches(inv, i, j)) {
                     return true;
                 }
@@ -37,16 +48,16 @@ public class StrictShapedRecipe extends ShapedRecipe {
     /**
      * Checks if the region of a crafting inventory is match for the recipe.
      */
-    private boolean matches(CraftingInput craftingInventory, int width, int height) {
-        for (int i = 0; i < craftingInventory.width(); ++i) {
-            for (int j = 0; j < craftingInventory.height(); ++j) {
+    private boolean matches(CraftingContainer craftingInventory, int width, int height) {
+        for (int i = 0; i < craftingInventory.getWidth(); ++i) {
+            for (int j = 0; j < craftingInventory.getHeight(); ++j) {
                 int k = i - width;
                 int l = j - height;
                 Ingredient ingredient = Ingredient.EMPTY;
                 if (k >= 0 && l >= 0 && k < this.getWidth() && l < this.getHeight()) {
                     ingredient = this.getIngredients().get(k + l * this.getWidth());
                 }
-                if (ingredient.test(craftingInventory.getItem(i + j * craftingInventory.width()))) continue;
+                if (ingredient.test(craftingInventory.getItem(i + j * craftingInventory.getWidth()))) continue;
                 return false;
             }
         }
@@ -55,37 +66,47 @@ public class StrictShapedRecipe extends ShapedRecipe {
 
     @Override
     public @NotNull RecipeSerializer<?> getSerializer() {
-        return GTRecipeSerializers.CRAFTING_SHAPED_STRICT.get();
+        return SERIALIZER;
     }
 
     public static class Serializer implements RecipeSerializer<StrictShapedRecipe> {
 
-        public static final MapCodec<StrictShapedRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                Codec.STRING.optionalFieldOf("group", "").forGetter(ShapedRecipe::getGroup),
-                CraftingBookCategory.CODEC.fieldOf("category").orElse(CraftingBookCategory.MISC)
-                        .forGetter(ShapedRecipe::category),
-                ShapedRecipePattern.MAP_CODEC.forGetter(val -> val.pattern),
-                ItemStack.CODEC.fieldOf("result").forGetter(val -> ((ShapedRecipeAccessor) val).getResult()),
-                Codec.BOOL.optionalFieldOf("show_notification", true)
-                        .forGetter(val -> ((ShapedRecipeAccessor) val).getShowNotification()))
-                .apply(instance, StrictShapedRecipe::new));
-        public static final StreamCodec<RegistryFriendlyByteBuf, StrictShapedRecipe> STREAM_CODEC = StreamCodec
-                .composite(
-                        ByteBufCodecs.STRING_UTF8, ShapedRecipe::getGroup,
-                        CraftingBookCategory.STREAM_CODEC, ShapedRecipe::category,
-                        ShapedRecipePattern.STREAM_CODEC, val -> val.pattern,
-                        ItemStack.STREAM_CODEC, val -> ((ShapedRecipeAccessor) val).getResult(),
-                        ByteBufCodecs.BOOL, ShapedRecipe::showNotification,
-                        StrictShapedRecipe::new);
-
         @Override
-        public MapCodec<StrictShapedRecipe> codec() {
-            return CODEC;
+        public StrictShapedRecipe fromJson(ResourceLocation recipeId, JsonObject json) {
+            String string = GsonHelper.getAsString(json, "group", "");
+            CraftingBookCategory craftingBookCategory = CraftingBookCategory.CODEC
+                    .byName(GsonHelper.getAsString(json, "category", null), CraftingBookCategory.MISC);
+            Map<String, Ingredient> map = ShapedRecipeAccessor.callKeyFromJson(GsonHelper.getAsJsonObject(json, "key"));
+            String[] strings = ShapedRecipeAccessor.callPatternFromJson(GsonHelper.getAsJsonArray(json, "pattern"));
+            int i = strings[0].length();
+            int j = strings.length;
+            NonNullList<Ingredient> nonNullList = ShapedRecipeAccessor.callDissolvePattern(strings, map, i, j);
+            ItemStack itemStack = StrictShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "result"));
+            return new StrictShapedRecipe(recipeId, string, craftingBookCategory, i, j, nonNullList, itemStack);
         }
 
         @Override
-        public StreamCodec<RegistryFriendlyByteBuf, StrictShapedRecipe> streamCodec() {
-            return STREAM_CODEC;
+        public StrictShapedRecipe fromNetwork(ResourceLocation recipeId, FriendlyByteBuf buffer) {
+            int i = buffer.readVarInt();
+            int j = buffer.readVarInt();
+            String string = buffer.readUtf();
+            CraftingBookCategory craftingBookCategory = buffer.readEnum(CraftingBookCategory.class);
+            NonNullList<Ingredient> nonNullList = NonNullList.withSize(i * j, Ingredient.EMPTY);
+            nonNullList.replaceAll(ignored -> Ingredient.fromNetwork(buffer));
+            ItemStack itemStack = buffer.readItem();
+            return new StrictShapedRecipe(recipeId, string, craftingBookCategory, i, j, nonNullList, itemStack);
+        }
+
+        @Override
+        public void toNetwork(FriendlyByteBuf buffer, StrictShapedRecipe recipe) {
+            buffer.writeVarInt(recipe.getWidth());
+            buffer.writeVarInt(recipe.getHeight());
+            buffer.writeUtf(recipe.getGroup());
+            buffer.writeEnum(recipe.category());
+            for (Ingredient ingredient : recipe.getIngredients()) {
+                ingredient.toNetwork(buffer);
+            }
+            buffer.writeItem(((ShapedRecipeAccessor) recipe).getResult());
         }
     }
 }

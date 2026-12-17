@@ -1,8 +1,8 @@
 package com.gregtechceu.gtceu.integration.map.cache;
 
+import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.data.worldgen.ores.GeneratedVeinMetadata;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -25,21 +25,21 @@ public class GridCache {
         return true;
     }
 
-    public ListTag toNBT(HolderLookup.Provider registries) {
+    public ListTag toNBT(boolean isClient) {
         ListTag result = new ListTag();
         for (GeneratedVeinMetadata pos : veins) {
-            result.add(GeneratedVeinMetadata.CODEC
-                    .encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), pos)
-                    .getOrThrow());
+            result.add((isClient ? GeneratedVeinMetadata.CLIENT_CODEC : GeneratedVeinMetadata.CODEC)
+                    .encodeStart(NbtOps.INSTANCE, pos)
+                    .getOrThrow(false, GTCEu.LOGGER::error));
         }
         return result;
     }
 
-    public void fromNBT(ListTag tag, HolderLookup.Provider provider) {
+    public void fromNBT(ListTag tag, boolean isClient) {
         for (Tag veinTag : tag) {
-            GeneratedVeinMetadata vein = GeneratedVeinMetadata.CODEC
-                    .parse(provider.createSerializationContext(NbtOps.INSTANCE), veinTag)
-                    .getOrThrow();
+            GeneratedVeinMetadata vein = (isClient ? GeneratedVeinMetadata.CLIENT_CODEC : GeneratedVeinMetadata.CODEC)
+                    .parse(NbtOps.INSTANCE, veinTag)
+                    .getOrThrow(false, GTCEu.LOGGER::error);
             if (!veins.contains(vein)) {
                 veins.add(vein);
             }

@@ -1,26 +1,28 @@
 package com.gregtechceu.gtceu.api.misc.virtualregistry;
 
-import net.minecraft.core.HolderLookup;
+import com.lowdragmc.lowdraglib.syncdata.ITagSerializable;
+
 import net.minecraft.nbt.CompoundTag;
-import net.neoforged.neoforge.common.util.INBTSerializable;
+import net.minecraftforge.common.util.INBTSerializable;
 
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
 
 @Getter
 @Accessors(chain = true)
-public abstract class VirtualEntry implements INBTSerializable<CompoundTag> {
+public abstract class VirtualEntry implements INBTSerializable<CompoundTag>, ITagSerializable<CompoundTag> {
 
     public static final String DEFAULT_COLOR = "FFFFFFFF";
     protected static final String COLOR_KEY = "color";
     protected static final String DESC_KEY = "description";
 
     @Setter
+    @NotNull
     private String description = "";
-    @Getter
     private int color = 0xFFFFFFFF;
     private String colorStr = DEFAULT_COLOR;
 
@@ -57,7 +59,7 @@ public abstract class VirtualEntry implements INBTSerializable<CompoundTag> {
     }
 
     @Override
-    public CompoundTag serializeNBT(HolderLookup.Provider registries) {
+    public CompoundTag serializeNBT() {
         var tag = new CompoundTag();
         tag.putString(COLOR_KEY, this.colorStr);
 
@@ -68,7 +70,7 @@ public abstract class VirtualEntry implements INBTSerializable<CompoundTag> {
     }
 
     @Override
-    public void deserializeNBT(HolderLookup.Provider registries, CompoundTag nbt) {
+    public void deserializeNBT(CompoundTag nbt) {
         setColor(nbt.getString(COLOR_KEY));
 
         if (nbt.contains(DESC_KEY))
@@ -76,6 +78,6 @@ public abstract class VirtualEntry implements INBTSerializable<CompoundTag> {
     }
 
     public boolean canRemove() {
-        return this.description.isBlank();
+        return this.description.isEmpty();
     }
 }

@@ -1,31 +1,32 @@
 package com.gregtechceu.gtceu.common.machine.multiblock.electric.research;
 
 import com.gregtechceu.gtceu.api.GTValues;
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.IControllable;
 import com.gregtechceu.gtceu.api.capability.IEnergyContainer;
 import com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability;
+import com.gregtechceu.gtceu.api.capability.recipe.IO;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.TickableSubscription;
+import com.gregtechceu.gtceu.api.machine.feature.IFancyUIMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IDisplayUIMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMaintenanceMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
+import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockDisplayText;
 import com.gregtechceu.gtceu.api.machine.multiblock.PartAbility;
 import com.gregtechceu.gtceu.api.machine.multiblock.WorkableElectricMultiblockMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.machine.trait.recipe.RecipeLogic;
+import com.gregtechceu.gtceu.api.machine.trait.RecipeLogic;
 import com.gregtechceu.gtceu.api.misc.EnergyContainerList;
-import com.gregtechceu.gtceu.api.multiblock.error.PatternStringError;
-import com.gregtechceu.gtceu.common.machine.multiblock.part.MaintenanceHatchPartMachine;
-import com.gregtechceu.gtceu.common.mui.GTMultiblockTextUtil;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 
-import brachy.modularui.api.widget.IWidget;
-import brachy.modularui.value.sync.LongSyncValue;
-import brachy.modularui.value.sync.PanelSyncManager;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import lombok.Getter;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -36,12 +37,12 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
 public class DataBankMachine extends WorkableElectricMultiblockMachine
-                             implements IControllable {
+                             implements IFancyUIMachine, IDisplayUIMachine, IControllable {
 
     public static final int EUT_PER_HATCH = GTValues.VA[GTValues.EV];
     public static final int EUT_PER_HATCH_CHAINED = GTValues.VA[GTValues.LuV];
 
-    private MaintenanceHatchPartMachine maintenance;
+    private IMaintenanceMachine maintenance;
     private IEnergyContainer energyContainer;
 
     @Getter
@@ -50,27 +51,26 @@ public class DataBankMachine extends WorkableElectricMultiblockMachine
     @Nullable
     protected TickableSubscription tickSubs;
 
-    public DataBankMachine(BlockEntityCreationInfo info) {
-        super(info);
+    public DataBankMachine(IMachineBlockEntity holder) {
+        super(holder);
         this.energyContainer = new EnergyContainerList(new ArrayList<>());
     }
 
     @Override
-    public void formStructure(@NotNull String substructureName) {
-        super.formStructure(substructureName);
-        var pState = patternStates.get(substructureName);
+    public void onStructureFormed() {
+        super.onStructureFormed();
         List<IEnergyContainer> energyContainers = new ArrayList<>();
-        // Long2ObjectMap<IO> ioMap = getMultiblockState().getMatchContext().getOrCreate("ioMap",
-        // Long2ObjectMaps::emptyMap);
-        for (MultiblockPartMachine part : getParts()) {
-            // IO io = ioMap.getOrDefault(part.self().getPos().asLong(), IO.BOTH);
-            if (part instanceof MaintenanceHatchPartMachine maintenanceMachine) {
+        Long2ObjectMap<IO> ioMap = getMultiblockState().getMatchContext().getOrCreate("ioMap",
+                Long2ObjectMaps::emptyMap);
+        for (IMultiPart part : getParts()) {
+            IO io = ioMap.getOrDefault(part.self().getPos().asLong(), IO.BOTH);
+            if (part instanceof IMaintenanceMachine maintenanceMachine) {
                 this.maintenance = maintenanceMachine;
             }
-            // if (io == IO.NONE || io == IO.OUT) continue;
+            if (io == IO.NONE || io == IO.OUT) continue;
             var handlerLists = part.getRecipeHandlers();
             for (var handlerList : handlerLists) {
-                // if (!handlerList.isValid(io)) continue;
+                if (!handlerList.isValid(io)) continue;
                 handlerList.getCapability(EURecipeCapability.CAP).stream()
                         .filter(IEnergyContainer.class::isInstance)
                         .map(IEnergyContainer.class::cast)
@@ -81,12 +81,13 @@ public class DataBankMachine extends WorkableElectricMultiblockMachine
         this.energyUsage = calculateEnergyUsage();
 
         if (this.maintenance == null) {
-            pState.setError(new PatternStringError(
-                    Component.translatable("gtceu.predicate_error.databank.missing_maintenance")));
-            invalidateStructure(substructureName);
+            onStructureInvalid();
             return;
         }
-        updateTickSubscription();
+
+        if (getLevel() instanceof ServerLevel serverLevel) {
+            serverLevel.getServer().tell(new TickTask(0, this::updateTickSubscription));
+        }
     }
 
     protected int calculateEnergyUsage() {
@@ -94,7 +95,7 @@ public class DataBankMachine extends WorkableElectricMultiblockMachine
         int transmitters = 0;
         int regulars = 0;
         for (var part : this.getParts()) {
-            Block block = part.getBlockState().getBlock();
+            Block block = part.self().getBlockState().getBlock();
             if (PartAbility.OPTICAL_DATA_RECEPTION.isApplicable(block)) {
                 ++receivers;
             }
@@ -112,8 +113,8 @@ public class DataBankMachine extends WorkableElectricMultiblockMachine
     }
 
     @Override
-    public void invalidateStructure(String name) {
-        super.invalidateStructure(name);
+    public void onStructureInvalid() {
+        super.onStructureInvalid();
         this.energyContainer = new EnergyContainerList(new ArrayList<>());
         this.energyUsage = 0;
     }
@@ -121,7 +122,9 @@ public class DataBankMachine extends WorkableElectricMultiblockMachine
     @Override
     public void onLoad() {
         super.onLoad();
-        scheduleForNextServerTick(this::updateTickSubscription);
+        if (this.isFormed() && getLevel() instanceof ServerLevel serverLevel) {
+            serverLevel.getServer().tell(new TickTask(0, this::updateTickSubscription));
+        }
     }
 
     @Override
@@ -143,52 +146,55 @@ public class DataBankMachine extends WorkableElectricMultiblockMachine
     }
 
     public void tick() {
-        if (isWorkingEnabled()) {
-            int energyToConsume = this.getEnergyUsage();
-            boolean hasMaintenance = ConfigHolder.INSTANCE.machines.enableMaintenance && this.maintenance != null;
-            if (hasMaintenance) {
-                // 10% more energy per maintenance problem
-                energyToConsume += maintenance.getNumMaintenanceProblems() * energyToConsume / 10;
-            }
+        int energyToConsume = this.getEnergyUsage();
+        boolean hasMaintenance = ConfigHolder.INSTANCE.machines.enableMaintenance && this.maintenance != null;
+        if (hasMaintenance) {
+            // 10% more energy per maintenance problem
+            energyToConsume += maintenance.getNumMaintenanceProblems() * energyToConsume / 10;
+        }
 
-            if (getRecipeLogic().isWaiting() && energyContainer.getEnergyStored() > 19L * energyToConsume) {
-                getRecipeLogic().setStatus(RecipeLogic.Status.IDLE);
-            }
+        if (getRecipeLogic().isWaiting() && energyContainer.getInputPerSec() > 19L * energyToConsume) {
+            getRecipeLogic().setStatus(RecipeLogic.Status.IDLE);
+        }
 
-            if (this.energyContainer.getEnergyStored() >= energyToConsume) {
-                if (!getRecipeLogic().isWaiting()) {
-                    long consumed = this.energyContainer.removeEnergy(energyToConsume);
-                    if (consumed == energyToConsume) {
-                        getRecipeLogic().setStatus(RecipeLogic.Status.WORKING);
-                    } else {
-                        getRecipeLogic()
-                                .setWaiting(Component.translatable("gtceu.recipe_logic.insufficient_in")
-                                        .append(": ").append(EURecipeCapability.CAP.getName()));
-                    }
+        if (this.energyContainer.getEnergyStored() >= energyToConsume) {
+            if (!getRecipeLogic().isWaiting()) {
+                long consumed = this.energyContainer.removeEnergy(energyToConsume);
+                if (consumed == energyToConsume) {
+                    getRecipeLogic().setStatus(RecipeLogic.Status.WORKING);
+                } else {
+                    getRecipeLogic()
+                            .setWaiting(Component.translatable("gtceu.recipe_logic.insufficient_in")
+                                    .append(": ").append(EURecipeCapability.CAP.getName()));
                 }
-            } else {
-                getRecipeLogic().setWaiting(Component.translatable("gtceu.recipe_logic.insufficient_in").append(": ")
-                        .append(EURecipeCapability.CAP.getName()));
             }
+        } else {
+            getRecipeLogic().setWaiting(Component.translatable("gtceu.recipe_logic.insufficient_in").append(": ")
+                    .append(EURecipeCapability.CAP.getName()));
         }
         updateTickSubscription();
     }
 
     @Override
-    public List<IWidget> getWidgetsForDisplay(PanelSyncManager syncManager) {
-        LongSyncValue energyStoredSyncValue = new LongSyncValue(this::getEnergyUsage);
-        syncManager.syncValue("dataBankEnergyStored", energyStoredSyncValue);
-
-        List<IWidget> widgets = new ArrayList<>();
-
-        widgets.add(GTMultiblockTextUtil.addEnergyUsageExactLine(this, syncManager, energyStoredSyncValue));
-        widgets.add(GTMultiblockTextUtil.addWorkingStatusLine(this, syncManager,
-                () -> Component.translatable("gtceu.multiblock.data_bank.providing").withStyle(ChatFormatting.GREEN),
-                () -> Component.translatable("gtceu.multiblock.data_bank.error_power").withStyle(ChatFormatting.RED)));
-        widgets.addAll(GTMultiblockTextUtil.addRecipeFailReasonLines(this, syncManager));
-
-        return widgets;
+    public void addDisplayText(List<Component> textList) {
+        MultiblockDisplayText.builder(textList, isFormed())
+                .setWorkingStatus(true, isActive() && isWorkingEnabled()) // transform into two-state system for display
+                .setWorkingStatusKeys(
+                        "gtceu.multiblock.idling",
+                        "gtceu.multiblock.idling",
+                        "gtceu.multiblock.data_bank.providing")
+                .addEnergyUsageExactLine(getEnergyUsage())
+                .addWorkingStatusLine();
     }
+
+    /*
+     * @Override
+     * protected void addWarningText(List<Component> textList) {
+     * MultiblockDisplayText.builder(textList, isFormed(), false)
+     * .addLowPowerLine(hasNotEnoughEnergy)
+     * .addMaintenanceProblemLines(maintenance.getMaintenanceProblems());
+     * }
+     */
 
     @Override
     public int getProgress() {

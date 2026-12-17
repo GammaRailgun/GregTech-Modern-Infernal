@@ -3,14 +3,10 @@ package com.gregtechceu.gtceu.api.data.worldgen.bedrockore;
 import com.gregtechceu.gtceu.api.registry.GTRegistries;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 
 import lombok.Getter;
-import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,14 +14,13 @@ public class OreVeinWorldEntry {
 
     @Nullable
     @Getter
-    @Setter
-    private Holder<BedrockOreDefinition> definition;
+    private BedrockOreDefinition definition;
     @Getter
     private int oreYield;
     @Getter
     private int operationsRemaining;
 
-    public OreVeinWorldEntry(@Nullable Holder<BedrockOreDefinition> vein, int oreYield, int operationsRemaining) {
+    public OreVeinWorldEntry(@Nullable BedrockOreDefinition vein, int oreYield, int operationsRemaining) {
         this.definition = vein;
         this.oreYield = oreYield;
         this.operationsRemaining = operationsRemaining;
@@ -47,23 +42,23 @@ public class OreVeinWorldEntry {
         var tag = new CompoundTag();
         tag.putInt("oreYield", oreYield);
         tag.putInt("operationsRemaining", operationsRemaining);
-        if (definition != null && definition.unwrapKey().isPresent()) {
-            tag.putString("vein", definition.unwrapKey().get().location().toString());
+        if (definition != null && GTRegistries.BEDROCK_ORE_DEFINITIONS.getKey(definition) != null) {
+            tag.putString("vein", GTRegistries.BEDROCK_ORE_DEFINITIONS.getKey(definition).toString());
         }
         return tag;
     }
 
     @NotNull
-    public static OreVeinWorldEntry readFromNBT(CompoundTag tag, HolderLookup.Provider provider) {
+    public static OreVeinWorldEntry readFromNBT(@NotNull CompoundTag tag) {
         OreVeinWorldEntry info = new OreVeinWorldEntry();
         info.oreYield = tag.getInt("oreYield");
         info.operationsRemaining = tag.getInt("operationsRemaining");
 
         if (tag.contains("vein")) {
-            ResourceLocation id = ResourceLocation.parse(tag.getString("vein"));
-            var maybeDef = provider.lookup(GTRegistries.Keys.BEDROCK_ORE).get()
-                    .get(ResourceKey.create(GTRegistries.Keys.BEDROCK_ORE, id));
-            maybeDef.ifPresent(info::setDefinition);
+            ResourceLocation id = new ResourceLocation(tag.getString("vein"));
+            if (GTRegistries.BEDROCK_ORE_DEFINITIONS.containKey(id)) {
+                info.definition = GTRegistries.BEDROCK_ORE_DEFINITIONS.get(id);
+            }
         }
         return info;
     }

@@ -1,26 +1,33 @@
 package com.gregtechceu.gtceu.common.blockentity;
 
-import com.gregtechceu.gtceu.api.block.property.GTBlockStateProperties;
 import com.gregtechceu.gtceu.api.blockentity.PipeBlockEntity;
 import com.gregtechceu.gtceu.api.capability.IDataAccessHatch;
 import com.gregtechceu.gtceu.api.capability.IOpticalComputationProvider;
+import com.gregtechceu.gtceu.api.capability.forge.GTCapability;
 import com.gregtechceu.gtceu.api.item.tool.GTToolType;
 import com.gregtechceu.gtceu.api.pipenet.IPipeNode;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
-import com.gregtechceu.gtceu.common.data.item.GTItemAbilities;
 import com.gregtechceu.gtceu.common.pipelike.optical.*;
 import com.gregtechceu.gtceu.utils.GTUtil;
+import com.gregtechceu.gtceu.utils.TaskHandler;
+
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.annotation.RequireRerender;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.util.LazyOptional;
 
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.Collection;
@@ -28,16 +35,21 @@ import java.util.EnumMap;
 
 public class OpticalPipeBlockEntity extends PipeBlockEntity<OpticalPipeType, OpticalPipeProperties> {
 
-    @Getter
+    public static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(OpticalPipeBlockEntity.class,
+            PipeBlockEntity.MANAGED_FIELD_HOLDER);
+
     private final EnumMap<Direction, OpticalNetHandler> handlers = new EnumMap<>(Direction.class);
     // the OpticalNetHandler can only be created on the server, so we have an empty placeholder for the client
-    @Getter
     private final IDataAccessHatch clientDataHandler = new DefaultDataHandler();
-    @Getter
     private final IOpticalComputationProvider clientComputationHandler = new DefaultComputationHandler();
     private WeakReference<OpticalPipeNet> currentPipeNet = new WeakReference<>(null);
-    @Getter
     private OpticalNetHandler defaultHandler;
+
+    @Getter
+    @Persisted
+    @DescSynced
+    @RequireRerender
+    private boolean isActive;
 
     public OpticalPipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
         super(type, pos, blockState);
@@ -48,13 +60,48 @@ public class OpticalPipeBlockEntity extends PipeBlockEntity<OpticalPipeType, Opt
         return false;
     }
 
-    public void initHandlers() {
+    private void initHandlers() {
         OpticalPipeNet net = getOpticalPipeNet();
         if (net == null) return;
         for (Direction facing : GTUtil.DIRECTIONS) {
             handlers.put(facing, new OpticalNetHandler(net, this, facing));
         }
         defaultHandler = new OpticalNetHandler(net, this, null);
+    }
+
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction facing) {
+        if (capability == GTCapability.CAPABILITY_DATA_ACCESS) {
+            if (level.isClientSide) {
+                return GTCapability.CAPABILITY_DATA_ACCESS.orEmpty(capability,
+                        LazyOptional.of(() -> clientDataHandler));
+            }
+
+            if (handlers.isEmpty()) initHandlers();
+
+            checkNetwork();
+            return GTCapability.CAPABILITY_DATA_ACCESS.orEmpty(capability,
+                    LazyOptional.of(() -> handlers.getOrDefault(facing, defaultHandler)));
+        }
+
+        if (capability == GTCapability.CAPABILITY_COMPUTATION_PROVIDER) {
+            if (level.isClientSide) {
+                return GTCapability.CAPABILITY_COMPUTATION_PROVIDER.orEmpty(capability,
+                        LazyOptional.of(() -> clientComputationHandler));
+            }
+
+            if (handlers.isEmpty()) initHandlers();
+
+            checkNetwork();
+            return GTCapability.CAPABILITY_COMPUTATION_PROVIDER.orEmpty(capability,
+                    LazyOptional.of(() -> handlers.getOrDefault(facing, defaultHandler)));
+        }
+
+        if (capability == GTCapability.CAPABILITY_COVERABLE) {
+            return GTCapability.CAPABILITY_COVERABLE.orEmpty(capability, LazyOptional.of(this::getCoverContainer));
+        }
+
+        return super.getCapability(capability, facing);
     }
 
     public void checkNetwork() {
@@ -73,11 +120,11 @@ public class OpticalPipeBlockEntity extends PipeBlockEntity<OpticalPipeType, Opt
         if (level == null || level.isClientSide)
             return null;
         OpticalPipeNet currentPipeNet = this.currentPipeNet.get();
-        if (currentPipeNet != null && currentPipeNet.isValid() && currentPipeNet.containsNode(this.getBlockPos()))
+        if (currentPipeNet != null && currentPipeNet.isValid() && currentPipeNet.containsNode(getPipePos()))
             return currentPipeNet; // if current net is valid and does contain position, return it
         LevelOpticalPipeNet worldNet = (LevelOpticalPipeNet) getPipeBlock()
-                .getWorldPipeNet((ServerLevel) this.getLevel());
-        currentPipeNet = worldNet.getNetFromPos(this.getBlockPos());
+                .getWorldPipeNet((ServerLevel) getPipeLevel());
+        currentPipeNet = worldNet.getNetFromPos(getPipePos());
         if (currentPipeNet != null) {
             this.currentPipeNet = new WeakReference<>(currentPipeNet);
         }
@@ -96,7 +143,7 @@ public class OpticalPipeBlockEntity extends PipeBlockEntity<OpticalPipeType, Opt
             if (getNumConnections() >= 2) return;
 
             // also check the other pipe
-            BlockEntity tile = getLevel().getBlockEntity(this.getBlockPos().relative(side));
+            BlockEntity tile = getLevel().getBlockEntity(getPipePos().relative(side));
             if (tile instanceof IPipeNode<?, ?> pipeTile &&
                     pipeTile.getPipeType().getClass() == this.getPipeType().getClass()) {
                 if (pipeTile.getNumConnections() >= 2) return;
@@ -110,11 +157,20 @@ public class OpticalPipeBlockEntity extends PipeBlockEntity<OpticalPipeType, Opt
      * @param duration how long the pipe should be active for
      */
     public void setActive(boolean active, int duration) {
-        LaserPipeBlockEntity.setPipeActive(this, this.getBlockState(), active, duration);
-    }
+        boolean stateChanged = false;
+        if (this.isActive && !active) {
+            this.isActive = false;
+            stateChanged = true;
+        } else if (!this.isActive && active) {
+            this.isActive = true;
+            stateChanged = true;
+            TaskHandler.enqueueServerTask((ServerLevel) getLevel(), () -> setActive(false, -1), duration);
+        }
 
-    public boolean isActive() {
-        return this.getBlockState().getValue(GTBlockStateProperties.ACTIVE);
+        if (stateChanged) {
+            notifyBlockUpdate();
+            setChanged();
+        }
     }
 
     @Override
@@ -129,8 +185,8 @@ public class OpticalPipeBlockEntity extends PipeBlockEntity<OpticalPipeType, Opt
     }
 
     @Override
-    public boolean hasCorrectAction(ItemStack stack) {
-        return stack.canPerformAction(GTItemAbilities.WIRE_CUTTER_CONNECT);
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     private static class DefaultDataHandler implements IDataAccessHatch {

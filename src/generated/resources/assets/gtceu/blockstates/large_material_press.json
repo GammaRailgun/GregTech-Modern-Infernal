@@ -1,8 +1,5 @@
 {
   "variants": {
-    "facing=down,upwards_facing=down": {
-      "model": "gtceu:block/machine/large_material_press"
-    },
     "facing=down,upwards_facing=east": {
       "gtceu:z": 90,
       "model": "gtceu:block/machine/large_material_press",
@@ -17,64 +14,44 @@
       "model": "gtceu:block/machine/large_material_press",
       "x": 90
     },
-    "facing=down,upwards_facing=up": {
-      "model": "gtceu:block/machine/large_material_press"
-    },
     "facing=down,upwards_facing=west": {
       "gtceu:z": 270,
       "model": "gtceu:block/machine/large_material_press",
       "x": 90
     },
-    "facing=east,upwards_facing=down": {
-      "gtceu:z": 180,
-      "model": "gtceu:block/machine/large_material_press",
-      "y": 90
-    },
     "facing=east,upwards_facing=east": {
-      "model": "gtceu:block/machine/large_material_press"
-    },
-    "facing=east,upwards_facing=north": {
       "gtceu:z": 270,
       "model": "gtceu:block/machine/large_material_press",
       "y": 90
     },
-    "facing=east,upwards_facing=south": {
-      "gtceu:z": 90,
+    "facing=east,upwards_facing=north": {
       "model": "gtceu:block/machine/large_material_press",
       "y": 90
     },
-    "facing=east,upwards_facing=up": {
+    "facing=east,upwards_facing=south": {
+      "gtceu:z": 180,
       "model": "gtceu:block/machine/large_material_press",
       "y": 90
     },
     "facing=east,upwards_facing=west": {
-      "model": "gtceu:block/machine/large_material_press"
-    },
-    "facing=north,upwards_facing=down": {
-      "gtceu:z": 180,
-      "model": "gtceu:block/machine/large_material_press"
+      "gtceu:z": 90,
+      "model": "gtceu:block/machine/large_material_press",
+      "y": 90
     },
     "facing=north,upwards_facing=east": {
-      "gtceu:z": 90,
+      "gtceu:z": 270,
       "model": "gtceu:block/machine/large_material_press"
     },
     "facing=north,upwards_facing=north": {
       "model": "gtceu:block/machine/large_material_press"
     },
     "facing=north,upwards_facing=south": {
-      "model": "gtceu:block/machine/large_material_press"
-    },
-    "facing=north,upwards_facing=up": {
+      "gtceu:z": 180,
       "model": "gtceu:block/machine/large_material_press"
     },
     "facing=north,upwards_facing=west": {
-      "gtceu:z": 270,
+      "gtceu:z": 90,
       "model": "gtceu:block/machine/large_material_press"
-    },
-    "facing=south,upwards_facing=down": {
-      "gtceu:z": 180,
-      "model": "gtceu:block/machine/large_material_press",
-      "y": 180
     },
     "facing=south,upwards_facing=east": {
       "gtceu:z": 270,
@@ -82,12 +59,11 @@
       "y": 180
     },
     "facing=south,upwards_facing=north": {
-      "model": "gtceu:block/machine/large_material_press"
+      "model": "gtceu:block/machine/large_material_press",
+      "y": 180
     },
     "facing=south,upwards_facing=south": {
-      "model": "gtceu:block/machine/large_material_press"
-    },
-    "facing=south,upwards_facing=up": {
+      "gtceu:z": 180,
       "model": "gtceu:block/machine/large_material_press",
       "y": 180
     },
@@ -95,9 +71,6 @@
       "gtceu:z": 90,
       "model": "gtceu:block/machine/large_material_press",
       "y": 180
-    },
-    "facing=up,upwards_facing=down": {
-      "model": "gtceu:block/machine/large_material_press"
     },
     "facing=up,upwards_facing=east": {
       "gtceu:z": 90,
@@ -113,38 +86,29 @@
       "model": "gtceu:block/machine/large_material_press",
       "x": 270
     },
-    "facing=up,upwards_facing=up": {
-      "model": "gtceu:block/machine/large_material_press"
-    },
     "facing=up,upwards_facing=west": {
       "gtceu:z": 270,
       "model": "gtceu:block/machine/large_material_press",
       "x": 270
     },
-    "facing=west,upwards_facing=down": {
-      "gtceu:z": 180,
-      "model": "gtceu:block/machine/large_material_press",
-      "y": 270
-    },
     "facing=west,upwards_facing=east": {
-      "model": "gtceu:block/machine/large_material_press"
-    },
-    "facing=west,upwards_facing=north": {
-      "gtceu:z": 90,
-      "model": "gtceu:block/machine/large_material_press",
-      "y": 270
-    },
-    "facing=west,upwards_facing=south": {
       "gtceu:z": 270,
       "model": "gtceu:block/machine/large_material_press",
       "y": 270
     },
-    "facing=west,upwards_facing=up": {
+    "facing=west,upwards_facing=north": {
+      "model": "gtceu:block/machine/large_material_press",
+      "y": 270
+    },
+    "facing=west,upwards_facing=south": {
+      "gtceu:z": 180,
       "model": "gtceu:block/machine/large_material_press",
       "y": 270
     },
     "facing=west,upwards_facing=west": {
-      "model": "gtceu:block/machine/large_material_press"
+      "gtceu:z": 90,
+      "model": "gtceu:block/machine/large_material_press",
+      "y": 270
     }
   }
 }

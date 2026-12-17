@@ -1,34 +1,35 @@
 package com.gregtechceu.gtceu.api.item.tool.behavior;
 
 import com.gregtechceu.gtceu.api.item.IGTTool;
-import com.gregtechceu.gtceu.common.data.item.GTItemAbilities;
+import com.gregtechceu.gtceu.common.data.item.GTToolActions;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.common.ItemAbilities;
-import net.neoforged.neoforge.common.ItemAbility;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.common.ToolAction;
+import net.minecraftforge.common.ToolActions;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
  * Describes generic behaviour attachable to tools. Multiple behaviours can be attached to one tool.
  */
-public interface IToolBehavior<T extends IToolBehavior<T>> {
+public interface IToolBehavior {
 
     default void init(IGTTool toolItem) {}
 
@@ -94,14 +95,13 @@ public interface IToolBehavior<T extends IToolBehavior<T>> {
 
     /**
      * Queries if an item can perform the given action.
-     * See {@link ItemAbilities} for a description of each stock action
-     * and {@link GTItemAbilities} for GTCEu's ones
+     * See {@link ToolActions} for a description of each stock action and {@link GTToolActions} for GTCEu's ones
      *
      * @param stack  The stack being used
-     * @param action The ability being queried
-     * @return True if the stack can perform the action
+     * @param action The action being queried
+     * @return {@code true} if the stack can perform the action
      */
-    default boolean canPerformAction(ItemStack stack, ItemAbility action) {
+    default boolean canPerformAction(ItemStack stack, ToolAction action) {
         return false;
     }
 
@@ -129,19 +129,6 @@ public interface IToolBehavior<T extends IToolBehavior<T>> {
     }
 
     /**
-     * Called when the equipped item is right-clicked.
-     *
-     * @param stack             the stack being used
-     * @param player            the player clicking the entity
-     * @param interactionTarget the entity clicked
-     * @param hand              the hand holding the item
-     */
-    default InteractionResult onInteractLivingEntity(ItemStack stack, Player player, LivingEntity interactionTarget,
-                                                     InteractionHand hand) {
-        return InteractionResult.PASS;
-    }
-
-    /**
      * Called when a block is right-clicked with this Item
      *
      * @param context The UseOnContext used to determine the result.
@@ -152,8 +139,14 @@ public interface IToolBehavior<T extends IToolBehavior<T>> {
     }
 
     @OnlyIn(Dist.CLIENT)
-    default void addInformation(@NotNull ItemStack stack, Item.TooltipContext context, @NotNull List<Component> tooltip,
+    default void addInformation(@NotNull ItemStack stack, @Nullable Level world, @NotNull List<Component> tooltip,
                                 @NotNull TooltipFlag flag) {}
 
-    ToolBehaviorType<T> getType();
+    /**
+     * Add the necessary NBT information to the tool
+     * 
+     * @param stack the tool
+     * @param tag   the nbt tag to add to
+     */
+    default void addBehaviorNBT(@NotNull ItemStack stack, @NotNull CompoundTag tag) {}
 }

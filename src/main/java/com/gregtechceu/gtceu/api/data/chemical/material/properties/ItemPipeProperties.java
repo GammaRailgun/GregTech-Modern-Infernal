@@ -43,7 +43,9 @@ public class ItemPipeProperties implements IMaterialProperty {
     }
 
     /**
-     * {@return the transfer rate of the item pipe in stacks/second}
+     * Retrieve the transfer rate of the item pipe
+     *
+     * @return The transfer rate of the item pipe
      */
     public float getTransferRate() {
         return transferRate;
@@ -52,10 +54,10 @@ public class ItemPipeProperties implements IMaterialProperty {
     /**
      * Sets the transfer rate of the item pipe
      *
-     * @param stacksPerSec The transfer rate
+     * @param transferRate The transfer rate
      */
-    public void setTransferRate(float stacksPerSec) {
-        this.transferRate = stacksPerSec;
+    public void setTransferRate(float transferRate) {
+        this.transferRate = transferRate;
     }
 
     @Override

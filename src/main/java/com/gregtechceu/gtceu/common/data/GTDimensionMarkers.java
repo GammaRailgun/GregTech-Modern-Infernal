@@ -1,21 +1,23 @@
 package com.gregtechceu.gtceu.common.data;
 
+import com.gregtechceu.gtceu.GTCEu;
+import com.gregtechceu.gtceu.api.GTCEuAPI;
 import com.gregtechceu.gtceu.api.data.DimensionMarker;
 import com.gregtechceu.gtceu.api.registry.GTRegistries;
+import com.gregtechceu.gtceu.integration.kjs.GTRegistryInfo;
 import com.gregtechceu.gtceu.utils.FormattingUtil;
 
 import net.minecraft.client.renderer.block.model.BlockModel;
-import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.fml.ModLoader;
 
 import com.tterrag.registrate.util.entry.BlockEntry;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.Map;
+import java.util.function.Supplier;
 
 import static com.gregtechceu.gtceu.common.registry.GTRegistration.REGISTRATE;
 
@@ -23,31 +25,37 @@ import static com.gregtechceu.gtceu.common.registry.GTRegistration.REGISTRATE;
 public class GTDimensionMarkers {
 
     static {
-        REGISTRATE.resetCreativeModeTab();
+        GTRegistries.DIMENSION_MARKERS.unfreeze();
+        REGISTRATE.creativeModeTab(() -> null);
     }
 
-    private static final DeferredRegister<DimensionMarker> BASE_MC_DIMENSION_MARKERS = DeferredRegister
-            .create(GTRegistries.Keys.DIMENSION_MARKER, "minecraft");
+    public static final BlockEntry<Block> OVERWORLD_MARKER = createMarker("overworld");
+    public static final BlockEntry<Block> NETHER_MARKER = createMarker("the_nether");
+    public static final BlockEntry<Block> END_MARKER = createMarker("the_end");
 
-    private static final Map<ResourceKey<Level>, BlockEntry<Block>> MARKER_BLOCKS = new Reference2ObjectOpenHashMap<>();
+    public static final DimensionMarker OVERWORLD = createAndRegister(Level.OVERWORLD.location(), 0,
+            () -> OVERWORLD_MARKER, null);
+    public static final DimensionMarker NETHER = createAndRegister(Level.NETHER.location(), 0,
+            () -> NETHER_MARKER, null);
+    public static final DimensionMarker END = createAndRegister(Level.END.location(), 0,
+            () -> END_MARKER, null);
 
-    public static final BlockEntry<Block> OVERWORLD_MARKER = createMarkerBlock(Level.OVERWORLD);
-    public static final BlockEntry<Block> NETHER_MARKER = createMarkerBlock(Level.NETHER);
-    public static final BlockEntry<Block> END_MARKER = createMarkerBlock(Level.END);
-
-    public static final Holder<DimensionMarker> OVERWORLD = createVanillaDimensionMarker(Level.OVERWORLD, 0);
-    public static final Holder<DimensionMarker> NETHER = createVanillaDimensionMarker(Level.NETHER, 0);
-    public static final Holder<DimensionMarker> END = createVanillaDimensionMarker(Level.END, 0);
-
-    private static Holder<DimensionMarker> createVanillaDimensionMarker(ResourceKey<Level> dimension, int tier) {
-        String name = dimension.location().getPath();
-        BlockEntry<Block> markerBlock = MARKER_BLOCKS.get(dimension);
-        return BASE_MC_DIMENSION_MARKERS.register(name, () -> new DimensionMarker(tier, markerBlock, null));
+    public static DimensionMarker createAndRegister(ResourceLocation dim, int tier, ResourceLocation itemKey,
+                                                    @Nullable String overrideName) {
+        DimensionMarker marker = new DimensionMarker(tier, itemKey, overrideName);
+        marker.register(dim);
+        return marker;
     }
 
-    private static BlockEntry<Block> createMarkerBlock(ResourceKey<Level> dimension) {
-        String name = dimension.location().getPath();
-        BlockEntry<Block> entry = REGISTRATE.block("%s_marker".formatted(name), Block::new)
+    public static DimensionMarker createAndRegister(ResourceLocation dim, int tier, Supplier<ItemLike> supplier,
+                                                    @Nullable String overrideName) {
+        DimensionMarker marker = new DimensionMarker(tier, supplier, overrideName);
+        marker.register(dim);
+        return marker;
+    }
+
+    private static BlockEntry<Block> createMarker(String name) {
+        return REGISTRATE.block("%s_marker".formatted(name), Block::new)
                 .lang(FormattingUtil.toEnglishName(name))
                 .blockstate((ctx, prov) -> prov.simpleBlock(ctx.get(), prov.models().cube(ctx.getName(),
                         prov.modLoc("block/dim_markers/%s/down".formatted(name)),
@@ -60,11 +68,13 @@ public class GTDimensionMarkers {
                         .guiLight(BlockModel.GuiLight.FRONT)))
                 .simpleItem()
                 .register();
-        MARKER_BLOCKS.put(dimension, entry);
-        return entry;
     }
 
-    public static void init(IEventBus modBus) {
-        BASE_MC_DIMENSION_MARKERS.register(modBus);
+    public static void init() {
+        ModLoader.get().postEvent(new GTCEuAPI.RegisterEvent<>(GTRegistries.DIMENSION_MARKERS, DimensionMarker.class));
+        if (GTCEu.Mods.isKubeJSLoaded()) {
+            GTRegistryInfo.registerFor(GTRegistries.DIMENSION_MARKERS.getRegistryName());
+        }
+        GTRegistries.DIMENSION_MARKERS.freeze();
     }
 }

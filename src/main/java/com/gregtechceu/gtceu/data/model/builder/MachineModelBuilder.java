@@ -1,19 +1,21 @@
 package com.gregtechceu.gtceu.data.model.builder;
 
+import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.machine.MachineDefinition;
 import com.gregtechceu.gtceu.api.registry.registrate.provider.GTBlockstateProvider;
 import com.gregtechceu.gtceu.client.model.machine.MachineModelLoader;
 import com.gregtechceu.gtceu.client.model.machine.MachineRenderState;
 import com.gregtechceu.gtceu.client.renderer.machine.DynamicRender;
-import com.gregtechceu.gtceu.core.mixins.neoforge.ConfiguredModelBuilderAccessor;
-import com.gregtechceu.gtceu.core.mixins.neoforge.ConfiguredModelListAccessor;
+import com.gregtechceu.gtceu.core.mixins.forge.ConfiguredModelBuilderAccessor;
+import com.gregtechceu.gtceu.core.mixins.forge.ConfiguredModelListAccessor;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.Property;
-import net.neoforged.neoforge.client.model.generators.*;
-import net.neoforged.neoforge.client.model.generators.BlockStateProvider.ConfiguredModelList;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.minecraftforge.client.model.generators.*;
+import net.minecraftforge.client.model.generators.BlockStateProvider.ConfiguredModelList;
+import net.minecraftforge.client.model.generators.ConfiguredModel;
+import net.minecraftforge.common.data.ExistingFileHelper;
 
 import com.google.common.base.Preconditions;
 import com.google.common.collect.*;
@@ -23,7 +25,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import lombok.Getter;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -54,12 +55,12 @@ public class MachineModelBuilder<T extends ModelBuilder<T>> extends CustomLoader
     private final SortedMap<String, ResourceLocation> textureOverrides = new TreeMap<>();
 
     protected MachineModelBuilder(T parent, ExistingFileHelper existingFileHelper, MachineDefinition owner) {
-        super(MachineModelLoader.ID, parent, existingFileHelper, true);
+        super(MachineModelLoader.ID, parent, existingFileHelper);
         this.owner = owner;
     }
 
     @Override
-    public @NotNull JsonObject toJson(@NotNull JsonObject json) {
+    public JsonObject toJson(JsonObject json) {
         json = super.toJson(json);
 
         json.addProperty("machine", owner.getId().toString());
@@ -95,7 +96,8 @@ public class MachineModelBuilder<T extends ModelBuilder<T>> extends CustomLoader
         if (!this.dynamicRenders.isEmpty()) {
             JsonArray dynamicRenders = new JsonArray();
             for (DynamicRender<?, ?> render : this.dynamicRenders) {
-                JsonElement serialized = DynamicRender.CODEC.encodeStart(JsonOps.INSTANCE, render).getOrThrow();
+                JsonElement serialized = DynamicRender.CODEC.encodeStart(JsonOps.INSTANCE, render)
+                        .getOrThrow(false, GTCEu.LOGGER::error);
                 dynamicRenders.add(serialized);
             }
             json.add("dynamic_renders", dynamicRenders);
@@ -140,7 +142,7 @@ public class MachineModelBuilder<T extends ModelBuilder<T>> extends CustomLoader
         List<ConfiguredModel> models = ((ConfiguredModelListAccessor) list).gtceu$getModels();
 
         if (models.size() == 1) {
-            return configuredModelToJSON(models.getFirst(), false);
+            return configuredModelToJSON(models.get(0), false);
         } else {
             JsonArray ret = new JsonArray();
             for (ConfiguredModel m : models) {
@@ -300,12 +302,7 @@ public class MachineModelBuilder<T extends ModelBuilder<T>> extends CustomLoader
     }
 
     public MachineModelBuilder<T> forAllStatesModels(Function<MachineRenderState, ModelFile> mapper) {
-        return forAllStatesModelsExcept(mapper);
-    }
-
-    public MachineModelBuilder<T> forAllStatesModelsExcept(Function<MachineRenderState, ModelFile> mapper,
-                                                           Property<?>... ignored) {
-        return forAllStatesExcept(mapper.andThen(m -> ConfiguredModel.builder().modelFile(m).build()), ignored);
+        return forAllStates(mapper.andThen(m -> ConfiguredModel.builder().modelFile(m).build()));
     }
 
     public MachineModelBuilder<T> forAllStates(Function<MachineRenderState, ConfiguredModel[]> mapper) {
@@ -360,14 +357,15 @@ public class MachineModelBuilder<T extends ModelBuilder<T>> extends CustomLoader
         private final MachineDefinition owner;
         @Getter
         private final SortedMap<Property<?>, Comparable<?>> setStates;
+        @Nullable
         private final MachineModelBuilder<B> outerBuilder;
 
-        private PartialState(MachineDefinition owner, MachineModelBuilder<B> outerBuilder) {
+        private PartialState(MachineDefinition owner, @Nullable MachineModelBuilder<B> outerBuilder) {
             this(owner, ImmutableMap.of(), outerBuilder);
         }
 
         private PartialState(MachineDefinition owner, Map<Property<?>, Comparable<?>> setStates,
-                             MachineModelBuilder<B> outerBuilder) {
+                             @Nullable MachineModelBuilder<B> outerBuilder) {
             this.owner = owner;
             this.outerBuilder = outerBuilder;
             for (Map.Entry<Property<?>, Comparable<?>> entry : setStates.entrySet()) {
@@ -656,9 +654,10 @@ public class MachineModelBuilder<T extends ModelBuilder<T>> extends CustomLoader
             boolean matched = !useOr;
 
             if (!conditions.isEmpty()) {
-                for (var entry : conditions.asMap().entrySet()) {
-                    Comparable<?> value = stateValues.get(entry.getKey());
-                    boolean contains = entry.getValue().contains(value);
+                for (var entry : stateValues.entrySet()) {
+                    Property<?> property = entry.getKey();
+                    Comparable<?> value = entry.getValue();
+                    boolean contains = conditions.containsEntry(property, value);
 
                     if (useOr) {
                         // any OR condition can match
@@ -689,7 +688,7 @@ public class MachineModelBuilder<T extends ModelBuilder<T>> extends CustomLoader
                     .arrayListValues()
                     .build();
             public final List<ConditionGroup> nestedConditionGroups = new ArrayList<>();
-            private @Nullable ConditionGroup parent = null;
+            private ConditionGroup parent = null;
             public boolean useOr;
 
             /**

@@ -1,23 +1,35 @@
 package com.gregtechceu.gtceu.integration.ae2.machine;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
-import com.gregtechceu.gtceu.api.machine.multiblock.MultiblockControllerMachine;
-import com.gregtechceu.gtceu.api.machine.multiblock.part.MultiblockPartMachine;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SaveField;
-import com.gregtechceu.gtceu.api.sync_system.annotations.SyncToClient;
+import com.gregtechceu.gtceu.api.gui.fancy.ConfiguratorPanel;
+import com.gregtechceu.gtceu.api.gui.fancy.TabsWidget;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
+import com.gregtechceu.gtceu.api.machine.fancyconfigurator.AutoStockingFancyConfigurator;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiPart;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableItemStackHandler;
+import com.gregtechceu.gtceu.common.item.IntCircuitBehaviour;
 import com.gregtechceu.gtceu.config.ConfigHolder;
 import com.gregtechceu.gtceu.integration.ae2.machine.feature.multiblock.IMEStockingPart;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEItemList;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEItemSlot;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAESlot;
 import com.gregtechceu.gtceu.integration.ae2.slot.IConfigurableSlotList;
-import com.gregtechceu.gtceu.utils.ExtendedUseOnContext;
 
-import net.minecraft.core.HolderLookup;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DescSynced;
+import com.lowdragmc.lowdraglib.syncdata.annotation.DropSaved;
+import com.lowdragmc.lowdraglib.syncdata.annotation.Persisted;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+
+import net.minecraft.MethodsReturnNonnullByDefault;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
 
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
@@ -31,34 +43,40 @@ import lombok.Setter;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Comparator;
-import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.function.Predicate;
 
+import javax.annotation.ParametersAreNonnullByDefault;
+
+@ParametersAreNonnullByDefault
+@MethodsReturnNonnullByDefault
 public class MEStockingBusPartMachine extends MEInputBusPartMachine implements IMEStockingPart {
 
-    @SyncToClient
-    @SaveField
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
+            MEStockingBusPartMachine.class, MEInputBusPartMachine.MANAGED_FIELD_HOLDER);
+
+    @DescSynced
+    @Persisted
     @Getter
     private boolean autoPull;
 
     @Getter
     @Setter
-    @SaveField
+    @Persisted
+    @DropSaved
     private int minStackSize = 1;
     @Getter
-    @SaveField
+    @Setter
+    @Persisted
+    @DropSaved
     private int ticksPerCycle = 40;
 
     @Setter
     private Predicate<GenericStack> autoPullTest;
 
-    public MEStockingBusPartMachine(BlockEntityCreationInfo info) {
-        super(info, new ExportOnlyAEStockingItemList(CONFIG_SIZE));
+    public MEStockingBusPartMachine(IMachineBlockEntity holder, Object... args) {
+        super(holder, args);
         this.autoPullTest = $ -> false;
-        setOffsetBound(ticksPerCycle);
-        this.aeItemHandler = (ExportOnlyAEItemList) getInventory();
-        ((ExportOnlyAEStockingItemList) getInventory()).setStockingBusPartMachine(this);
     }
 
     /////////////////////////////////
@@ -66,15 +84,26 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
     /////////////////////////////////
 
     @Override
-    public void addedToController(MultiblockControllerMachine controller, String name) {
-        super.addedToController(controller, name);
-        IMEStockingPart.super.addedToController(controller, name);
+    public void addedToController(IMultiController controller) {
+        super.addedToController(controller);
+        IMEStockingPart.super.addedToController(controller);
     }
 
     @Override
-    public void removedFromController(MultiblockControllerMachine controller) {
+    public void removedFromController(IMultiController controller) {
         IMEStockingPart.super.removedFromController(controller);
         super.removedFromController(controller);
+    }
+
+    @Override
+    protected NotifiableItemStackHandler createInventory(Object... args) {
+        this.aeItemHandler = new ExportOnlyAEStockingItemList(this, CONFIG_SIZE);
+        return this.aeItemHandler;
+    }
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     /////////////////////////////////
@@ -114,12 +143,10 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
         }
     }
 
-    /*
-     * @Override
-     * public void attachSideTabs(TabsWidget sideTabs) {
-     * sideTabs.setMainTab(this); // removes the cover configurator, it's pointless and clashes with layout.
-     * }
-     */
+    @Override
+    public void attachSideTabs(TabsWidget sideTabs) {
+        sideTabs.setMainTab(this); // removes the cover configurator, it's pointless and clashes with layout.
+    }
 
     @Override
     protected void flushInventory() {
@@ -149,8 +176,8 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
 
         // Otherwise, we need to test for if the item is configured
         // in any stocking bus in the multi (besides ourselves).
-        for (MultiblockControllerMachine controller : getControllers()) {
-            for (MultiblockPartMachine part : controller.getParts()) {
+        for (IMultiController controller : getControllers()) {
+            for (IMultiPart part : controller.getParts()) {
                 if (part instanceof MEStockingBusPartMachine bus) {
                     // We don't need to check for ourselves, as this case is handled elsewhere.
                     if (bus == this || bus.isDistinct()) continue;
@@ -167,7 +194,6 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
     public void setAutoPull(boolean autoPull) {
         this.autoPull = autoPull;
         if (!isRemote()) {
-            syncDataHolder.markClientSyncFieldDirty("autoPull");
             if (!this.autoPull) {
                 this.aeItemHandler.clearInventory(0);
             } else if (updateMEStatus()) {
@@ -175,11 +201,6 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
                 updateInventorySubscription();
             }
         }
-    }
-
-    public void setTicksPerCycle(int ticksPerCycle) {
-        this.ticksPerCycle = ticksPerCycle;
-        setOffsetBound(ticksPerCycle);
     }
 
     /**
@@ -246,15 +267,27 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
         aeItemHandler.clearInventory(index);
     }
 
+    ///////////////////////////////
+    // ********** GUI ***********//
+    ///////////////////////////////
+
     @Override
-    protected InteractionResult onScrewdriverClick(ExtendedUseOnContext context) {
+    public void attachConfigurators(ConfiguratorPanel configuratorPanel) {
+        IMEStockingPart.super.attachConfigurators(configuratorPanel);
+        super.attachConfigurators(configuratorPanel);
+        configuratorPanel.attachConfigurators(new AutoStockingFancyConfigurator(this));
+    }
+
+    @Override
+    protected InteractionResult onScrewdriverClick(Player playerIn, InteractionHand hand, Direction gridSide,
+                                                   BlockHitResult hitResult) {
         if (!isRemote()) {
             setAutoPull(!autoPull);
             if (autoPull) {
-                context.getPlayer().sendSystemMessage(
+                playerIn.sendSystemMessage(
                         Component.translatable("gtceu.machine.me.stocking_auto_pull_enabled"));
             } else {
-                context.getPlayer().sendSystemMessage(
+                playerIn.sendSystemMessage(
                         Component.translatable("gtceu.machine.me.stocking_auto_pull_disabled"));
             }
         }
@@ -266,9 +299,9 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
     ////////////////////////////////
 
     @Override
-    protected CompoundTag writeConfigToTag(HolderLookup.Provider provider) {
+    protected CompoundTag writeConfigToTag() {
         if (!autoPull) {
-            CompoundTag tag = super.writeConfigToTag(provider);
+            CompoundTag tag = super.writeConfigToTag();
             tag.putBoolean("AutoPull", false);
             return tag;
         }
@@ -276,43 +309,32 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
         CompoundTag tag = new CompoundTag();
         tag.putBoolean("AutoPull", true);
         tag.putByte("GhostCircuit",
-                (byte) circuitSlot.getCurrentCircuit());
+                (byte) IntCircuitBehaviour.getCircuitConfiguration(circuitInventory.getStackInSlot(0)));
         return tag;
     }
 
     @Override
-    protected void readConfigFromTag(HolderLookup.Provider provider, CompoundTag tag) {
+    protected void readConfigFromTag(CompoundTag tag) {
         if (tag.getBoolean("AutoPull")) {
             // if being set to auto-pull, no need to read the configured slots
             this.setAutoPull(true);
-            circuitSlot.setCurrentCircuit(tag.getByte("GhostCircuit"));
+            circuitInventory.setStackInSlot(0, IntCircuitBehaviour.stack(tag.getByte("GhostCircuit")));
             return;
         }
         // set auto pull first to avoid issues with clearing the config after reading from the data stick
         this.setAutoPull(false);
-        super.readConfigFromTag(provider, tag);
+        super.readConfigFromTag(tag);
     }
 
-    private static class ExportOnlyAEStockingItemList extends ExportOnlyAEItemList {
+    private class ExportOnlyAEStockingItemList extends ExportOnlyAEItemList {
 
-        @Getter
-        @Nullable
-        MEStockingBusPartMachine stockingBusPartMachine;
-
-        public ExportOnlyAEStockingItemList(int slots) {
-            super(slots, ExportOnlyAEStockingItemSlot::new);
-        }
-
-        public void setStockingBusPartMachine(@Nullable MEStockingBusPartMachine stockingBusPartMachine) {
-            this.stockingBusPartMachine = stockingBusPartMachine;
-            for (var slot : inventory) {
-                ((ExportOnlyAEStockingItemSlot) (slot)).setStockingBusPartMachine(stockingBusPartMachine);
-            }
+        public ExportOnlyAEStockingItemList(MetaMachine holder, int slots) {
+            super(holder, slots, ExportOnlyAEStockingItemSlot::new);
         }
 
         @Override
         public boolean isAutoPull() {
-            return Objects.requireNonNull(getStockingBusPartMachine()).isAutoPull();
+            return autoPull;
         }
 
         @Override
@@ -325,18 +347,13 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
             boolean inThisBus = super.hasStackInConfig(stack, false);
             if (inThisBus) return true;
             if (checkExternal) {
-                return Objects.requireNonNull(getStockingBusPartMachine()).testConfiguredInOtherPart(stack);
+                return testConfiguredInOtherPart(stack);
             }
             return false;
         }
     }
 
-    private static class ExportOnlyAEStockingItemSlot extends ExportOnlyAEItemSlot {
-
-        @Getter
-        @Setter
-        @Nullable
-        MEStockingBusPartMachine stockingBusPartMachine;
+    private class ExportOnlyAEStockingItemSlot extends ExportOnlyAEItemSlot {
 
         public ExportOnlyAEStockingItemSlot() {
             super();
@@ -348,17 +365,16 @@ public class MEStockingBusPartMachine extends MEInputBusPartMachine implements I
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot == 0 && this.stock != null && stockingBusPartMachine != null) {
+            if (slot == 0 && this.stock != null) {
                 if (this.config != null) {
                     // Extract the items from the real net to either validate (simulate)
                     // or extract (modulate) when this is called
-                    if (!stockingBusPartMachine.isOnline()) return ItemStack.EMPTY;
-                    MEStorage aeNetwork = stockingBusPartMachine.getMainNode().getGrid().getStorageService()
-                            .getInventory();
+                    if (!isOnline()) return ItemStack.EMPTY;
+                    MEStorage aeNetwork = getMainNode().getGrid().getStorageService().getInventory();
 
                     Actionable action = simulate ? Actionable.SIMULATE : Actionable.MODULATE;
                     var key = config.what();
-                    long extracted = aeNetwork.extract(key, amount, action, stockingBusPartMachine.actionSource);
+                    long extracted = aeNetwork.extract(key, amount, action, actionSource);
 
                     if (extracted > 0) {
                         ItemStack resultStack = key instanceof AEItemKey itemKey ?

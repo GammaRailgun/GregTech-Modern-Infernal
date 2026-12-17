@@ -5,10 +5,10 @@ import com.gregtechceu.gtceu.api.misc.virtualregistry.VirtualEntry;
 import com.gregtechceu.gtceu.api.transfer.item.CustomItemStackHandler;
 
 import net.minecraft.MethodsReturnNonnullByDefault;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 
 import lombok.Getter;
+import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
@@ -18,6 +18,7 @@ public class VirtualItemStorage extends VirtualEntry {
 
     protected static final int DEFAULT_SLOT_AMOUNT = 1;
 
+    @NotNull
     @Getter
     private final CustomItemStackHandler handler;
 
@@ -43,16 +44,16 @@ public class VirtualItemStorage extends VirtualEntry {
     }
 
     @Override
-    public CompoundTag serializeNBT(HolderLookup.Provider provider) {
-        CompoundTag tag = VirtualItemStorage.super.serializeNBT(provider);
-        tag.put(ITEM_KEY, handler.serializeNBT(provider));
+    public CompoundTag serializeNBT() {
+        CompoundTag tag = super.serializeNBT();
+        tag.put(ITEM_KEY, handler.serializeNBT());
         return tag;
     }
 
     @Override
-    public void deserializeNBT(HolderLookup.Provider provider, CompoundTag nbt) {
-        super.deserializeNBT(provider, nbt);
-        handler.deserializeNBT(provider, nbt.getCompound(ITEM_KEY));
+    public void deserializeNBT(CompoundTag nbt) {
+        super.deserializeNBT(nbt);
+        handler.deserializeNBT(nbt.getCompound(ITEM_KEY));
     }
 
     @Override

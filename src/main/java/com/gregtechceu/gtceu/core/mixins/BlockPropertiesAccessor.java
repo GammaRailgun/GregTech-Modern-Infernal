@@ -8,10 +8,10 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
-import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
@@ -72,15 +72,15 @@ public interface BlockPropertiesAccessor {
     @Accessor
     boolean isRequiresCorrectToolForDrops();
 
-    @Nullable
     @Accessor
-    BlockBehaviour.OffsetFunction getOffsetFunction();
+    Optional<BlockBehaviour.OffsetFunction> getOffsetFunction();
+
+    @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
+    @Accessor
+    void setOffsetFunction(Optional<BlockBehaviour.OffsetFunction> function);
 
     @Accessor
-    void setOffsetFunction(@Nullable BlockBehaviour.OffsetFunction function);
-
-    @Accessor
-    boolean isSpawnTerrainParticles();
+    boolean isSpawnParticlesOnBreak();
 
     @Accessor
     FeatureFlagSet getRequiredFeatures();

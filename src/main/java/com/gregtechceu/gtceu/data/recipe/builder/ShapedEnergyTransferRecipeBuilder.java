@@ -1,49 +1,37 @@
 package com.gregtechceu.gtceu.data.recipe.builder;
 
+import com.gregtechceu.gtceu.GTCEu;
 import com.gregtechceu.gtceu.api.recipe.ShapedEnergyTransferRecipe;
 
+import com.lowdragmc.lowdraglib.utils.Builder;
+import com.lowdragmc.lowdraglib.utils.NBTToJsonConverter;
+
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.FinishedRecipe;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.ShapedRecipePattern;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
+import net.minecraftforge.common.crafting.StrictNBTIngredient;
 
-import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
-import lombok.Setter;
-import lombok.experimental.Accessors;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.function.Consumer;
 
-@Accessors(fluent = true, chain = true)
-public class ShapedEnergyTransferRecipeBuilder {
+public class ShapedEnergyTransferRecipeBuilder extends Builder<Ingredient, ShapedEnergyTransferRecipeBuilder> {
 
-    @Setter
-    protected Ingredient chargeIngredient = Ingredient.EMPTY;
-    @Setter
     protected ItemStack output = ItemStack.EMPTY;
-    @Setter
+    protected Ingredient chargeIngredient = Ingredient.EMPTY;
     protected ResourceLocation id;
-    @Setter
-    protected String group = "";
-    @Setter
-    private CraftingBookCategory category = CraftingBookCategory.MISC;
-    @Setter
+    protected String group;
     protected boolean transferMaxCharge;
-    @Setter
     protected boolean overrideCharge;
-
-    private final List<String> rows = Lists.newArrayList();
-    private final Map<Character, Ingredient> key = Maps.newLinkedHashMap();
 
     public ShapedEnergyTransferRecipeBuilder(@Nullable ResourceLocation id) {
         this.id = id;
@@ -54,31 +42,42 @@ public class ShapedEnergyTransferRecipeBuilder {
     }
 
     public ShapedEnergyTransferRecipeBuilder pattern(String slice) {
-        rows.add(slice);
-        return this;
+        return aisle(slice);
     }
 
     public ShapedEnergyTransferRecipeBuilder define(char cha, TagKey<Item> itemStack) {
-        key.put(cha, Ingredient.of(itemStack));
-        return this;
+        return where(cha, Ingredient.of(itemStack));
     }
 
     public ShapedEnergyTransferRecipeBuilder define(char cha, ItemStack itemStack) {
-        if (!itemStack.isComponentsPatchEmpty()) {
-            key.put(cha, DataComponentIngredient.of(true, itemStack));
-        } else {
-            key.put(cha, Ingredient.of(itemStack));
-        }
-        return this;
+        return where(cha, itemStack.hasTag() ? StrictNBTIngredient.of(itemStack) : Ingredient.of(itemStack));
     }
 
     public ShapedEnergyTransferRecipeBuilder define(char cha, ItemLike itemLike) {
-        key.put(cha, Ingredient.of(itemLike));
-        return this;
+        return where(cha, Ingredient.of(itemLike));
     }
 
     public ShapedEnergyTransferRecipeBuilder define(char cha, Ingredient ingredient) {
-        key.put(cha, ingredient);
+        return where(cha, ingredient);
+    }
+
+    public ShapedEnergyTransferRecipeBuilder chargeIngredient(Ingredient chargeIngredient) {
+        this.chargeIngredient = chargeIngredient;
+        return this;
+    }
+
+    public ShapedEnergyTransferRecipeBuilder overrideCharge(boolean overrideCharge) {
+        this.overrideCharge = overrideCharge;
+        return this;
+    }
+
+    public ShapedEnergyTransferRecipeBuilder transferMaxCharge(boolean transferMaxCharge) {
+        this.transferMaxCharge = transferMaxCharge;
+        return this;
+    }
+
+    public ShapedEnergyTransferRecipeBuilder output(ItemStack itemStack) {
+        this.output = itemStack.copy();
         return this;
     }
 
@@ -88,18 +87,114 @@ public class ShapedEnergyTransferRecipeBuilder {
         return this;
     }
 
-    public ShapedEnergyTransferRecipe build() {
-        return new ShapedEnergyTransferRecipe(Objects.requireNonNullElse(this.group, ""), this.category,
-                ShapedRecipePattern.of(this.key, this.rows), this.chargeIngredient, this.overrideCharge,
-                this.transferMaxCharge, this.output, false);
+    public ShapedEnergyTransferRecipeBuilder output(ItemStack itemStack, int count, CompoundTag nbt) {
+        this.output = itemStack.copy();
+        this.output.setCount(count);
+        this.output.setTag(nbt);
+        return this;
+    }
+
+    public ShapedEnergyTransferRecipeBuilder id(ResourceLocation id) {
+        this.id = id;
+        return this;
+    }
+
+    public ShapedEnergyTransferRecipeBuilder id(String id) {
+        this.id = new ResourceLocation(id);
+        return this;
+    }
+
+    public ShapedEnergyTransferRecipeBuilder group(String group) {
+        this.group = group;
+        return this;
+    }
+
+    @Override
+    public ShapedEnergyTransferRecipeBuilder shallowCopy() {
+        var builder = super.shallowCopy();
+        builder.output = output.copy();
+        return builder;
+    }
+
+    public void toJson(JsonObject json) {
+        if (group != null) {
+            json.addProperty("group", group);
+        }
+
+        if (!shape.isEmpty()) {
+            JsonArray pattern = new JsonArray();
+            for (String[] strings : shape) {
+                for (String string : strings) {
+                    pattern.add(string);
+                }
+            }
+            json.add("pattern", pattern);
+        }
+
+        if (!symbolMap.isEmpty()) {
+            JsonObject key = new JsonObject();
+            symbolMap.forEach((k, v) -> key.add(k.toString(), v.toJson()));
+            json.add("key", key);
+        }
+
+        json.addProperty("overrideCharge", overrideCharge);
+        json.addProperty("transferMaxCharge", transferMaxCharge);
+        if (chargeIngredient.isEmpty()) {
+            GTCEu.LOGGER.error("shaped energy transfer recipe {} chargeIngredient is empty", id);
+            throw new IllegalArgumentException(id + ": chargeIngredient is empty");
+        } else {
+            json.add("chargeIngredient", chargeIngredient.toJson());
+        }
+        if (output.isEmpty()) {
+            GTCEu.LOGGER.error("shaped energy transfer recipe {} output is empty", id);
+            throw new IllegalArgumentException(id + ": output items is empty");
+        } else {
+            JsonObject result = new JsonObject();
+            result.addProperty("item", BuiltInRegistries.ITEM.getKey(output.getItem()).toString());
+            if (output.getCount() > 1) {
+                result.addProperty("count", output.getCount());
+            }
+            if (output.hasTag() && output.getTag() != null) {
+                result.add("nbt", NBTToJsonConverter.getObject(output.getTag()));
+            }
+            json.add("result", result);
+        }
     }
 
     protected ResourceLocation defaultId() {
         return BuiltInRegistries.ITEM.getKey(output.getItem());
     }
 
-    public void save(RecipeOutput consumer) {
-        var recipeId = id == null ? defaultId() : id;
-        consumer.accept(recipeId.withPrefix("shaped/"), build(), null);
+    public void save(Consumer<FinishedRecipe> consumer) {
+        consumer.accept(new FinishedRecipe() {
+
+            @Override
+            public void serializeRecipeData(JsonObject pJson) {
+                toJson(pJson);
+            }
+
+            @Override
+            public ResourceLocation getId() {
+                var ID = id == null ? defaultId() : id;
+                return new ResourceLocation(ID.getNamespace(), "shaped" + "/" + ID.getPath());
+            }
+
+            @Override
+            public RecipeSerializer<?> getType() {
+                return ShapedEnergyTransferRecipe.SERIALIZER;
+            }
+
+            @Nullable
+            @Override
+            public JsonObject serializeAdvancement() {
+                return null;
+            }
+
+            @Nullable
+            @Override
+            public ResourceLocation getAdvancementId() {
+                return null;
+            }
+        });
     }
 }

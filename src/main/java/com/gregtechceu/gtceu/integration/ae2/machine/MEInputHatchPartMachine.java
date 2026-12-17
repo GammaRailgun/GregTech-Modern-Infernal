@@ -1,52 +1,49 @@
 package com.gregtechceu.gtceu.integration.ae2.machine;
 
-import com.gregtechceu.gtceu.api.blockentity.BlockEntityCreationInfo;
 import com.gregtechceu.gtceu.api.capability.recipe.IO;
+import com.gregtechceu.gtceu.api.machine.IMachineBlockEntity;
 import com.gregtechceu.gtceu.api.machine.feature.IDataStickInteractable;
-import com.gregtechceu.gtceu.api.machine.trait.notifiable.NotifiableFluidTank;
-import com.gregtechceu.gtceu.common.data.item.GTDataComponents;
-import com.gregtechceu.gtceu.integration.ae2.gui.AEConfigWidget;
+import com.gregtechceu.gtceu.api.machine.feature.IHasCircuitSlot;
+import com.gregtechceu.gtceu.api.machine.feature.IMachineLife;
+import com.gregtechceu.gtceu.api.machine.trait.NotifiableFluidTank;
+import com.gregtechceu.gtceu.common.item.IntCircuitBehaviour;
+import com.gregtechceu.gtceu.integration.ae2.gui.widget.AEFluidConfigWidget;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEFluidList;
 import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAEFluidSlot;
-import com.gregtechceu.gtceu.integration.ae2.slot.ExportOnlyAESlot;
-import com.gregtechceu.gtceu.integration.ae2.utils.AEUtil;
 import com.gregtechceu.gtceu.utils.GTMath;
 
+import com.lowdragmc.lowdraglib.gui.widget.LabelWidget;
+import com.lowdragmc.lowdraglib.gui.widget.Widget;
+import com.lowdragmc.lowdraglib.gui.widget.WidgetGroup;
+import com.lowdragmc.lowdraglib.syncdata.field.ManagedFieldHolder;
+import com.lowdragmc.lowdraglib.utils.Position;
+
 import net.minecraft.MethodsReturnNonnullByDefault;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 
 import appeng.api.config.Actionable;
 import appeng.api.stacks.GenericStack;
 import appeng.api.storage.MEStorage;
-import brachy.modularui.api.drawable.Text;
-import brachy.modularui.factory.PosGuiData;
-import brachy.modularui.screen.UISettings;
-import brachy.modularui.value.sync.BooleanSyncValue;
-import brachy.modularui.value.sync.PanelSyncManager;
-import brachy.modularui.widget.ParentWidget;
-import brachy.modularui.widgets.layout.Flow;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public class MEInputHatchPartMachine extends MEHatchPartMachine
-                                     implements IDataStickInteractable {
+                                     implements IDataStickInteractable, IMachineLife, IHasCircuitSlot {
+
+    protected static final ManagedFieldHolder MANAGED_FIELD_HOLDER = new ManagedFieldHolder(
+            MEInputHatchPartMachine.class, MEHatchPartMachine.MANAGED_FIELD_HOLDER);
 
     protected ExportOnlyAEFluidList aeFluidHandler;
 
-    public MEInputHatchPartMachine(BlockEntityCreationInfo info) {
-        super(info, IO.IN);
+    public MEInputHatchPartMachine(IMachineBlockEntity holder, Object... args) {
+        super(holder, IO.IN, args);
     }
 
     /////////////////////////////////
@@ -54,15 +51,19 @@ public class MEInputHatchPartMachine extends MEHatchPartMachine
     /////////////////////////////////
 
     @Override
-    public void onMachineDestroyed() {
-        super.onMachineDestroyed();
+    public void onMachineRemoved() {
         flushInventory();
     }
 
     @Override
-    protected NotifiableFluidTank createTank(int initialCapacity, int slots) {
+    protected NotifiableFluidTank createTank(int initialCapacity, int slots, Object... args) {
         this.aeFluidHandler = new ExportOnlyAEFluidList(this, slots);
         return aeFluidHandler;
+    }
+
+    @Override
+    public ManagedFieldHolder getFieldHolder() {
+        return MANAGED_FIELD_HOLDER;
     }
 
     /////////////////////////////////
@@ -87,8 +88,9 @@ public class MEInputHatchPartMachine extends MEHatchPartMachine
             GenericStack exceedFluid = aeTank.exceedStack();
             if (exceedFluid != null) {
                 int total = GTMath.saturatedCast(exceedFluid.amount());
-                int inserted = GTMath.saturatedCast(networkInv.insert(exceedFluid.what(), exceedFluid.amount(),
-                        Actionable.MODULATE, this.actionSource));
+                int inserted = GTMath
+                        .saturatedCast(networkInv.insert(exceedFluid.what(), exceedFluid.amount(), Actionable.MODULATE,
+                                this.actionSource));
                 if (inserted > 0) {
                     aeTank.drain(inserted, IFluidHandler.FluidAction.EXECUTE);
                     continue;
@@ -126,65 +128,17 @@ public class MEInputHatchPartMachine extends MEHatchPartMachine
     ///////////////////////////////
 
     @Override
-    public void buildMainUI(ParentWidget<?> mainWidget, PosGuiData guiData, PanelSyncManager syncManager,
-                            UISettings settings) {
-        BooleanSyncValue isOnlineValue = new BooleanSyncValue(this::isOnline, this::setOnline);
-        syncManager.syncValue("is_online", isOnlineValue);
+    public Widget createUIWidget() {
+        WidgetGroup group = new WidgetGroup(new Position(0, 0));
+        // ME Network status
+        group.addWidget(new LabelWidget(3, 0, () -> this.isOnline ?
+                "gtceu.gui.me_network.online" :
+                "gtceu.gui.me_network.offline"));
 
-        registerConfigActions(syncManager);
+        // Config slots
+        group.addWidget(new AEFluidConfigWidget(3, 10, this.aeFluidHandler));
 
-        var flow = Flow.col().coverChildren();
-
-        flow.child(Text.dynamic(() -> isOnlineValue.getBoolValue() ?
-                Component.translatable("gtceu.gui.me_network.online") :
-                Component.translatable("gtceu.gui.me_network.offline"))
-                .asWidget().marginTop(2).marginBottom(4));
-        flow.child(new AEConfigWidget(aeFluidHandler, CONFIG_SIZE, true)
-                .syncManager(syncManager)
-                .size(8 * 18, 2 * (18 * 2 + 2)));
-
-        mainWidget.child(flow.center());
-    }
-
-    protected void registerConfigActions(PanelSyncManager syncManager) {
-        syncManager.registerServerSyncedAction("ae_config_set", packet -> {
-            int index = packet.readVarInt();
-            if (index < 0 || index >= CONFIG_SIZE) return;
-            var slot = aeFluidHandler.getInventory()[index];
-            var player = syncManager.getPlayer();
-            ItemStack held = player.containerMenu.getCarried();
-            FluidUtil.getFluidContained(held).ifPresent(fluid -> {
-                slot.setConfig(AEUtil.fromFluidStack(fluid));
-            });
-        });
-
-        syncManager.registerServerSyncedAction("ae_config_clear", packet -> {
-            int index = packet.readVarInt();
-            if (index < 0 || index >= CONFIG_SIZE) return;
-            aeFluidHandler.getInventory()[index].setConfig(null);
-        });
-
-        syncManager.registerServerSyncedAction("ae_config_amount", packet -> {
-            int index = packet.readVarInt();
-            long amount = packet.readVarLong();
-            if (index < 0 || index >= CONFIG_SIZE) return;
-            var slot = aeFluidHandler.getInventory()[index];
-            if (slot.getConfig() != null && amount > 0) {
-                slot.setConfig(ExportOnlyAESlot.copy(slot.getConfig(), amount));
-            }
-        });
-
-        syncManager.registerServerSyncedAction("ae_config_set_ghost", packet -> {
-            int index = packet.readVarInt();
-            if (index < 0 || index >= CONFIG_SIZE) return;
-            boolean isFluidGhost = packet.readBoolean();
-            if (isFluidGhost) {
-                FluidStack fluid = FluidStack.STREAM_CODEC.decode(packet);
-                if (!fluid.isEmpty()) {
-                    aeFluidHandler.getInventory()[index].setConfig(AEUtil.fromFluidStack(fluid));
-                }
-            }
-        });
+        return group;
     }
 
     ////////////////////////////////
@@ -195,10 +149,9 @@ public class MEInputHatchPartMachine extends MEHatchPartMachine
     public final InteractionResult onDataStickShiftUse(Player player, ItemStack dataStick) {
         if (!isRemote()) {
             CompoundTag tag = new CompoundTag();
-            tag.put("MEInputHatch", writeConfigToTag(player.registryAccess()));
-            dataStick.set(GTDataComponents.DATA_COPY_TAG, CustomData.of(tag));
-            dataStick.set(DataComponents.ITEM_NAME,
-                    Component.translatable("gtceu.machine.me.fluid_import.data_stick.name"));
+            tag.put("MEInputHatch", writeConfigToTag());
+            dataStick.setTag(tag);
+            dataStick.setHoverName(Component.translatable("gtceu.machine.me.fluid_import.data_stick.name"));
             player.sendSystemMessage(Component.translatable("gtceu.machine.me.import_copy_settings"));
         }
         return InteractionResult.SUCCESS;
@@ -206,13 +159,13 @@ public class MEInputHatchPartMachine extends MEHatchPartMachine
 
     @Override
     public final InteractionResult onDataStickUse(Player player, ItemStack dataStick) {
-        CustomData tag = dataStick.get(GTDataComponents.DATA_COPY_TAG);
+        CompoundTag tag = dataStick.getTag();
         if (tag == null || !tag.contains("MEInputHatch")) {
             return InteractionResult.PASS;
         }
 
         if (!isRemote()) {
-            readConfigFromTag(player.registryAccess(), tag.copyTag().getCompound("MEInputHatch"));
+            readConfigFromTag(tag.getCompound("MEInputHatch"));
             this.updateTankSubscription();
             player.sendSystemMessage(Component.translatable("gtceu.machine.me.import_paste_settings"));
         }
@@ -223,7 +176,7 @@ public class MEInputHatchPartMachine extends MEHatchPartMachine
     // ****** Configuration ******//
     ////////////////////////////////
 
-    protected CompoundTag writeConfigToTag(HolderLookup.Provider provider) {
+    protected CompoundTag writeConfigToTag() {
         CompoundTag tag = new CompoundTag();
         CompoundTag configStacks = new CompoundTag();
         tag.put("ConfigStacks", configStacks);
@@ -233,28 +186,29 @@ public class MEInputHatchPartMachine extends MEHatchPartMachine
             if (config == null) {
                 continue;
             }
-            CompoundTag stackTag = GenericStack.writeTag(provider, config);
+            CompoundTag stackTag = GenericStack.writeTag(config);
             configStacks.put(Integer.toString(i), stackTag);
         }
-        tag.putByte("GhostCircuit", (byte) circuitSlot.getCurrentCircuit());
+        tag.putByte("GhostCircuit",
+                (byte) IntCircuitBehaviour.getCircuitConfiguration(circuitInventory.getStackInSlot(0)));
         return tag;
     }
 
-    protected void readConfigFromTag(HolderLookup.Provider provider, CompoundTag tag) {
+    protected void readConfigFromTag(CompoundTag tag) {
         if (tag.contains("ConfigStacks")) {
             CompoundTag configStacks = tag.getCompound("ConfigStacks");
             for (int i = 0; i < CONFIG_SIZE; i++) {
                 String key = Integer.toString(i);
                 if (configStacks.contains(key)) {
                     CompoundTag configTag = configStacks.getCompound(key);
-                    this.aeFluidHandler.getInventory()[i].setConfig(GenericStack.readTag(provider, configTag));
+                    this.aeFluidHandler.getInventory()[i].setConfig(GenericStack.readTag(configTag));
                 } else {
                     this.aeFluidHandler.getInventory()[i].setConfig(null);
                 }
             }
         }
         if (tag.contains("GhostCircuit")) {
-            circuitSlot.setCurrentCircuit(tag.getByte("GhostCircuit"));
+            circuitInventory.setStackInSlot(0, IntCircuitBehaviour.stack(tag.getByte("GhostCircuit")));
         }
     }
 }
